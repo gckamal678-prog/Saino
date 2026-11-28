@@ -1309,3 +1309,13 @@ textarea:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+/* SAINO BRAND LOGO IN CHAT HEADER */
+.saino-chat-brand-logo {
+  display: block;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
