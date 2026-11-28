@@ -143,26 +143,6 @@
     composer()?.querySelector('[name="message"]')?.focus();
   }
 
-  function makeReplyButton(message) {
-    const button = document.createElement("button");
-
-    button.type = "button";
-    button.className = "saino-message-reply-button";
-    button.textContent = t("Reply", "जवाफ");
-
-    button.setAttribute(
-      "aria-label",
-      t("Reply to message", "सन्देशको जवाफ दिनुहोस्")
-    );
-
-    button.addEventListener("click", event => {
-      event.stopPropagation();
-      selectMessage(message);
-    });
-
-    return button;
-  }
-
   function scrollToOriginal(messageId) {
     if (!messageId) return;
 
@@ -256,12 +236,6 @@
       row.style.touchAction = "pan-y";
 
       addQuotedPreview(row, message);
-
-      if (!row.querySelector(".saino-message-reply-button")) {
-        row.querySelector(".saino-message")?.appendChild(
-          makeReplyButton(message)
-        );
-      }
     });
   }
 
