@@ -383,6 +383,25 @@
         </div>
 
       </form>
+
+            <section class="saino-profile-account">
+        <h3>${tr("Account", "खाता")}</h3>
+
+        <p>
+          ${tr(
+            "Manage your account and sign out.",
+            "आफ्नो खाता व्यवस्थापन गर्नुहोस् वा लगआउट गर्नुहोस्।"
+          )}
+        </p>
+
+        <button
+          class="saino-profile-secondary"
+          type="button"
+          data-action="logout"
+        >
+          ↪ ${tr("Log out", "लगआउट")}
+        </button>
+      </section>
     `;
   }
 
