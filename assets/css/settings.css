@@ -1,7 +1,5 @@
-
 /* =========================================
-   SAINO SETTINGS — WHATSAPP STYLE UI
-   UI/UX only — no functionality changes
+   SAINO SETTINGS — VERTICAL TABS UI
 ========================================= */
 
 .saino-settings-overlay {
@@ -22,9 +20,10 @@
 }
 
 .saino-settings-dialog {
-  display: flex;
-  flex-direction: column;
-  width: min(640px, 100%);
+  display: grid;
+  grid-template-columns: 174px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(820px, 100%);
   max-height: min(850px, calc(100dvh - 32px));
   overflow: hidden;
   border: 1px solid var(--saino-border);
@@ -40,6 +39,7 @@
     opacity: 0;
     transform: translateY(12px) scale(.985);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -49,6 +49,7 @@
 /* Header */
 
 .saino-settings-header {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -97,32 +98,40 @@
   transform: scale(.92);
 }
 
-/* Tabs */
+/* Vertical Tabs Sidebar */
 
 .saino-settings-tabs {
+  grid-column: 1;
+  grid-row: 2;
   display: flex;
-  gap: 7px;
-  padding: 13px 17px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--saino-border);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 0;
+  padding: 16px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--saino-border);
   scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
 }
 
 .saino-settings-tabs button {
   position: relative;
   flex: 0 0 auto;
-  min-height: 38px;
-  padding: 0 16px;
+  min-height: 42px;
+  padding: 0 12px;
   border: 1px solid transparent;
-  border-radius: 22px;
+  border-radius: 11px;
   background: transparent;
   color: var(--saino-text-muted);
   font-size: 13px;
   font-weight: 650;
-  white-space: nowrap;
+  text-align: left;
+  white-space: normal;
   cursor: pointer;
-  transition: background .18s ease, color .18s ease, border-color .18s ease;
+  transition:
+    background .18s ease,
+    color .18s ease,
+    border-color .18s ease;
 }
 
 .saino-settings-tabs button:hover {
@@ -136,9 +145,12 @@
   color: var(--saino-primary-dark);
 }
 
-/* Content */
+/* Settings Content */
 
 .saino-settings-content {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
   min-height: 220px;
   padding: 22px 24px 28px;
   overflow-y: auto;
@@ -169,7 +181,7 @@
   line-height: 1.65;
 }
 
-/* Settings rows */
+/* Settings Rows */
 
 .saino-settings-row {
   display: flex;
@@ -180,7 +192,9 @@
   border: 1px solid var(--saino-border);
   border-radius: 15px;
   background: var(--saino-surface-muted);
-  transition: border-color .18s ease, background .18s ease;
+  transition:
+    border-color .18s ease,
+    background .18s ease;
 }
 
 .saino-settings-row + .saino-settings-row {
@@ -211,7 +225,7 @@
   font-size: 11px;
 }
 
-/* Select fields */
+/* Select Fields */
 
 .saino-settings-field {
   display: flex;
@@ -232,7 +246,9 @@
   color: var(--saino-text);
   font: inherit;
   cursor: pointer;
-  transition: border-color .18s ease, box-shadow .18s ease;
+  transition:
+    border-color .18s ease,
+    box-shadow .18s ease;
 }
 
 .saino-settings-field select:focus {
@@ -240,7 +256,7 @@
   box-shadow: 0 0 0 3px var(--saino-primary-soft);
 }
 
-/* Hint and notice */
+/* Hint and Notice */
 
 .saino-settings-hint {
   margin: 10px 0 0;
@@ -259,7 +275,7 @@
   line-height: 1.65;
 }
 
-/* Primary button */
+/* Primary Button */
 
 .saino-settings-primary {
   min-height: 42px;
@@ -271,7 +287,10 @@
   font-size: 13px;
   font-weight: 750;
   cursor: pointer;
-  transition: filter .18s ease, transform .18s ease, box-shadow .18s ease;
+  transition:
+    filter .18s ease,
+    transform .18s ease,
+    box-shadow .18s ease;
 }
 
 .saino-settings-primary:hover:not(:disabled) {
@@ -288,7 +307,40 @@
   cursor: not-allowed;
 }
 
-/* Toggle switch */
+/* Account Logout */
+
+.saino-settings-logout-section {
+  padding-top: 18px;
+  border-top: 1px solid var(--saino-border);
+}
+
+.saino-settings-logout {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--saino-danger);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--saino-danger);
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    background .18s ease,
+    color .18s ease,
+    opacity .18s ease;
+}
+
+.saino-settings-logout:hover:not(:disabled) {
+  background: var(--saino-danger);
+  color: #fff;
+}
+
+.saino-settings-logout:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+/* Toggle Switch */
 
 .saino-settings-switch {
   position: relative;
@@ -339,7 +391,7 @@
   outline-offset: 3px;
 }
 
-/* Loading and error */
+/* Loading and Error */
 
 .saino-settings-loading,
 .saino-settings-error {
@@ -354,13 +406,13 @@
   color: var(--saino-danger);
 }
 
-/* Body state */
+/* Body State */
 
 body.saino-settings-open {
   overflow: hidden;
 }
 
-/* Tablet and mobile */
+/* Tablet and Mobile */
 
 @media (max-width: 600px) {
   .saino-settings-overlay {
@@ -379,6 +431,8 @@ body.saino-settings-open {
     border-radius: 0;
     box-shadow: none;
     animation: none;
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .saino-settings-header {
@@ -391,19 +445,20 @@ body.saino-settings-open {
 
   .saino-settings-tabs {
     gap: 5px;
-    padding: 11px 14px;
+    padding: 12px 7px;
   }
 
   .saino-settings-tabs button {
-    min-height: 36px;
-    padding: 0 14px;
-    font-size: 12px;
+    min-height: 42px;
+    padding: 8px 7px;
+    font-size: 11px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
 
   .saino-settings-content {
-    flex: 1;
     min-height: 0;
-    padding: 19px 16px 30px;
+    padding: 19px 12px 30px;
   }
 
   .saino-settings-section {
@@ -431,12 +486,15 @@ body.saino-settings-open {
   }
 }
 
+/* Reduced Motion */
+
 @media (prefers-reduced-motion: reduce) {
   .saino-settings-dialog,
   .saino-settings-close,
   .saino-settings-tabs button,
   .saino-settings-row,
   .saino-settings-primary,
+  .saino-settings-logout,
   .saino-settings-switch span,
   .saino-settings-switch span::after {
     animation: none !important;
@@ -444,7 +502,7 @@ body.saino-settings-open {
   }
 }
 
-/* Keep settings hidden until opened */
+/* Keep Settings Hidden Until Opened */
 
 .saino-settings-overlay[hidden] {
   display: none !important;
