@@ -332,7 +332,14 @@
             </div>
           </div>
 
-          <div class="saino-conversation-actions"></div>
+          <div class="saino-conversation-actions">
+  <img
+    class="saino-chat-brand-logo"
+    src="assets/images/saino-icon-192.png"
+    alt="Saino"
+    title="Saino"
+  >
+</div>
         </header>
 
         <div
