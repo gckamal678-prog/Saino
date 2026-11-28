@@ -1,4 +1,3 @@
-
 /* Saino Settings UI — account, language, notifications and chat preferences. */
 (function (global) {
   "use strict";
@@ -223,19 +222,55 @@
   function renderAccount(node) {
     const user = auth()?.getUser?.();
     const email = user?.email || "";
+
     node.innerHTML = `
       <section class="saino-settings-section">
         <h3>${tr("Account information", "खाता विवरण")}</h3>
+
         <div class="saino-settings-row">
-          <div><strong>${tr("Email address", "इमेल ठेगाना")}</strong><p>${esc(email || tr("Not available", "उपलब्ध छैन"))}</p></div>
-          <span class="saino-settings-readonly">${tr("Signed in", "लगइन भएको")}</span>
+          <div>
+            <strong>${tr("Email address", "इमेल ठेगाना")}</strong>
+            <p>${esc(email || tr("Not available", "उपलब्ध छैन"))}</p>
+          </div>
+
+          <span class="saino-settings-readonly">
+            ${tr("Signed in", "लगइन भएको")}
+          </span>
         </div>
-        <p class="saino-settings-hint">${tr("Your account is managed securely through Saino authentication.", "तपाईंको खाता Saino को सुरक्षित प्रमाणीकरण प्रणालीबाट व्यवस्थापन हुन्छ।")}</p>
-      </section>`;
+
+        <p class="saino-settings-hint">
+          ${tr(
+            "Your account is managed securely through Saino authentication.",
+            "तपाईंको खाता Saino को सुरक्षित प्रमाणीकरण प्रणालीबाट व्यवस्थापन हुन्छ।"
+          )}
+        </p>
+      </section>
+
+      <section class="saino-settings-section saino-settings-logout-section">
+        <h3>${tr("Sign out", "लगआउट")}</h3>
+
+        <p class="saino-settings-description">
+          ${tr(
+            "Sign out of your Saino account on this device.",
+            "यो डिभाइसबाट आफ्नो Saino खाताबाट लगआउट गर्नुहोस्।"
+          )}
+        </p>
+
+        <button
+          type="button"
+          class="saino-settings-logout"
+          data-settings-action="logout"
+          ${busy ? "disabled" : ""}
+        >
+          ${tr("Log out", "लगआउट गर्नुहोस्")}
+        </button>
+      </section>
+    `;
   }
 
   function renderGeneral(node) {
     const language = settings.general.language || "ne";
+
     node.innerHTML = `
       <section class="saino-settings-section">
         <h3>${tr("Language", "भाषा")}</h3>
@@ -297,7 +332,10 @@
               <div class="saino-settings-notice">
                 ${esc(
                   pushStatus?.message ||
-                  tr("Push notifications are not available.", "Push सूचना अहिले उपलब्ध छैन।")
+                  tr(
+                    "Push notifications are not available.",
+                    "Push सूचना अहिले उपलब्ध छैन।"
+                  )
                 )}
               </div>
             `
@@ -307,6 +345,7 @@
                   <strong>
                     ${tr("Browser notifications", "ब्राउजर सूचना")}
                   </strong>
+
                   <p>
                     ${
                       subscribed
@@ -340,6 +379,7 @@
 
       <section class="saino-settings-section">
         <h3>${tr("In-app notifications", "एपभित्रका सूचनाहरू")}</h3>
+
         <p class="saino-settings-description">
           ${tr(
             "Saino's notification panel remains available inside the app.",
@@ -360,6 +400,7 @@
         <div class="saino-settings-row">
           <div>
             <strong>${tr("Enter to send", "Enter थिचेर पठाउने")}</strong>
+
             <p>
               ${tr(
                 "Press Enter to send. Use Shift + Enter for a new line.",
@@ -426,10 +467,33 @@
     node.innerHTML = `
       <section class="saino-settings-section">
         <h3>${tr("Password and security", "पासवर्ड र सुरक्षा")}</h3>
-        <p class="saino-settings-description">${tr("Send a password reset link to your registered email address.", "दर्ता गरिएको इमेलमा पासवर्ड परिवर्तन गर्ने लिंक पठाउनुहोस्।")}</p>
-        <button type="button" class="saino-settings-primary" data-settings-action="reset-password">${tr("Send password reset link", "पासवर्ड परिवर्तन लिंक पठाउनुहोस्")}</button>
-        <p class="saino-settings-hint">${tr("Never share your password or reset link with anyone.", "आफ्नो पासवर्ड वा परिवर्तन लिंक कसैसँग साझा नगर्नुहोस्।")}</p>
-      </section>`;
+
+        <p class="saino-settings-description">
+          ${tr(
+            "Send a password reset link to your registered email address.",
+            "दर्ता गरिएको इमेलमा पासवर्ड परिवर्तन गर्ने लिंक पठाउनुहोस्।"
+          )}
+        </p>
+
+        <button
+          type="button"
+          class="saino-settings-primary"
+          data-settings-action="reset-password"
+        >
+          ${tr(
+            "Send password reset link",
+            "पासवर्ड परिवर्तन लिंक पठाउनुहोस्"
+          )}
+        </button>
+
+        <p class="saino-settings-hint">
+          ${tr(
+            "Never share your password or reset link with anyone.",
+            "आफ्नो पासवर्ड वा परिवर्तन लिंक कसैसँग साझा नगर्नुहोस्।"
+          )}
+        </p>
+      </section>
+    `;
   }
 
   async function refreshPushStatus() {
@@ -446,6 +510,7 @@
             "Web Push का लागि सुरक्षित ब्राउजर कनेक्सन आवश्यक छ।"
           )
         };
+
         render();
         return;
       }
@@ -461,6 +526,7 @@
             "Push सुविधा अझै जडान भएको छैन: यो एपमा Service Worker दर्ता गरिएको छैन।"
           )
         };
+
         render();
         return;
       }
@@ -538,7 +604,10 @@
       if (!result?.ok) {
         throw new Error(
           result?.message ||
-          tr("Could not update push notifications.", "Push सूचना परिवर्तन भएन।")
+          tr(
+            "Could not update push notifications.",
+            "Push सूचना परिवर्तन भएन।"
+          )
         );
       }
 
@@ -583,7 +652,10 @@
         }
 
         notify(
-          error.message || tr("Could not save language.", "भाषा सुरक्षित भएन।"),
+          error.message || tr(
+            "Could not save language.",
+            "भाषा सुरक्षित भएन।"
+          ),
           "error"
         );
       }
@@ -602,15 +674,65 @@
           enterToSend: enterSend.checked
         });
 
-        notify(tr("Chat preference saved.", "च्याट प्राथमिकता सुरक्षित भयो।"));
+        notify(
+          tr("Chat preference saved.", "च्याट प्राथमिकता सुरक्षित भयो।")
+        );
       } catch (error) {
         enterSend.checked = !enterSend.checked;
 
         notify(
-          error.message || tr("Could not save preference.", "प्राथमिकता सुरक्षित भएन।"),
+          error.message || tr(
+            "Could not save preference.",
+            "प्राथमिकता सुरक्षित भएन।"
+          ),
           "error"
         );
       }
+    }
+  }
+
+  async function handleLogout(button) {
+    if (busy) return;
+
+    if (!auth()?.signOut) {
+      notify(
+        tr(
+          "Sign-out service is unavailable.",
+          "लगआउट सेवा उपलब्ध छैन।"
+        ),
+        "error"
+      );
+      return;
+    }
+
+    const confirmed = global.confirm(
+      tr(
+        "Are you sure you want to log out?",
+        "के तपाईं लगआउट गर्न निश्चित हुनुहुन्छ?"
+      )
+    );
+
+    if (!confirmed) return;
+
+    busy = true;
+    button.disabled = true;
+    button.textContent = tr("Logging out…", "लगआउट हुँदैछ…");
+
+    try {
+      await auth().signOut();
+      close();
+    } catch (error) {
+      notify(
+        error?.message || tr("Could not log out.", "लगआउट हुन सकेन।"),
+        "error"
+      );
+
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = tr("Log out", "लगआउट गर्नुहोस्");
+      }
+    } finally {
+      busy = false;
     }
   }
 
@@ -646,6 +768,11 @@
       return;
     }
 
+    if (action === "logout") {
+      handleLogout(actionButton);
+      return;
+    }
+
     if (action === "open-profile") {
       close();
       global.SainoProfileUI?.open?.();
@@ -654,16 +781,40 @@
 
     if (action === "reset-password") {
       const email = auth()?.getUser?.()?.email || "";
+
       if (!email || !auth()?.resetPassword) {
-        notify(tr("Account email is unavailable.", "खाताको इमेल उपलब्ध छैन।"), "error");
+        notify(
+          tr(
+            "Account email is unavailable.",
+            "खाताको इमेल उपलब्ध छैन।"
+          ),
+          "error"
+        );
         return;
       }
+
       actionButton.disabled = true;
+
       auth().resetPassword(email).then(() => {
-        notify(tr("Password reset link sent to your email.", "पासवर्ड परिवर्तन लिंक इमेलमा पठाइयो।"));
+        notify(
+          tr(
+            "Password reset link sent to your email.",
+            "पासवर्ड परिवर्तन लिंक इमेलमा पठाइयो।"
+          )
+        );
       }).catch(error => {
-        notify(error?.message || tr("Could not send password reset link.", "पासवर्ड परिवर्तन लिंक पठाउन सकिएन।"), "error");
-      }).finally(() => { if (actionButton.isConnected) actionButton.disabled = false; });
+        notify(
+          error?.message || tr(
+            "Could not send password reset link.",
+            "पासवर्ड परिवर्तन लिंक पठाउन सकिएन।"
+          ),
+          "error"
+        );
+      }).finally(() => {
+        if (actionButton.isConnected) {
+          actionButton.disabled = false;
+        }
+      });
     }
   }
 
