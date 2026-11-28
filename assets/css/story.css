@@ -18,12 +18,17 @@
 
 #saino-app.story-open > .saino-tabs {
   display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
   z-index: 1105 !important;
 }
 
-/* Hide only Chat navigation while Story is open */
-#saino-app.story-open .saino-tabs [data-saino-nav="chats"] {
-  display: none !important;
+#saino-app.story-open > .saino-tabs [data-saino-nav] {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 
 .saino-app.story-open .saino-story-page {
