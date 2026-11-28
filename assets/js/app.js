@@ -526,13 +526,6 @@
 
           <div class="saino-header-actions">
 
-            <button
-              class="saino-icon-button"
-              type="button"
-              data-action="logout"
-              aria-label="${escapeHTML(t("logout", "Log out", "लगआउट"))}"
-              title="${escapeHTML(t("logout", "Log out", "लगआउट"))}"
-            >↪</button>
           </div>
         </header>
 
