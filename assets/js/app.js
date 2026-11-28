@@ -1,4 +1,3 @@
-
 /* Saino Application Shell + Messaging */
 (function (global) {
   "use strict";
@@ -332,14 +331,7 @@
             </div>
           </div>
 
-          <div class="saino-conversation-actions">
-  <img
-    class="saino-chat-brand-logo"
-    src="assets/images/saino-icon-192.png"
-    alt="Saino"
-    title="Saino"
-  >
-</div>
+          <div class="saino-conversation-actions"></div>
         </header>
 
         <div
@@ -527,12 +519,16 @@
 
         <header class="saino-sidebar-header">
           <div class="saino-brand">
-            <span class="saino-brand-mark" aria-hidden="true">S</span>
+            <img
+              class="saino-brand-mark saino-brand-logo"
+              src="assets/images/saino-icon-192.png"
+              alt="Saino"
+              title="Saino"
+            >
             <span>Saino</span>
           </div>
 
           <div class="saino-header-actions">
-
           </div>
         </header>
 
