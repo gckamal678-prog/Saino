@@ -1,7 +1,5 @@
 
-/* Saino — Permanent five-item navigation
-   Fix: Preserve profile avatar across Chat re-renders.
-*/
+/* Saino — single owner for the five permanent primary navigation items. */
 (function (global) {
   "use strict";
 
@@ -13,40 +11,19 @@
   const app = () => document.querySelector(APP);
   const nav = () => app()?.querySelector(NAV) || null;
 
-  const english = () =>
-    global.KSKLanguage?.getLanguage?.() === "en";
-
+  const english = () => global.KSKLanguage?.getLanguage?.() === "en";
   const tr = (en, ne) => english() ? en : ne;
 
+  // Keep profile data in memory across Chat re-renders.
   let cachedProfile = null;
-  let avatarLoaded = false;
+  let avatarRequestStarted = false;
 
   const ITEMS = [
-    {
-      id: "chats",
-      label: () => tr("Chat", "च्याट"),
-      icon: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-5.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 10h8M8 14h5"/>'
-    },
-    {
-      id: "friends",
-      label: () => tr("Friend", "साथी"),
-      icon: '<circle cx="9" cy="8" r="3.2"/><path d="M2.8 20v-1.3a6.2 6.2 0 0 1 12.4 0V20M16 5.2a3.2 3.2 0 0 1 0 6.2M17 14a5.2 5.2 0 0 1 4.2 5.1V20"/>'
-    },
-    {
-      id: "feed",
-      label: () => tr("Feed", "फिड"),
-      icon: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 7h10M7 11h10M7 15h6"/>'
-    },
-    {
-      id: "story",
-      label: () => tr("Story", "स्टोरी"),
-      icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>'
-    },
-    {
-      id: "profile",
-      label: () => tr("Profile", "प्रोफाइल"),
-      icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
-    }
+    { id: "chats", label: () => tr("Chat", "च्याट"), icon: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-5.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 10h8M8 14h5"/>' },
+    { id: "friends", label: () => tr("Friend", "साथी"), icon: '<circle cx="9" cy="8" r="3.2"/><path d="M2.8 20v-1.3a6.2 6.2 0 0 1 12.4 0V20M16 5.2a3.2 3.2 0 0 1 0 6.2M17 14a5.2 5.2 0 0 1 4.2 5.1V20"/>' },
+    { id: "feed", label: () => tr("Feed", "फिड"), icon: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 7h10M7 11h10M7 15h6"/>' },
+    { id: "story", label: () => tr("Story", "स्टोरी"), icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>' },
+    { id: "profile", label: () => tr("Profile", "प्रोफाइल"), icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' }
   ];
 
   function ensureNavigation() {
@@ -93,10 +70,9 @@
         button.className = "saino-tab saino-nav-item";
         button.dataset.sainoNav = item.id;
 
-        button.innerHTML = `
-          <span class="saino-nav-icon" aria-hidden="true"></span>
-          <span class="saino-nav-label"></span>
-        `;
+        button.innerHTML =
+          '<span class="saino-nav-icon" aria-hidden="true"></span>' +
+          '<span class="saino-nav-label"></span>';
 
         element.appendChild(button);
       }
@@ -112,13 +88,10 @@
             ${item.icon}
           </svg>
         `;
-
         icon.dataset.iconName = item.id;
       }
 
-      if (label) {
-        label.textContent = item.label();
-      }
+      if (label) label.textContent = item.label();
 
       button.setAttribute("aria-label", item.label());
       button.title = item.label();
@@ -128,7 +101,7 @@
       ".saino-tab:not([data-saino-nav])"
     ).forEach(node => node.remove());
 
-    // Restore cached profile photo immediately after Chat re-render.
+    // Restore the cached avatar without another Supabase request.
     if (cachedProfile) {
       updateAvatar(cachedProfile);
     }
@@ -241,7 +214,6 @@
   }
 
   function updateAvatar(profile = {}) {
-    // Keep the last known profile data in memory.
     if (profile && Object.keys(profile).length) {
       cachedProfile = {
         ...(cachedProfile || {}),
@@ -272,7 +244,10 @@
         global.location.href
       );
 
-      if (parsed.protocol === "https:") {
+      if (
+        parsed.protocol === "https:" ||
+        parsed.protocol === "http:"
+      ) {
         url = parsed.href;
       }
     } catch (_) {}
@@ -304,7 +279,7 @@
       icon.appendChild(image);
     }
 
-    // Do not reload the same image URL.
+    // Never reset src when the URL is already the same.
     if (image.getAttribute("src") !== url) {
       image.src = url;
     }
@@ -316,14 +291,14 @@
         await global.KSKSupabaseProfile?.getMyProfile?.();
 
       if (profile) {
+        cachedProfile = profile;
         updateAvatar(profile);
       }
-
-      avatarLoaded = true;
-
     } catch (error) {
-      avatarLoaded = false;
-      console.warn("Saino navigation avatar:", error);
+      console.warn(
+        "Saino navigation avatar:",
+        error
+      );
     }
   }
 
@@ -333,9 +308,9 @@
     ensureNavigation();
     active(current());
 
-    // Fetch profile photo only once, not on every Chat render.
-    if (!avatarLoaded) {
-      avatarLoaded = true;
+    // Fetch the profile photo only once.
+    if (!avatarRequestStarted) {
+      avatarRequestStarted = true;
       loadAvatar();
     }
   }
@@ -363,10 +338,7 @@
     go,
     setActive: active,
     updateAvatar,
-    refreshAvatar: () => {
-      avatarLoaded = false;
-      loadAvatar();
-    }
+    refreshAvatar: loadAvatar
   });
 
   if (document.readyState === "loading") {
