@@ -1,3 +1,4 @@
+
 /* =========================================================
    SAINO — INDEPENDENT STORY PAGE
    Separate page • Upload • Viewer • Edit caption • Delete
@@ -217,7 +218,7 @@
 
     host?.classList.remove("story-open");
 
-    closePreview();
+    clearPreview();
 
     page = null;
     activeGroup = 0;
