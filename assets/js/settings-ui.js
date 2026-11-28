@@ -247,7 +247,7 @@
       </section>
 
       <section class="saino-settings-section saino-settings-logout-section">
-        <h3>${tr("Sign out", "लगआउट")}</h3>
+        <h3>${tr("Log out", "लगआउट")}</h3>
 
         <p class="saino-settings-description">
           ${tr(
@@ -260,7 +260,6 @@
           type="button"
           class="saino-settings-logout"
           data-settings-action="logout"
-          ${busy ? "disabled" : ""}
         >
           ${tr("Log out", "लगआउट गर्नुहोस्")}
         </button>
@@ -691,52 +690,7 @@
     }
   }
 
-  async function handleLogout(button) {
-    if (busy) return;
-
-    if (!auth()?.signOut) {
-      notify(
-        tr(
-          "Sign-out service is unavailable.",
-          "लगआउट सेवा उपलब्ध छैन।"
-        ),
-        "error"
-      );
-      return;
-    }
-
-    const confirmed = global.confirm(
-      tr(
-        "Are you sure you want to log out?",
-        "के तपाईं लगआउट गर्न निश्चित हुनुहुन्छ?"
-      )
-    );
-
-    if (!confirmed) return;
-
-    busy = true;
-    button.disabled = true;
-    button.textContent = tr("Logging out…", "लगआउट हुँदैछ…");
-
-    try {
-      await auth().signOut();
-      close();
-    } catch (error) {
-      notify(
-        error?.message || tr("Could not log out.", "लगआउट हुन सकेन।"),
-        "error"
-      );
-
-      if (button.isConnected) {
-        button.disabled = false;
-        button.textContent = tr("Log out", "लगआउट गर्नुहोस्");
-      }
-    } finally {
-      busy = false;
-    }
-  }
-
-  function handleClick(event) {
+  async function handleClick(event) {
     const tabButton = event.target.closest("[data-settings-tab]");
 
     if (tabButton) {
@@ -763,13 +717,56 @@
       return;
     }
 
-    if (action === "toggle-push") {
-      togglePush();
+    /* LOG OUT — moved from app header to Settings > Account */
+    if (action === "logout") {
+      if (busy) return;
+
+      const confirmed = global.confirm(
+        tr(
+          "Are you sure you want to log out?",
+          "के तपाईं लगआउट गर्न निश्चित हुनुहुन्छ?"
+        )
+      );
+
+      if (!confirmed) return;
+
+      if (!auth()?.signOut) {
+        notify(
+          tr(
+            "Sign-out service is unavailable.",
+            "लगआउट सेवा उपलब्ध छैन।"
+          ),
+          "error"
+        );
+        return;
+      }
+
+      busy = true;
+      actionButton.disabled = true;
+      actionButton.textContent = tr("Logging out…", "लगआउट हुँदैछ…");
+
+      try {
+        await auth().signOut();
+        close();
+      } catch (error) {
+        notify(
+          error?.message || tr("Could not log out.", "लगआउट हुन सकेन।"),
+          "error"
+        );
+
+        if (actionButton.isConnected) {
+          actionButton.disabled = false;
+          actionButton.textContent = tr("Log out", "लगआउट गर्नुहोस्");
+        }
+      } finally {
+        busy = false;
+      }
+
       return;
     }
 
-    if (action === "logout") {
-      handleLogout(actionButton);
+    if (action === "toggle-push") {
+      togglePush();
       return;
     }
 
