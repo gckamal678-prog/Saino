@@ -311,8 +311,8 @@
     min-width: 0;
     height: 100%;
     min-height: 0;
-    background: var(--saino-bg, #0b141a);
-    color: var(--saino-text, #e9edef);
+    background: var(--saino-bg, #f2f5f2);
+    color: var(--saino-text, #24332e);
   }
 
   .saino-feed-composer,
@@ -321,7 +321,7 @@
     margin-top: 10px;
     padding: 14px;
     border-radius: 17px;
-    background: var(--saino-surface, #0b141a);
+    background: var(--saino-surface, #fbfcfa);
   }
 
   .saino-feed-composer-title {
@@ -332,8 +332,8 @@
     min-height: 100px;
     padding: 12px;
     border-radius: 14px;
-    background: var(--saino-surface-muted, #202c33);
-    color: var(--saino-text, #e9edef);
+    background: var(--saino-surface-muted, #eaf0eb);
+    color: var(--saino-text, #24332e);
     font-size: 14px;
   }
 
@@ -346,7 +346,7 @@
     min-height: 42px;
     padding: 0 13px;
     border-radius: 24px;
-    background: var(--saino-surface-muted, #202c33);
+    background: var(--saino-surface-muted, #eaf0eb);
   }
 
   .saino-feed-composer-actions .saino-button {
@@ -361,7 +361,7 @@
 
   .saino-feed-list {
     padding-bottom: 24px;
-    background: var(--saino-bg, #0b141a);
+    background: var(--saino-bg, #f2f5f2);
   }
 
   .saino-feed-post {
@@ -397,7 +397,7 @@
 
   .saino-feed-state {
     width: calc(100% - 20px);
-    background: var(--saino-surface, #0b141a);
+    background: var(--saino-surface, #fbfcfa);
   }
 
   /* Follow the active KSK theme; do not force dark mode on mobile. */
