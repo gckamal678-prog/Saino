@@ -12,17 +12,18 @@
   --saino-primary-dark: #006e59;
   --saino-primary-soft: #e5f5ef;
 
-  --saino-bg: #f0f2f5;
-  --saino-surface: #ffffff;
-  --saino-surface-muted: #f6f8f7;
+  --saino-bg: #f2f5f2;
+  --saino-surface: #fbfcfa;
+  --saino-surface-muted: #eaf0eb;
 
-  --saino-text: #172b27;
-  --saino-text-muted: #71817c;
+  --saino-text: #24332e;
+  --saino-text-muted: #687770;
 
-  --saino-border: #e8eeeb;
+  --saino-border: #dce5de;
 
   --saino-message-out: #d9fdd3;
-  --saino-message-in: #ffffff;
+  --saino-message-in: #fbfcfa;
+  --saino-chat-font-size: 15px;
 
   --saino-danger: #d94343;
   --saino-success: #15966f;
@@ -51,12 +52,12 @@
   --saino-primary: #20c875;
   --saino-primary-dark: #16a765;
   --saino-primary-soft: rgba(32,200,117,.14);
-  --saino-bg: #0b141a;
-  --saino-surface: #111b21;
-  --saino-surface-muted: #202c33;
-  --saino-text: #e9edef;
-  --saino-text-muted: #aebac1;
-  --saino-border: rgba(134,150,160,.14);
+  --saino-bg: #101a1f;
+  --saino-surface: #172329;
+  --saino-surface-muted: #202e34;
+  --saino-text: #e4ebe8;
+  --saino-text-muted: #a6b5b0;
+  --saino-border: rgba(160,180,172,.18);
   --saino-message-out: #005c4b;
   --saino-message-in: #202c33;
 }
@@ -66,14 +67,14 @@
   --saino-primary: #008f72;
   --saino-primary-dark: #006e59;
   --saino-primary-soft: #e5f5ef;
-  --saino-bg: #f0f2f5;
-  --saino-surface: #ffffff;
-  --saino-surface-muted: #f6f8f7;
-  --saino-text: #172b27;
-  --saino-text-muted: #71817c;
-  --saino-border: #e8eeeb;
+  --saino-bg: #f2f5f2;
+  --saino-surface: #fbfcfa;
+  --saino-surface-muted: #eaf0eb;
+  --saino-text: #24332e;
+  --saino-text-muted: #687770;
+  --saino-border: #dce5de;
   --saino-message-out: #d9fdd3;
-  --saino-message-in: #ffffff;
+  --saino-message-in: #fbfcfa;
 }
 
 /* RESET */
@@ -1321,4 +1322,110 @@ textarea:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
+}
+
+
+/* =========================================================
+   KSK GLOBAL THEME — unified eye-care Light / Dark
+   Controlled by html[data-theme] from KSKTheme.
+========================================================= */
+
+html[data-theme="light"],
+html[data-theme="dark"] {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html[data-theme="light"] body,
+html[data-theme="light"] #saino-app,
+html[data-theme="light"] .saino-app,
+html[data-theme="light"] .saino-sidebar,
+html[data-theme="light"] .saino-chat-list,
+html[data-theme="light"] .saino-conversation,
+html[data-theme="light"] .saino-messages {
+  background-color: var(--saino-bg);
+  color: var(--saino-text);
+}
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] #saino-app,
+html[data-theme="dark"] .saino-app,
+html[data-theme="dark"] .saino-sidebar,
+html[data-theme="dark"] .saino-chat-list,
+html[data-theme="dark"] .saino-conversation,
+html[data-theme="dark"] .saino-messages {
+  background-color: var(--saino-bg);
+  color: var(--saino-text);
+}
+
+html[data-theme] .saino-sidebar-header,
+html[data-theme] .saino-conversation-header,
+html[data-theme] .saino-composer,
+html[data-theme] .saino-search input,
+html[data-theme] .saino-composer input,
+html[data-theme] .saino-composer textarea {
+  background-color: var(--saino-surface);
+  color: var(--saino-text);
+  border-color: var(--saino-border);
+}
+
+html[data-theme] .saino-search input:focus,
+html[data-theme] .saino-composer input:focus,
+html[data-theme] .saino-composer textarea:focus {
+  background-color: var(--saino-surface);
+}
+
+html[data-theme] .saino-messages {
+  background-color: var(--saino-bg);
+  background-image: radial-gradient(
+    var(--saino-border) .7px,
+    transparent .7px
+  );
+}
+
+html[data-theme] .saino-message {
+  background-color: var(--saino-message-in);
+  color: var(--saino-text);
+  border-color: var(--saino-border);
+}
+
+html[data-theme] .saino-message-row.outgoing .saino-message {
+  background-color: var(--saino-message-out);
+  color: var(--saino-text);
+}
+
+html[data-theme] .saino-message-meta,
+html[data-theme] .saino-date-label {
+  color: var(--saino-text-muted);
+}
+
+html[data-theme] .saino-date-label {
+  background: var(--saino-surface-muted);
+}
+
+html[data-theme] .saino-chat-item,
+html[data-theme] .saino-chat-item:hover {
+  color: var(--saino-text);
+}
+
+html[data-theme] .saino-chat-preview,
+html[data-theme] .saino-chat-time,
+html[data-theme] .saino-contact-status,
+html[data-theme] .saino-muted {
+  color: var(--saino-text-muted);
+}
+
+html[data-theme] input,
+html[data-theme] textarea,
+html[data-theme] select {
+  accent-color: var(--saino-primary);
+}
+
+
+
+html[data-theme] .saino-message-text {
+  font-size: var(--saino-chat-font-size, 15px);
 }
