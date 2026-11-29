@@ -1,4 +1,4 @@
-/* Saino Settings UI — account, language, theme, notifications and chat preferences. */
+/* Saino Settings UI — account, language, notifications and chat preferences. */
 (function (global) {
   "use strict";
 
@@ -43,7 +43,7 @@
         language: ["ne", "en"].includes(source.general?.language)
           ? source.general.language
           : global.KSKLanguage?.getLanguage?.() || "ne",
-        theme: ["light", "dark", "system"].includes(source.general?.theme)
+        theme: ["system", "light", "dark"].includes(source.general?.theme)
           ? source.general.theme
           : "system"
       },
@@ -151,18 +151,17 @@
   }
 
   /* =========================================
-     THEME SYSTEM
+     THEME — system, light and dark
   ========================================= */
 
   function applyTheme(theme) {
-    const selected = ["light", "dark", "system"].includes(theme)
+    const selected = ["system", "light", "dark"].includes(theme)
       ? theme
       : "system";
 
     document.documentElement.dataset.sainoTheme = selected;
 
     let style = document.getElementById("saino-theme-overrides");
-
     if (!style) {
       style = document.createElement("style");
       style.id = "saino-theme-overrides";
@@ -170,129 +169,108 @@
     }
 
     style.textContent = `
-      :root[data-saino-theme="light"] {
+      html[data-saino-theme="light"] {
         color-scheme: light;
-
         --saino-primary: #008f72;
         --saino-primary-dark: #006e59;
         --saino-primary-soft: #e5f5ef;
-
         --saino-bg: #f0f2f5;
         --saino-surface: #ffffff;
         --saino-surface-muted: #f6f8f7;
-
         --saino-text: #172b27;
         --saino-text-muted: #71817c;
-
         --saino-border: #e8eeeb;
-
         --saino-message-out: #d9fdd3;
         --saino-message-in: #ffffff;
       }
 
       :root[data-saino-theme="dark"] {
         color-scheme: dark;
-
         --saino-primary: #20c875;
         --saino-primary-dark: #16a765;
         --saino-primary-soft: rgba(32,200,117,.14);
-
         --saino-bg: #0b141a;
         --saino-surface: #111b21;
         --saino-surface-muted: #202c33;
-
         --saino-text: #e9edef;
         --saino-text-muted: #aebac1;
-
         --saino-border: rgba(134,150,160,.14);
-
         --saino-message-out: #005c4b;
         --saino-message-in: #202c33;
       }
 
       @media (max-width: 640px) {
-
-        :root[data-saino-theme="light"] {
-          color-scheme: light;
-        }
-
-        :root[data-saino-theme="light"] body,
-        :root[data-saino-theme="light"] #saino-app,
-        :root[data-saino-theme="light"] .saino-app,
-        :root[data-saino-theme="light"] .saino-sidebar,
-        :root[data-saino-theme="light"] .saino-sidebar-header,
-        :root[data-saino-theme="light"] .saino-search,
-        :root[data-saino-theme="light"] .saino-chat-list,
-        :root[data-saino-theme="light"] .saino-conversation,
-        :root[data-saino-theme="light"] .saino-messages {
+        html[data-saino-theme="light"] body,
+        html[data-saino-theme="light"] #saino-app,
+        html[data-saino-theme="light"] .saino-app,
+        html[data-saino-theme="light"] .saino-sidebar,
+        html[data-saino-theme="light"] .saino-sidebar-header,
+        html[data-saino-theme="light"] .saino-search,
+        html[data-saino-theme="light"] .saino-chat-list,
+        html[data-saino-theme="light"] .saino-conversation,
+        html[data-saino-theme="light"] .saino-messages {
           background: var(--saino-bg) !important;
           color: var(--saino-text) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-chat-item,
-        :root[data-saino-theme="light"] .saino-message,
-        :root[data-saino-theme="light"] .saino-message-row.incoming .saino-message {
-          background: var(--saino-message-in) !important;
+        html[data-saino-theme="light"] .saino-chat-item,
+        html[data-saino-theme="light"] .saino-conversation-header,
+        html[data-saino-theme="light"] .saino-composer,
+        html[data-saino-theme="light"] .saino-message-row.incoming .saino-message {
+          background: var(--saino-surface) !important;
           color: var(--saino-text) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-message-row.outgoing .saino-message {
+        html[data-saino-theme="light"] .saino-message-row.outgoing .saino-message {
           background: var(--saino-message-out) !important;
           color: var(--saino-text) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-conversation-header,
-        :root[data-saino-theme="light"] .saino-composer,
-        :root[data-saino-theme="light"] .saino-composer input,
-        :root[data-saino-theme="light"] .saino-composer textarea,
-        :root[data-saino-theme="light"] .saino-search input {
+        html[data-saino-theme="light"] .saino-composer input,
+        html[data-saino-theme="light"] .saino-composer textarea,
+        html[data-saino-theme="light"] .saino-search input {
           background: var(--saino-surface) !important;
           color: var(--saino-text) !important;
           border-color: var(--saino-border) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-chat-name,
-        :root[data-saino-theme="light"] .saino-contact-name,
-        :root[data-saino-theme="light"] .saino-empty-state h2 {
+        html[data-saino-theme="light"] .saino-chat-name,
+        html[data-saino-theme="light"] .saino-contact-name,
+        html[data-saino-theme="light"] .saino-empty-state h2 {
           color: var(--saino-text) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-chat-preview,
-        :root[data-saino-theme="light"] .saino-chat-time,
-        :root[data-saino-theme="light"] .saino-contact-status,
-        :root[data-saino-theme="light"] .saino-empty-state {
+        html[data-saino-theme="light"] .saino-chat-preview,
+        html[data-saino-theme="light"] .saino-chat-time,
+        html[data-saino-theme="light"] .saino-contact-status,
+        html[data-saino-theme="light"] .saino-empty-state {
           color: var(--saino-text-muted) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-back-button,
-        :root[data-saino-theme="light"] .saino-header-actions .saino-icon-button {
-          color: var(--saino-text-muted) !important;
-        }
-
-        :root[data-saino-theme="light"] .saino-date-label {
+        html[data-saino-theme="light"] .saino-date-label {
           background: var(--saino-surface-muted) !important;
           color: var(--saino-text-muted) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-auth-page {
+        html[data-saino-theme="light"] .saino-auth-page {
           background: var(--saino-bg) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-auth-card {
+        html[data-saino-theme="light"] .saino-auth-card {
           background: var(--saino-surface) !important;
           color: var(--saino-text) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-auth-card h1,
-        :root[data-saino-theme="light"] .saino-form-group label {
+        html[data-saino-theme="light"] .saino-auth-card h1,
+        html[data-saino-theme="light"] .saino-form-group label {
           color: var(--saino-text) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-auth-card p {
+        html[data-saino-theme="light"] .saino-auth-card p {
           color: var(--saino-text-muted) !important;
         }
 
-        :root[data-saino-theme="light"] .saino-form-group input {
+        html[data-saino-theme="light"] .saino-form-group input {
           background: var(--saino-surface) !important;
           color: var(--saino-text) !important;
           border-color: var(--saino-border) !important;
@@ -300,10 +278,6 @@
       }
     `;
   }
-
-  /* =========================================
-     LOAD AND SAVE SETTINGS
-  ========================================= */
 
   async function loadSettings() {
     if (!api()?.loadMySettings) {
@@ -313,9 +287,7 @@
     }
 
     const result = await api().loadMySettings();
-
     settings = normalize(result?.settings);
-
     applyTheme(settings.general.theme);
   }
 
@@ -340,10 +312,6 @@
     return saveQueue;
   }
 
-  /* =========================================
-     RENDER
-  ========================================= */
-
   function renderLoading() {
     const node = content();
     if (!node) return;
@@ -362,7 +330,6 @@
 
     overlay.querySelectorAll("[data-settings-tab]").forEach(button => {
       const active = button.dataset.settingsTab === activeTab;
-
       button.classList.toggle("active", active);
       button.setAttribute("aria-current", active ? "page" : "false");
     });
@@ -384,10 +351,6 @@
       renderPrivacy(node);
     }
   }
-
-  /* =========================================
-     ACCOUNT
-  ========================================= */
 
   function renderAccount(node) {
     const user = auth()?.getUser?.();
@@ -437,13 +400,8 @@
     `;
   }
 
-  /* =========================================
-     GENERAL — LANGUAGE AND THEME
-  ========================================= */
-
   function renderGeneral(node) {
     const language = settings.general.language || "ne";
-    const theme = settings.general.theme || "system";
 
     node.innerHTML = `
       <section class="saino-settings-section">
@@ -483,23 +441,20 @@
         <p class="saino-settings-description">
           ${tr(
             "Choose how Saino looks on this device.",
-            "यो डिभाइसमा Saino कस्तो देखिने भन्ने छान्नुहोस्।"
+            "Saino कस्तो देखिने भन्ने छान्नुहोस्।"
           )}
         </p>
 
         <label class="saino-settings-field">
           <span>${tr("Theme", "थिम")}</span>
-
           <select name="settings-theme" data-settings-theme>
-            <option value="system" ${theme === "system" ? "selected" : ""}>
-              ${tr("System default", "सिस्टम अनुसार")}
+            <option value="system" ${settings.general.theme === "system" ? "selected" : ""}>
+              ${tr("Saino default", "Saino को पूर्वनिर्धारित थिम")}
             </option>
-
-            <option value="light" ${theme === "light" ? "selected" : ""}>
+            <option value="light" ${settings.general.theme === "light" ? "selected" : ""}>
               ${tr("Light", "लाइट")}
             </option>
-
-            <option value="dark" ${theme === "dark" ? "selected" : ""}>
+            <option value="dark" ${settings.general.theme === "dark" ? "selected" : ""}>
               ${tr("Dark", "डार्क")}
             </option>
           </select>
@@ -507,17 +462,13 @@
 
         <p class="saino-settings-hint">
           ${tr(
-            "Your theme choice is saved to your account and used when you sign in again.",
-            "तपाईंको थिम छनोट खातामा सुरक्षित हुन्छ र फेरि लगइन गर्दा पनि लागू हुन्छ।"
+            "Your theme choice is saved to your account.",
+            "तपाईंको थिम छनोट खातामा सुरक्षित हुन्छ।"
           )}
         </p>
       </section>
     `;
   }
-
-  /* =========================================
-     NOTIFICATIONS
-  ========================================= */
 
   function renderNotifications(node) {
     const supported = Boolean(
@@ -604,10 +555,6 @@
     `;
   }
 
-  /* =========================================
-     CHAT
-  ========================================= */
-
   function renderChat(node) {
     const enabled = settings.chat.enterToSend === true;
 
@@ -647,10 +594,6 @@
     `;
   }
 
-  /* =========================================
-     PRIVACY
-  ========================================= */
-
   function renderPrivacy(node) {
     node.innerHTML = `
       <section class="saino-settings-section">
@@ -685,10 +628,6 @@
     `;
   }
 
-  /* =========================================
-     SECURITY
-  ========================================= */
-
   function renderSecurity(node) {
     node.innerHTML = `
       <section class="saino-settings-section">
@@ -721,10 +660,6 @@
       </section>
     `;
   }
-
-  /* =========================================
-     PUSH STATUS
-  ========================================= */
 
   async function refreshPushStatus() {
     try {
@@ -781,10 +716,6 @@
     render();
   }
 
-  /* =========================================
-     OPEN AND CLOSE
-  ========================================= */
-
   async function open() {
     const overlay = ensureOverlay();
 
@@ -819,13 +750,8 @@
     const overlay = root();
 
     if (overlay) overlay.hidden = true;
-
     document.body.classList.remove("saino-settings-open");
   }
-
-  /* =========================================
-     PUSH TOGGLE
-  ========================================= */
 
   async function togglePush() {
     if (busy || !pushStatus?.ok) return;
@@ -868,10 +794,6 @@
     }
   }
 
-  /* =========================================
-     CHANGE HANDLER
-  ========================================= */
-
   async function handleChange(event) {
     const languageInput = event.target.closest(
       "[data-settings-language]"
@@ -888,7 +810,6 @@
 
       try {
         await savePatch("general", { language: value });
-
         notify(tr("Language saved.", "भाषा सुरक्षित भयो।"));
       } catch (error) {
         if (previous) {
@@ -912,28 +833,22 @@
 
     if (themeInput) {
       const value = themeInput.value;
-
       if (!["system", "light", "dark"].includes(value)) return;
 
       const previous = settings.general.theme || "system";
-
       applyTheme(value);
 
       try {
         await savePatch("general", { theme: value });
-
         notify(tr("Theme saved.", "थिम सुरक्षित भयो।"));
       } catch (error) {
         applyTheme(previous);
-
         notify(
           error.message || tr("Could not save theme.", "थिम सुरक्षित भएन।"),
           "error"
         );
-
         render();
       }
-
       return;
     }
 
@@ -964,10 +879,6 @@
     }
   }
 
-  /* =========================================
-     CLICK HANDLER
-  ========================================= */
-
   async function handleClick(event) {
     const tabButton = event.target.closest("[data-settings-tab]");
 
@@ -986,7 +897,6 @@
     }
 
     const actionButton = event.target.closest("[data-settings-action]");
-
     if (!actionButton) return;
 
     const action = actionButton.dataset.settingsAction;
@@ -996,8 +906,7 @@
       return;
     }
 
-    /* LOG OUT — Settings > Account */
-
+    /* LOG OUT — moved from app header to Settings > Account */
     if (action === "logout") {
       if (busy) return;
 
@@ -1095,10 +1004,6 @@
     }
   }
 
-  /* =========================================
-     KEYBOARD HANDLER
-  ========================================= */
-
   function handleKeydown(event) {
     if (event.key === "Escape" && root() && !root().hidden) {
       close();
@@ -1140,10 +1045,6 @@
     }
   }
 
-  /* =========================================
-     OVERLAY CLICK
-  ========================================= */
-
   function handleDocumentClick(event) {
     const overlay = root();
 
@@ -1151,10 +1052,6 @@
       close();
     }
   }
-
-  /* =========================================
-     EVENT LISTENERS
-  ========================================= */
 
   document.addEventListener("click", handleDocumentClick);
   document.addEventListener("click", handleClick);
@@ -1178,7 +1075,6 @@
 
     if (navButton) {
       navButton.textContent = tr("Settings", "सेटिङ्स");
-
       navButton.setAttribute(
         "aria-label",
         tr("Open settings", "सेटिङ्स खोल्नुहोस्")
@@ -1186,15 +1082,8 @@
     }
 
     const overlay = root();
-
-    if (overlay && !overlay.hidden) {
-      render();
-    }
+    if (overlay && !overlay.hidden) render();
   });
-
-  /* =========================================
-     PUBLIC API
-  ========================================= */
 
   global.SainoSettingsUI = Object.freeze({
     open,
