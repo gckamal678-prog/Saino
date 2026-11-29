@@ -505,3 +505,45 @@ body.saino-settings-open {
 .saino-settings-overlay[hidden] {
   display: none !important;
 }
+
+
+/* About panel */
+.saino-settings-about {
+  padding: 22px 16px;
+  border: 1px solid var(--saino-border);
+  border-radius: 16px;
+  background: var(--saino-surface-muted);
+  text-align: center;
+}
+
+.saino-settings-about-mark {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 12px;
+  place-items: center;
+  border-radius: 17px;
+  background: var(--saino-primary);
+  color: #fff;
+  font-size: 27px;
+  font-weight: 850;
+}
+
+.saino-settings-about h3 {
+  margin-bottom: 4px;
+  color: var(--saino-text);
+  font-size: 19px;
+}
+
+.saino-settings-about > p {
+  margin: 4px 0;
+  color: var(--saino-text-muted);
+}
+
+.saino-settings-privacy-row {
+  margin-top: 12px;
+}
+
+.saino-settings-field select {
+  color-scheme: inherit;
+}
