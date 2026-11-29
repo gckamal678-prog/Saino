@@ -14,7 +14,10 @@
   let userId = "";
   let busy = false;
   let pushStatus = null;
+  let birthdaySettings = null;
+  let birthdayLoadError = "";
   let saveQueue = Promise.resolve();
+  const THEME_KEY = "saino.theme";
 
   const english = () =>
     global.KSKLanguage?.getLanguage?.() === "en";
@@ -30,6 +33,68 @@
       "'": "&#39;"
     })[char]);
 
+  function validTheme(value) {
+    return value === "dark" ? "dark" : "light";
+  }
+
+  function readTheme() {
+    try {
+      return validTheme(global.localStorage.getItem(THEME_KEY));
+    } catch (_) {
+      return "light";
+    }
+  }
+
+  function applyTheme(value, persist = true) {
+    const theme = validTheme(value);
+    const html = document.documentElement;
+
+    html.setAttribute("data-theme", theme);
+    html.style.colorScheme = theme;
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute(
+        "content",
+        theme === "dark" ? "#111b21" : "#f4f6f3"
+      );
+    }
+
+    if (persist) {
+      try {
+        global.localStorage.setItem(THEME_KEY, theme);
+      } catch (_) {}
+    }
+
+    global.dispatchEvent(new CustomEvent("ksk:theme-change", {
+      detail: { theme }
+    }));
+
+    global.dispatchEvent(new CustomEvent("saino:theme-change", {
+      detail: { theme }
+    }));
+
+    return theme;
+  }
+
+  // KSK theme API: one theme state for Chat, Feed, Story and Settings.
+  if (!global.KSKTheme) {
+    global.KSKTheme = Object.freeze({
+      getTheme: () => document.documentElement.getAttribute("data-theme") || readTheme(),
+      setTheme: value => applyTheme(value),
+      apply: value => applyTheme(value)
+    });
+  }
+
+  // Apply the last selected theme before the app finishes loading.
+  applyTheme(readTheme(), false);
+
+  function applyChatPreferences(value) {
+    const size = value === "small" ? "13px" :
+      value === "large" ? "17px" : "15px";
+    document.documentElement.style.setProperty("--saino-chat-font-size", size);
+  }
+
   function normalize(value) {
     const source =
       value && typeof value === "object" && !Array.isArray(value)
@@ -42,11 +107,15 @@
         ...(source.general || {}),
         language: ["ne", "en"].includes(source.general?.language)
           ? source.general.language
-          : global.KSKLanguage?.getLanguage?.() || "ne"
+          : global.KSKLanguage?.getLanguage?.() || "ne",
+        theme: validTheme(source.general?.theme || readTheme())
       },
       chat: {
         ...(source.chat || {}),
-        enterToSend: source.chat?.enterToSend === true
+        enterToSend: source.chat?.enterToSend === true,
+        fontSize: ["small", "normal", "large"].includes(source.chat?.fontSize)
+          ? source.chat.fontSize
+          : "normal"
       }
     };
   }
@@ -133,6 +202,9 @@
           <button type="button" data-settings-tab="security">
             ${tr("Security", "सुरक्षा")}
           </button>
+          <button type="button" data-settings-tab="about">
+            ${tr("About", "बारेमा")}
+          </button>
         </nav>
 
         <div
@@ -156,6 +228,8 @@
 
     const result = await api().loadMySettings();
     settings = normalize(result?.settings);
+    applyTheme(settings.general.theme);
+    applyChatPreferences(settings.chat.fontSize);
   }
 
   function savePatch(section, patch) {
@@ -214,6 +288,8 @@
       renderChat(node);
     } else if (activeTab === "security") {
       renderSecurity(node);
+    } else if (activeTab === "about") {
+      renderAbout(node);
     } else {
       renderPrivacy(node);
     }
@@ -269,35 +345,49 @@
 
   function renderGeneral(node) {
     const language = settings.general.language || "ne";
+    const theme = settings.general.theme || readTheme();
 
     node.innerHTML = `
       <section class="saino-settings-section">
         <h3>${tr("Language", "भाषा")}</h3>
-
         <p class="saino-settings-description">
-          ${tr(
-            "Choose the language used throughout Saino.",
-            "Saino मा प्रयोग हुने भाषा छान्नुहोस्।"
-          )}
+          ${tr("Choose your app language.", "एपको भाषा छान्नुहोस्।")}
         </p>
 
         <label class="saino-settings-field">
           <span>${tr("App language", "एपको भाषा")}</span>
-
           <select name="settings-language" data-settings-language>
-            <option value="ne" ${language === "ne" ? "selected" : ""}>
-              नेपाली
+            <option value="ne" ${language === "ne" ? "selected" : ""}>नेपाली</option>
+            <option value="en" ${language === "en" ? "selected" : ""}>English</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="saino-settings-section">
+        <h3>${tr("Appearance", "देखावट")}</h3>
+        <p class="saino-settings-description">
+          ${tr(
+            "Choose a comfortable theme. It applies across the whole app.",
+            "आँखालाई सहज हुने थिम छान्नुहोस्। यो पूरै एपमा लागू हुन्छ।"
+          )}
+        </p>
+
+        <label class="saino-settings-field">
+          <span>${tr("Theme", "थिम")}</span>
+          <select name="settings-theme" data-settings-theme>
+            <option value="light" ${theme === "light" ? "selected" : ""}>
+              ${tr("Eye-care Light", "आँखामैत्री लाइट")}
             </option>
-            <option value="en" ${language === "en" ? "selected" : ""}>
-              English
+            <option value="dark" ${theme === "dark" ? "selected" : ""}>
+              ${tr("Eye-care Dark", "आँखामैत्री डार्क")}
             </option>
           </select>
         </label>
 
         <p class="saino-settings-hint">
           ${tr(
-            "Your language choice is saved to your account.",
-            "तपाईंको भाषा छनोट खातामा सुरक्षित हुन्छ।"
+            "Theme is shared by Chat, Feed, Story, Profile and Settings.",
+            "एउटै थिम Chat, Feed, Story, Profile र Settings मा लागू हुन्छ।"
           )}
         </p>
       </section>
@@ -391,6 +481,7 @@
 
   function renderChat(node) {
     const enabled = settings.chat.enterToSend === true;
+    const fontSize = settings.chat.fontSize || "normal";
 
     node.innerHTML = `
       <section class="saino-settings-section">
@@ -399,65 +490,160 @@
         <div class="saino-settings-row">
           <div>
             <strong>${tr("Enter to send", "Enter थिचेर पठाउने")}</strong>
-
-            <p>
-              ${tr(
-                "Press Enter to send. Use Shift + Enter for a new line.",
-                "Enter थिच्दा सन्देश पठिन्छ। नयाँ लाइनका लागि Shift + Enter थिच्नुहोस्।"
-              )}
-            </p>
+            <p>${tr(
+              "Press Enter to send. Shift + Enter starts a new line.",
+              "Enter थिच्दा पठिन्छ। Shift + Enter ले नयाँ लाइन बनाउँछ।"
+            )}</p>
           </div>
-
           <label class="saino-settings-switch">
-            <input
-              type="checkbox"
-              data-settings-enter-send
-              ${enabled ? "checked" : ""}
-            >
+            <input type="checkbox" data-settings-enter-send ${enabled ? "checked" : ""}>
             <span aria-hidden="true"></span>
           </label>
         </div>
 
+        <label class="saino-settings-field saino-settings-chat-size">
+          <span>${tr("Message text size", "सन्देशको अक्षर")}</span>
+          <select data-settings-chat-font-size>
+            <option value="small" ${fontSize === "small" ? "selected" : ""}>
+              ${tr("Small", "सानो")}
+            </option>
+            <option value="normal" ${fontSize === "normal" ? "selected" : ""}>
+              ${tr("Normal", "सामान्य")}
+            </option>
+            <option value="large" ${fontSize === "large" ? "selected" : ""}>
+              ${tr("Large", "ठूलो")}
+            </option>
+          </select>
+        </label>
+
         <p class="saino-settings-hint">
-          ${tr(
-            "This preference is saved to your account.",
-            "यो प्राथमिकता तपाईंको खातामा सुरक्षित हुन्छ।"
-          )}
+          ${tr("These preferences are saved to your account.", "यी सेटिङ तपाईंको खातामा सुरक्षित हुन्छन्।")}
         </p>
       </section>
     `;
   }
 
   function renderPrivacy(node) {
+    if (birthdayLoadError) {
+      node.innerHTML = `
+        <section class="saino-settings-section">
+          <h3>${tr("Birthday privacy", "जन्मदिन गोपनीयता")}</h3>
+          <p class="saino-settings-notice">${esc(birthdayLoadError)}</p>
+          <button type="button" class="saino-settings-primary"
+            data-settings-action="open-profile">
+            ${tr("Open Profile", "प्रोफाइल खोल्नुहोस्")}
+          </button>
+        </section>
+      `;
+      return;
+    }
+
+    if (!birthdaySettings) {
+      node.innerHTML = `
+        <div class="saino-settings-loading">
+          ${tr("Loading privacy settings…", "गोपनीयता सेटिङ लोड हुँदैछ…")}
+        </div>
+      `;
+      return;
+    }
+
+    if (!birthdaySettings.dateOfBirth) {
+      node.innerHTML = `
+        <section class="saino-settings-section">
+          <h3>${tr("Birthday privacy", "जन्मदिन गोपनीयता")}</h3>
+          <p class="saino-settings-description">
+            ${tr(
+              "Add your birthday in Profile to manage who can see it.",
+              "जन्मदिन कसले देख्ने भन्ने मिलाउन पहिले Profile मा जन्ममिति थप्नुहोस्।"
+            )}
+          </p>
+          <button type="button" class="saino-settings-primary"
+            data-settings-action="open-profile">
+            ${tr("Open Profile", "प्रोफाइल खोल्नुहोस्")}
+          </button>
+        </section>
+      `;
+      return;
+    }
+
     node.innerHTML = `
       <section class="saino-settings-section">
-        <h3>${tr("Profile privacy", "प्रोफाइल गोपनीयता")}</h3>
-
+        <h3>${tr("Birthday privacy", "जन्मदिन गोपनीयता")}</h3>
         <p class="saino-settings-description">
-          ${tr(
-            "Birthday visibility and work or study details are managed in Profile settings.",
-            "जन्मदिन र काम वा अध्ययन विवरणको गोपनीयता Profile सेटिङमा व्यवस्थापन हुन्छ।"
-          )}
+          ${tr("Choose who can see your birthday.", "तपाईंको जन्मदिन कसले देख्ने छान्नुहोस्।")}
         </p>
 
-        <button
-          type="button"
-          class="saino-settings-primary"
-          data-settings-action="open-profile"
-        >
-          ${tr("Open Profile", "प्रोफाइल खोल्नुहोस्")}
-        </button>
+        <label class="saino-settings-field">
+          <span>${tr("Who can see it?", "कसले देख्न पाउने?")}</span>
+          <select data-settings-birthday-visibility>
+            <option value="only_me" ${birthdaySettings.birthdayVisibility === "only_me" ? "selected" : ""}>
+              ${tr("Only me", "मात्र म")}
+            </option>
+            <option value="friends" ${birthdaySettings.birthdayVisibility === "friends" ? "selected" : ""}>
+              ${tr("Friends", "साथीहरू")}
+            </option>
+            <option value="public" ${birthdaySettings.birthdayVisibility === "public" ? "selected" : ""}>
+              ${tr("Everyone", "सबैले")}
+            </option>
+          </select>
+        </label>
+
+        <div class="saino-settings-row saino-settings-privacy-row">
+          <div>
+            <strong>${tr("Show birth year", "जन्म वर्ष देखाउने")}</strong>
+            <p>${tr("Show your birth year with your birthday.", "जन्मदिनसँग जन्म वर्ष पनि देखाउने।")}</p>
+          </div>
+          <label class="saino-settings-switch">
+            <input type="checkbox" data-settings-birthday-year
+              ${birthdaySettings.showBirthYear ? "checked" : ""}>
+            <span aria-hidden="true"></span>
+          </label>
+        </div>
+
+        <p class="saino-settings-hint">
+          ${tr("Changes are saved to your profile.", "परिवर्तन प्रोफाइलमा सुरक्षित हुन्छ।")}
+        </p>
       </section>
 
       <section class="saino-settings-section">
-        <h3>${tr("Privacy controls", "गोपनीयता नियन्त्रण")}</h3>
-
+        <h3>${tr("Other privacy", "अन्य गोपनीयता")}</h3>
         <p class="saino-settings-hint">
           ${tr(
-            "Online visibility, last seen and read receipt controls are not connected yet.",
-            "अनलाइन स्थिति, अन्तिम पटक देखिएको समय र Read Receipt नियन्त्रण अझै जोडिएका छैनन्।"
+            "Online status, last seen and read receipts are not yet managed by this app's settings service.",
+            "Online स्थिति, Last seen र Read receipt को नियन्त्रण अझै उपलब्ध छैन।"
           )}
         </p>
+      </section>
+    `;
+  }
+
+  function renderAbout(node) {
+    node.innerHTML = `
+      <section class="saino-settings-section saino-settings-about">
+        <div class="saino-settings-about-mark">S</div>
+        <h3>Saino</h3>
+        <p>${tr("नेपाली मन, नेपाली संग", "नेपाली मन, नेपाली संग")}</p>
+        <p class="saino-settings-description">
+          ${tr(
+            "A place to chat and stay connected with friends.",
+            "साथीहरूसँग जोडिने र कुराकानी गर्ने ठाउँ।"
+          )}
+        </p>
+      </section>
+      <section class="saino-settings-section">
+        <h3>${tr("App information", "एपको जानकारी")}</h3>
+        <div class="saino-settings-row">
+          <div>
+            <strong>${tr("Language", "भाषा")}</strong>
+            <p>${settings.general.language === "en" ? "English" : "नेपाली"}</p>
+          </div>
+        </div>
+        <div class="saino-settings-row">
+          <div>
+            <strong>${tr("Theme", "थिम")}</strong>
+            <p>${settings.general.theme === "dark" ? tr("Eye-care Dark", "आँखामैत्री डार्क") : tr("Eye-care Light", "आँखामैत्री लाइट")}</p>
+          </div>
+        </div>
       </section>
     `;
   }
@@ -493,6 +679,60 @@
         </p>
       </section>
     `;
+  }
+
+  async function refreshBirthdaySettings() {
+    birthdaySettings = null;
+    birthdayLoadError = "";
+    render();
+
+    const profile = global.KSKSupabaseProfile;
+
+    if (!profile?.getMyBirthdaySettings || !profile?.updateMyBirthdaySettings) {
+      birthdayLoadError = tr(
+        "Profile privacy service is unavailable.",
+        "प्रोफाइल गोपनीयता सेवा उपलब्ध छैन।"
+      );
+      render();
+      return;
+    }
+
+    try {
+      birthdaySettings = await profile.getMyBirthdaySettings() || {
+        dateOfBirth: "",
+        birthdayVisibility: "only_me",
+        showBirthYear: false
+      };
+    } catch (error) {
+      birthdayLoadError = error?.message || tr(
+        "Could not load birthday privacy.",
+        "जन्मदिन गोपनीयता लोड गर्न सकिएन।"
+      );
+    }
+
+    render();
+  }
+
+  async function saveBirthdayPatch(patch, control) {
+    if (!birthdaySettings) return;
+
+    const previous = { ...birthdaySettings };
+    const next = { ...birthdaySettings, ...patch };
+
+    if (control) control.disabled = true;
+
+    try {
+      birthdaySettings = await global.KSKSupabaseProfile.updateMyBirthdaySettings(next);
+      notify(tr("Privacy saved.", "गोपनीयता सुरक्षित भयो।"));
+      render();
+    } catch (error) {
+      birthdaySettings = previous;
+      notify(
+        error?.message || tr("Could not save privacy.", "गोपनीयता सुरक्षित भएन।"),
+        "error"
+      );
+      render();
+    }
   }
 
   async function refreshPushStatus() {
@@ -629,6 +869,55 @@
   }
 
   async function handleChange(event) {
+    const themeInput = event.target.closest("[data-settings-theme]");
+
+    if (themeInput) {
+      const previous = settings.general.theme || readTheme();
+      const next = validTheme(themeInput.value);
+
+      settings.general.theme = next;
+      applyTheme(next);
+
+      try {
+        await savePatch("general", { theme: next });
+        notify(tr("Theme saved.", "थिम सुरक्षित भयो।"));
+      } catch (error) {
+        settings.general.theme = previous;
+        applyTheme(previous);
+        notify(
+          error?.message || tr("Could not save theme.", "थिम सुरक्षित भएन।"),
+          "error"
+        );
+        render();
+      }
+      return;
+    }
+
+    const birthdayVisibility = event.target.closest(
+      "[data-settings-birthday-visibility]"
+    );
+
+    if (birthdayVisibility) {
+      if (!["only_me", "friends", "public"].includes(birthdayVisibility.value)) return;
+      await saveBirthdayPatch(
+        { birthdayVisibility: birthdayVisibility.value },
+        birthdayVisibility
+      );
+      return;
+    }
+
+    const birthdayYear = event.target.closest(
+      "[data-settings-birthday-year]"
+    );
+
+    if (birthdayYear) {
+      await saveBirthdayPatch(
+        { showBirthYear: birthdayYear.checked },
+        birthdayYear
+      );
+      return;
+    }
+
     const languageInput = event.target.closest(
       "[data-settings-language]"
     );
@@ -646,6 +935,7 @@
         await savePatch("general", { language: value });
         notify(tr("Language saved.", "भाषा सुरक्षित भयो।"));
       } catch (error) {
+        settings.general.language = previous;
         if (previous) {
           global.KSKLanguage?.setLanguage?.(previous);
         }
@@ -663,11 +953,41 @@
       return;
     }
 
+    const chatFontSize = event.target.closest(
+      "[data-settings-chat-font-size]"
+    );
+
+    if (chatFontSize) {
+      const previous = settings.chat.fontSize || "normal";
+      const next = ["small", "normal", "large"].includes(chatFontSize.value)
+        ? chatFontSize.value
+        : "normal";
+
+      settings.chat.fontSize = next;
+      applyChatPreferences(next);
+
+      try {
+        await savePatch("chat", { fontSize: next });
+        notify(tr("Text size saved.", "अक्षरको आकार सुरक्षित भयो।"));
+      } catch (error) {
+        settings.chat.fontSize = previous;
+        applyChatPreferences(previous);
+        notify(
+          error?.message || tr("Could not save text size.", "अक्षरको आकार सुरक्षित भएन।"),
+          "error"
+        );
+        render();
+      }
+      return;
+    }
+
     const enterSend = event.target.closest(
       "[data-settings-enter-send]"
     );
 
     if (enterSend) {
+      const previous = settings.chat.enterToSend === true;
+
       try {
         await savePatch("chat", {
           enterToSend: enterSend.checked
@@ -677,7 +997,8 @@
           tr("Chat preference saved.", "च्याट प्राथमिकता सुरक्षित भयो।")
         );
       } catch (error) {
-        enterSend.checked = !enterSend.checked;
+        settings.chat.enterToSend = previous;
+        enterSend.checked = previous;
 
         notify(
           error.message || tr(
@@ -700,6 +1021,9 @@
         pushStatus = null;
         render();
         refreshPushStatus();
+      } else if (activeTab === "privacy") {
+        render();
+        refreshBirthdaySettings();
       } else {
         render();
       }
@@ -876,7 +1200,21 @@
       userId = nextUserId;
       settings = {};
       pushStatus = null;
+      birthdaySettings = null;
+
+      if (nextUserId) {
+        loadSettings().catch(error => {
+          console.warn("Saino settings could not be loaded:", error);
+        });
+      }
     }
+  });
+
+  global.addEventListener("ksk:theme-change", event => {
+    const theme = event.detail?.theme;
+    if (theme && settings.general) settings.general.theme = validTheme(theme);
+    const overlay = root();
+    if (overlay && !overlay.hidden && activeTab === "general") render();
   });
 
   global.addEventListener("saino:language-change", () => {
