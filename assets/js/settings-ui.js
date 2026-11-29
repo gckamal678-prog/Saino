@@ -527,12 +527,8 @@
     if (birthdayLoadError) {
       node.innerHTML = `
         <section class="saino-settings-section">
-          <h3>${tr("Birthday privacy", "जन्मदिन गोपनीयता")}</h3>
+          <h3>${tr("Birthday and profile privacy", "जन्ममिति तथा प्रोफाइल गोपनीयता")}</h3>
           <p class="saino-settings-notice">${esc(birthdayLoadError)}</p>
-          <button type="button" class="saino-settings-primary"
-            data-settings-action="open-profile">
-            ${tr("Open Profile", "प्रोफाइल खोल्नुहोस्")}
-          </button>
         </section>
       `;
       return;
@@ -547,35 +543,35 @@
       return;
     }
 
-    if (!birthdaySettings.dateOfBirth) {
-      node.innerHTML = `
-        <section class="saino-settings-section">
-          <h3>${tr("Birthday privacy", "जन्मदिन गोपनीयता")}</h3>
-          <p class="saino-settings-description">
-            ${tr(
-              "Add your birthday in Profile to manage who can see it.",
-              "जन्मदिन कसले देख्ने भन्ने मिलाउन पहिले Profile मा जन्ममिति थप्नुहोस्।"
-            )}
-          </p>
-          <button type="button" class="saino-settings-primary"
-            data-settings-action="open-profile">
-            ${tr("Open Profile", "प्रोफाइल खोल्नुहोस्")}
-          </button>
-        </section>
-      `;
-      return;
-    }
+    const hasBirthday = Boolean(birthdaySettings.dateOfBirth);
 
     node.innerHTML = `
       <section class="saino-settings-section">
-        <h3>${tr("Birthday privacy", "जन्मदिन गोपनीयता")}</h3>
+        <h3>${tr("Birthday privacy", "जन्ममिति गोपनीयता")}</h3>
         <p class="saino-settings-description">
-          ${tr("Choose who can see your birthday.", "तपाईंको जन्मदिन कसले देख्ने छान्नुहोस्।")}
+          ${tr(
+            "Add your date of birth here, then choose who can see it.",
+            "यहाँ आफ्नो जन्ममिति राख्नुहोस् र त्यसपछि कसले देख्ने छान्नुहोस्।"
+          )}
         </p>
 
         <label class="saino-settings-field">
-          <span>${tr("Who can see it?", "कसले देख्न पाउने?")}</span>
-          <select data-settings-birthday-visibility>
+          <span>${tr("Date of birth", "जन्ममिति")}</span>
+          <input
+            type="date"
+            data-settings-birthday-date
+            value="${esc(birthdaySettings.dateOfBirth || "") }"
+            max="${new Date().toISOString().slice(0, 10)}"
+            autocomplete="bday"
+          >
+        </label>
+        <p class="saino-settings-hint">
+          ${tr("Your full date of birth is private unless you choose otherwise.", "तपाईंले अनुमति नदिएसम्म पूरा जन्ममिति निजी रहन्छ।")}
+        </p>
+
+        <label class="saino-settings-field saino-settings-privacy-row">
+          <span>${tr("Who can see your birthday?", "तपाईंको जन्मदिन कसले देख्न पाउने?")}</span>
+          <select data-settings-birthday-visibility ${hasBirthday ? "" : "disabled"}>
             <option value="only_me" ${birthdaySettings.birthdayVisibility === "only_me" ? "selected" : ""}>
               ${tr("Only me", "मात्र म")}
             </option>
@@ -591,26 +587,24 @@
         <div class="saino-settings-row saino-settings-privacy-row">
           <div>
             <strong>${tr("Show birth year", "जन्म वर्ष देखाउने")}</strong>
-            <p>${tr("Show your birth year with your birthday.", "जन्मदिनसँग जन्म वर्ष पनि देखाउने।")}</p>
+            <p>${tr("When enabled, your birth year may also be shown to the audience selected above.", "चालु गर्दा माथि छानिएको दर्शकले जन्म वर्ष पनि देख्न सक्छन्।")}</p>
           </div>
           <label class="saino-settings-switch">
             <input type="checkbox" data-settings-birthday-year
-              ${birthdaySettings.showBirthYear ? "checked" : ""}>
+              ${birthdaySettings.showBirthYear ? "checked" : ""}
+              ${hasBirthday ? "" : "disabled"}>
             <span aria-hidden="true"></span>
           </label>
         </div>
-
-        <p class="saino-settings-hint">
-          ${tr("Changes are saved to your profile.", "परिवर्तन प्रोफाइलमा सुरक्षित हुन्छ।")}
-        </p>
+        ${!hasBirthday ? `<p class="saino-settings-hint">${tr("Save your date of birth first to enable visibility options.", "गोपनीयता विकल्प खोल्न पहिले जन्ममिति राख्नुहोस्।")}</p>` : ""}
       </section>
 
       <section class="saino-settings-section">
         <h3>${tr("Other privacy", "अन्य गोपनीयता")}</h3>
         <p class="saino-settings-hint">
           ${tr(
-            "Online status, last seen and read receipts are not yet managed by this app's settings service.",
-            "Online स्थिति, Last seen र Read receipt को नियन्त्रण अझै उपलब्ध छैन।"
+            "Online status, last seen and read receipts still need their own privacy controls and backend integration.",
+            "Online स्थिति, Last seen र Read receipt का लागि छुट्टै नियन्त्रण र Backend जडान अझै गर्न बाँकी छ।"
           )}
         </p>
       </section>
@@ -890,6 +884,22 @@
         );
         render();
       }
+      return;
+    }
+
+    const birthdayDate = event.target.closest(
+      "[data-settings-birthday-date]"
+    );
+
+    if (birthdayDate) {
+      const value = birthdayDate.value;
+      if (!value) return;
+      if (value > new Date().toISOString().slice(0, 10)) {
+        notify(tr("Date of birth cannot be in the future.", "जन्ममिति भविष्यको हुन मिल्दैन।"), "error");
+        birthdayDate.value = birthdaySettings?.dateOfBirth || "";
+        return;
+      }
+      await saveBirthdayPatch({ dateOfBirth: value }, birthdayDate);
       return;
     }
 
