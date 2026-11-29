@@ -31,14 +31,14 @@
   const tr = (ne, en) => english() ? en : ne;
 
   const T = {
-    title: () => tr("स्टोरीहरू", "Stories"),
+    title: () => tr("स्टोरी", "Stories"),
     subtitle: () => tr("साथीहरूका नयाँ पलहरू", "New moments from friends"),
     add: () => tr("स्टोरी थप्नुहोस्", "Add story"),
     myStory: () => tr("मेरो स्टोरी", "My story"),
-    empty: () => tr("अहिलेसम्म कुनै स्टोरी छैन। आफ्नो पहिलो स्टोरी राख्नुहोस्।", "No stories yet. Share your first story."),
+    empty: () => tr("स्टोरी छैन। पहिलो स्टोरी राख्नुहोस्।", "No stories yet. Share your first story."),
     loading: () => tr("स्टोरी लोड हुँदैछ...", "Loading stories..."),
-    choose: () => tr("फोटो वा भिडियो छान्नुहोस्", "Choose a photo or video"),
-    caption: () => tr("स्टोरीमा केही लेख्नुहोस्...", "Write a caption..."),
+    choose: () => tr("फोटो/भिडियो छान्नुहोस्", "Choose a photo or video"),
+    caption: () => tr("केही लेख्नुहोस्...", "Write a caption..."),
     upload: () => tr("अपलोड गर्नुहोस्", "Upload"),
     uploading: () => tr("अपलोड हुँदैछ...", "Uploading..."),
     close: () => tr("बन्द गर्नुहोस्", "Close"),
@@ -51,13 +51,13 @@
     cancel: () => tr("रद्द गर्नुहोस्", "Cancel"),
     noViewers: () => tr("अहिलेसम्म कसैले हेरेको छैन।", "No views yet."),
     confirmDelete: () => tr("यो स्टोरी मेटाउने हो?", "Delete this story?"),
-    uploaded: () => tr("स्टोरी सफलतापूर्वक अपलोड भयो।", "Story uploaded successfully."),
+    uploaded: () => tr("स्टोरी अपलोड भयो।", "Story uploaded successfully."),
     deleted: () => tr("स्टोरी मेटाइयो।", "Story deleted."),
     edited: () => tr("Caption परिवर्तन भयो।", "Caption updated."),
-    failed: () => tr("स्टोरी लोड हुन सकेन। फेरि प्रयास गर्नुहोस्।", "Could not load stories. Please try again."),
+    failed: () => tr("स्टोरी लोड भएन। फेरि प्रयास गर्नुहोस्।", "Could not load stories. Please try again."),
     login: () => tr("पहिले लगइन गर्नुहोस्।", "Please log in first."),
-    invalid: () => tr("मान्य फोटो वा भिडियो छान्नुहोस्।", "Choose a valid photo or video."),
-    error: () => tr("केही समस्या आयो। फेरि प्रयास गर्नुहोस्।", "Something went wrong. Please try again."),
+    invalid: () => tr("सही फोटो/भिडियो छान्नुहोस्।", "Choose a valid photo or video."),
+    error: () => tr("समस्या भयो। फेरि प्रयास गर्नुहोस्।", "Something went wrong. Please try again."),
     justNow: () => tr("भर्खरै", "Just now")
   };
 
@@ -1092,6 +1092,10 @@
 
     global.addEventListener("ksk:stories-cloud-change", () => {
       if (currentPage()) loadStories();
+    });
+
+    global.addEventListener("saino:language-change", () => {
+      if (currentPage()) render();
     });
   }
 
