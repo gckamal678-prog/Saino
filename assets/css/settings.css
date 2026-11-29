@@ -230,7 +230,8 @@
   font-weight: 650;
 }
 
-.saino-settings-field select {
+.saino-settings-field select,
+.saino-settings-field input[type="date"] {
   width: 100%;
   min-height: 46px;
   padding: 0 14px;
@@ -239,12 +240,14 @@
   outline: none;
   background: var(--saino-surface);
   color: var(--saino-text);
+  color-scheme: inherit;
   font: inherit;
   cursor: pointer;
   transition: border-color .18s ease, box-shadow .18s ease;
 }
 
-.saino-settings-field select:focus {
+.saino-settings-field select:focus,
+.saino-settings-field input[type="date"]:focus {
   border-color: var(--saino-primary);
   box-shadow: 0 0 0 3px var(--saino-primary-soft);
 }
