@@ -38,11 +38,11 @@
 .saino-story-page {
   --story-primary: #20c875;
   --story-primary-dark: #16a765;
-  --story-text: #18252d;
-  --story-muted: #74818b;
-  --story-border: #e5e9ed;
-  --story-surface: #ffffff;
-  --story-background: #f5f7f8;
+  --story-text: var(--saino-text, #18252d);
+  --story-muted: var(--saino-text-muted, #74818b);
+  --story-border: var(--saino-border, #e5e9ed);
+  --story-surface: var(--saino-surface, #ffffff);
+  --story-background: var(--saino-bg, #f5f7f8);
   --story-danger: #e5484d;
 
   position: absolute;
@@ -1223,49 +1223,13 @@
 }
 
 /* ---------------------------------------------------------
-   DARK THEME
+   KSK THEME — Story follows the same app theme tokens
 --------------------------------------------------------- */
 
-@media (prefers-color-scheme: dark) {
-  .saino-story-page {
-    --story-text: #edf3f6;
-    --story-muted: #a5b1ba;
-    --story-border: #2c3942;
-    --story-surface: #17242b;
-    --story-background: #101b21;
-  }
-
-  .saino-story-add-avatar {
-    border-color: #476657;
-    background: #1b3528;
-  }
-
-  .saino-story-empty-icon {
-    background: #1b3528;
-    color: #20c875;
-  }
-
-  .saino-story-file-label {
-    border-color: #476657;
-    background: #172c22;
-  }
-
-  .saino-story-file-icon {
-    background: #1b3528;
-  }
-
-  .saino-story-upload-form textarea {
-    background: #101b21;
-    color: #edf3f6;
-  }
-
-  .saino-story-secondary {
-    background: #22323b;
-    color: #edf3f6;
-  }
-
-  .saino-story-viewers-panel {
-    background: #17242b;
-    color: #edf3f6;
-  }
+[data-theme="dark"] .saino-story-page {
+  --story-text: var(--saino-text, #e9edef);
+  --story-muted: var(--saino-text-muted, #aebac1);
+  --story-border: var(--saino-border, #2c3942);
+  --story-surface: var(--saino-surface, #17242b);
+  --story-background: var(--saino-bg, #101b21);
 }
