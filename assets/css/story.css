@@ -1233,3 +1233,84 @@
   --story-surface: var(--saino-surface, #17242b);
   --story-background: var(--saino-bg, #101b21);
 }
+
+
+/* =========================================================
+   KSK THEME — Story page follows the active app palette
+========================================================= */
+
+html[data-theme="light"] .saino-story-page {
+  --story-text: var(--saino-text);
+  --story-muted: var(--saino-text-muted);
+  --story-border: var(--saino-border);
+  --story-surface: var(--saino-surface);
+  --story-background: var(--saino-bg);
+}
+
+html[data-theme="dark"] .saino-story-page {
+  --story-text: var(--saino-text);
+  --story-muted: var(--saino-text-muted);
+  --story-border: var(--saino-border);
+  --story-surface: var(--saino-surface);
+  --story-background: var(--saino-bg);
+}
+
+html[data-theme] .saino-story-page {
+  background: var(--story-background);
+  color: var(--story-text);
+}
+
+html[data-theme] .saino-story-header,
+html[data-theme] .saino-story-back,
+html[data-theme] .saino-story-refresh,
+html[data-theme] .saino-story-upload-form,
+html[data-theme] .saino-story-viewers-panel {
+  background: var(--story-surface);
+  color: var(--story-text);
+  border-color: var(--story-border);
+}
+
+html[data-theme] .saino-story-add-avatar,
+html[data-theme] .saino-story-file-label,
+html[data-theme] .saino-story-file-icon,
+html[data-theme] .saino-story-empty,
+html[data-theme] .saino-story-row,
+html[data-theme] .saino-story-card {
+  background: var(--story-surface-muted);
+  color: var(--story-text);
+  border-color: var(--story-border);
+}
+
+html[data-theme] .saino-story-heading h1,
+html[data-theme] .saino-story-section-title,
+html[data-theme] .saino-story-card strong,
+html[data-theme] .saino-story-row-info strong,
+html[data-theme] .saino-story-viewers-panel strong {
+  color: var(--story-text);
+}
+
+html[data-theme] .saino-story-heading p,
+html[data-theme] .saino-story-card small,
+html[data-theme] .saino-story-row-info small,
+html[data-theme] .saino-story-upload-status,
+html[data-theme] .saino-story-no-viewers {
+  color: var(--story-muted);
+}
+
+html[data-theme] .saino-story-upload-form input,
+html[data-theme] .saino-story-upload-form textarea,
+html[data-theme] .saino-story-viewers-panel input {
+  background: var(--story-background);
+  color: var(--story-text);
+  border-color: var(--story-border);
+}
+
+html[data-theme] .saino-story-viewer-panel {
+  background: var(--story-surface);
+  color: var(--story-text);
+}
+
+html[data-theme] .saino-story-viewer-header,
+html[data-theme] .saino-story-viewer-footer {
+  color: var(--story-text);
+}
