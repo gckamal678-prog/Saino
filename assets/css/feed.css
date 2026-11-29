@@ -400,31 +400,32 @@
     background: var(--saino-surface, #0b141a);
   }
 
-  /* Dark theme safety */
+  /* Follow the active KSK theme; do not force dark mode on mobile. */
 
   .saino-feed-panel,
   .saino-feed-list {
-    background-color: #0b141a;
+    background-color: var(--saino-bg);
+    color: var(--saino-text);
   }
 
   .saino-feed-composer,
   .saino-feed-post,
   .saino-feed-state {
-    background-color: #0b141a;
-    color: #e9edef;
+    background-color: var(--saino-surface);
+    color: var(--saino-text);
   }
 
   .saino-feed-composer textarea {
-    background-color: #202c33;
-    color: #e9edef;
+    background-color: var(--saino-surface-muted);
+    color: var(--saino-text);
   }
 
   .saino-feed-post-text,
   .saino-feed-author strong {
-    color: #e9edef;
+    color: var(--saino-text);
   }
 
   .saino-feed-author time {
-    color: #8696a0;
+    color: var(--saino-text-muted);
   }
 }
