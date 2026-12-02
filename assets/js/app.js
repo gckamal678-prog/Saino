@@ -1,4 +1,3 @@
-
 /* Saino Application Shell + Messaging */
 (function (global) {
   "use strict";
@@ -9,6 +8,7 @@
 
   let mode = "login";
   let initialized = false;
+  let dashboardUnlocked = false;
   let busy = false;
   let statusMessage = "";
   let statusType = "info";
@@ -580,6 +580,14 @@
     const host = root();
     if (!host) return;
 
+    if (
+      !dashboardUnlocked ||
+      !auth()?.isAuthenticated?.()
+    ) {
+      renderAuth();
+      return;
+    }
+
     const english = isEnglish();
     const email = escapeHTML(user?.email || "");
 
@@ -727,10 +735,12 @@
           return;
         }
       } else {
+        dashboardUnlocked = true;
         await service.signIn(email, password);
       }
 
     } catch (error) {
+      dashboardUnlocked = false;
       setStatus(
         error?.message ||
           (
@@ -910,11 +920,16 @@
       button.disabled = true;
 
       try {
+        dashboardUnlocked = false;
         await auth().signOut();
         activeConversation = null;
         messageLoadToken++;
 
       } catch (error) {
+        dashboardUnlocked = true;
+        const currentUser = auth()?.getUser?.();
+        if (currentUser) renderAuthenticated(currentUser);
+
         showToast(
           error?.message ||
             (
@@ -952,12 +967,13 @@
       }
 
       const ready = await service.initialize();
-      const user = service.getUser();
 
-      if (user) {
-        renderAuthenticated(user);
+      // A saved Supabase session must not bypass the login screen.
+      // Dashboard access is granted only after a successful login here.
+      dashboardUnlocked = false;
+      renderAuth();
 
-      } else if (ready === false) {
+      if (ready === false) {
         renderAuth(
           lastAuthError ||
             (
@@ -1012,7 +1028,8 @@
       activeConversation = conversation;
 
       const user = auth()?.getUser?.();
-      if (user) renderAuthenticated(user);
+      if (user && dashboardUnlocked) renderAuthenticated(user);
+      else renderAuth();
     }
   );
 
@@ -1034,9 +1051,10 @@
       event.detail?.user ||
       auth()?.getUser?.();
 
-    if (user) {
+    if (user && dashboardUnlocked) {
       renderAuthenticated(user);
     } else if (initialized) {
+      if (!user) dashboardUnlocked = false;
       activeConversation = null;
       messageLoadToken++;
       renderAuth();
@@ -1052,10 +1070,12 @@
       event.detail?.user ||
       auth()?.getUser?.();
 
-    if (user) {
+    if (user && dashboardUnlocked) {
       renderAuthenticated(user);
     } else if (event.detail?.error) {
       renderAuth(event.detail.error);
+    } else {
+      renderAuth();
     }
   });
 
@@ -1081,7 +1101,7 @@
   global.addEventListener("saino:language-change", () => {
     const user = auth()?.getUser?.();
 
-    if (user) renderAuthenticated(user);
+    if (user && dashboardUnlocked) renderAuthenticated(user);
     else if (initialized) renderAuth();
   });
 
@@ -1095,7 +1115,7 @@
       languageUnsubscribe = language().subscribe(() => {
         const user = auth()?.getUser?.();
 
-        if (user) renderAuthenticated(user);
+        if (user && dashboardUnlocked) renderAuthenticated(user);
         else if (initialized) renderAuth();
       });
     }
@@ -1111,8 +1131,18 @@
     render: () => {
       const user = auth()?.getUser?.();
 
-      if (user) renderAuthenticated(user);
+      if (user && dashboardUnlocked) renderAuthenticated(user);
       else renderAuth();
+    },
+
+    showLogin: () => {
+      dashboardUnlocked = false;
+      activeConversation = null;
+      messageLoadToken++;
+      mode = "login";
+      statusMessage = "";
+      statusType = "info";
+      renderAuth();
     },
 
     getActiveConversation: () => activeConversation,
