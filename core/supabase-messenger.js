@@ -178,6 +178,26 @@
     ].join(",");
   }
 
+  async function getHiddenMessageIds(client, userId, messageIds) {
+    const ids = uniqueIds(messageIds);
+
+    if (!ids.length) {
+      return new Set();
+    }
+
+    const { data, error } = await client
+      .from("message_user_deletions")
+      .select("message_id")
+      .eq("user_id", userId)
+      .in("message_id", ids);
+
+    if (error) throw error;
+
+    return new Set(
+      (data || []).map(row => String(row.message_id))
+    );
+  }
+
   /* =========================================
      CONVERSATIONS
   ========================================= */
@@ -219,6 +239,7 @@
           .select(messageColumns())
           .in("conversation_id", ids)
           .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
           .limit(500),
 
         client.from(TABLE.preferences)
@@ -237,6 +258,16 @@
       const messages = messageResult.data || [];
       const preferences = preferenceResult.data || [];
 
+      const hiddenIds = await getHiddenMessageIds(
+        client,
+        user.id,
+        messages.map(message => message.id)
+      );
+
+      const visibleMessages = messages.filter(
+        message => !hiddenIds.has(String(message.id))
+      );
+
       const profiles = await getProfiles(
         client,
         members.map(x => x.user_id)
@@ -244,7 +275,7 @@
 
       const latest = {};
 
-      messages.forEach(message => {
+      visibleMessages.forEach(message => {
         if (!latest[message.conversation_id]) {
           latest[message.conversation_id] =
             normalizeMessage(message, user.id);
@@ -309,6 +340,7 @@
       return result(true, "CONVERSATIONS_LOADED", output);
     } catch (error) {
       console.error("Messenger conversations:", error);
+
       return result(
         false,
         "CONVERSATIONS_LOAD_FAILED",
@@ -336,43 +368,81 @@
         Math.max(1, Number(options.limit) || PAGE_SIZE)
       );
 
-      let query = client
-        .from(TABLE.messages)
-        .select(messageColumns())
-        .eq("conversation_id", id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(limit);
+      const batchSize = 100;
+      const visibleRows = [];
 
-      const cursor = options.before;
+      let cursor = options.before || null;
+      let exhausted = false;
 
-      if (cursor && typeof cursor === "object") {
-        const createdAt = String(
-          cursor.createdAt || cursor.created_at || ""
-        );
+      while (visibleRows.length < limit && !exhausted) {
+        let query = client
+          .from(TABLE.messages)
+          .select(messageColumns())
+          .eq("conversation_id", id)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(batchSize);
 
-        const messageId = String(cursor.id || "");
+        if (cursor && typeof cursor === "object") {
+          const createdAt = String(
+            cursor.createdAt || cursor.created_at || ""
+          );
 
-        if (
-          !createdAt ||
-          !/^[0-9a-f-]{36}$/i.test(messageId)
-        ) {
-          throw new Error("पुरानो सन्देशको Cursor मान्य छैन।");
+          const messageId = String(cursor.id || "");
+
+          if (
+            !createdAt ||
+            !/^[0-9a-f-]{36}$/i.test(messageId)
+          ) {
+            throw new Error("पुरानो सन्देशको Cursor मान्य छैन।");
+          }
+
+          query = query.or(
+            "created_at.lt." + createdAt +
+            ",and(created_at.eq." + createdAt +
+            ",id.lt." + messageId + ")"
+          );
+        } else if (cursor) {
+          query = query.lt("created_at", String(cursor));
         }
 
-        query = query.or(
-          "created_at.lt." + createdAt +
-          ",and(created_at.eq." + createdAt + ",id.lt." + messageId + ")"
+        const { data, error } = await query;
+
+        if (error) throw error;
+
+        const batch = data || [];
+
+        if (!batch.length) {
+          exhausted = true;
+          break;
+        }
+
+        const hiddenIds = await getHiddenMessageIds(
+          client,
+          user.id,
+          batch.map(row => row.id)
         );
-      } else if (cursor) {
-        query = query.lt("created_at", String(cursor));
+
+        batch.forEach(row => {
+          if (!hiddenIds.has(String(row.id))) {
+            visibleRows.push(row);
+          }
+        });
+
+        const lastRow = batch[batch.length - 1];
+
+        cursor = {
+          createdAt: lastRow.created_at,
+          id: lastRow.id
+        };
+
+        if (batch.length < batchSize) {
+          exhausted = true;
+        }
       }
 
-      const { data, error } = await query;
-
-      if (error) throw error;
-
-      const messages = (data || [])
+      const messages = visibleRows
+        .slice(0, limit)
         .map(row => normalizeMessage(row, user.id))
         .reverse();
 
@@ -660,45 +730,96 @@
     try {
       const { client, user } = await getContext();
 
-      if (!messageId) {
+      const id = String(messageId || "").trim();
+
+      if (!id) {
         throw new Error("Message ID उपलब्ध छैन।");
       }
 
-      if (forEveryone) {
-        const { data, error } = await client
-          .from(TABLE.messages)
-          .update({
-            deleted_at: new Date().toISOString(),
-            deleted_for_everyone: true,
-            content: ""
-          })
-          .eq("id", messageId)
-          .eq("sender_id", user.id)
-          .select("id,conversation_id,deleted_at")
-          .single();
+      if (!forEveryone) {
+        const { error } = await client
+          .from("message_user_deletions")
+          .upsert({
+            message_id: id,
+            user_id: user.id
+          }, {
+            onConflict: "user_id,message_id"
+          });
 
         if (error) throw error;
 
-        notify("message-deleted", { message: data });
+        notify("message-deleted", {
+          messageId: id,
+          forEveryone: false
+        });
 
-        return result(true, "MESSAGE_DELETED", data);
+        return result(
+          true,
+          "MESSAGE_DELETED_FOR_ME",
+          { id }
+        );
       }
 
-      const { error } = await client
+      const { data: original, error: fetchError } = await client
         .from(TABLE.messages)
-        .delete()
-        .eq("id", messageId)
-        .eq("sender_id", user.id);
+        .select("id,conversation_id,sender_id,media_path,deleted_for_everyone")
+        .eq("id", id)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      if (original.sender_id !== user.id) {
+        throw new Error(
+          "आफूले पठाएको सन्देश मात्र सबैका लागि हटाउन सकिन्छ।"
+        );
+      }
+
+      if (original.deleted_for_everyone) {
+        return result(
+          true,
+          "MESSAGE_ALREADY_DELETED",
+          { id }
+        );
+      }
+
+      const { data, error } = await client
+        .from(TABLE.messages)
+        .update({
+          deleted_at: new Date().toISOString(),
+          deleted_for_everyone: true,
+          content: "",
+          media_path: null,
+          media_name: null,
+          media_mime: null,
+          media_size: null
+        })
+        .eq("id", id)
+        .eq("sender_id", user.id)
+        .select("id,conversation_id,deleted_at,deleted_for_everyone")
+        .single();
 
       if (error) throw error;
 
-      notify("message-deleted", { messageId });
+      if (original.media_path) {
+        const { error: mediaError } = await client
+          .storage
+          .from(BUCKET)
+          .remove([original.media_path]);
 
-      return result(
-        true,
-        "MESSAGE_DELETED",
-        { id: messageId }
-      );
+        if (mediaError) {
+          console.warn(
+            "Deleted message media cleanup failed:",
+            mediaError
+          );
+        }
+      }
+
+      notify("message-deleted", {
+        message: data,
+        forEveryone: true
+      });
+
+      return result(true, "MESSAGE_DELETED", data);
     } catch (error) {
       return result(
         false,
@@ -1213,6 +1334,11 @@
         throw new Error("खोज्न कम्तीमा दुई अक्षर लेख्नुहोस्।");
       }
 
+      const safeLimit = Math.min(
+        100,
+        Math.max(1, Number(limit) || 50)
+      );
+
       let request = client
         .from(TABLE.messages)
         .select(messageColumns())
@@ -1222,7 +1348,7 @@
         )
         .eq("deleted_for_everyone", false)
         .order("created_at", { ascending: false })
-        .limit(Math.min(100, Math.max(1, limit)));
+        .limit(safeLimit);
 
       if (conversationId) {
         request = request.eq(
@@ -1235,12 +1361,22 @@
 
       if (error) throw error;
 
+      const rows = data || [];
+
+      const hiddenIds = await getHiddenMessageIds(
+        client,
+        user.id,
+        rows.map(row => row.id)
+      );
+
+      const visibleMessages = rows
+        .filter(row => !hiddenIds.has(String(row.id)))
+        .map(row => normalizeMessage(row, user.id));
+
       return result(
         true,
         "MESSAGES_SEARCHED",
-        (data || []).map(row =>
-          normalizeMessage(row, user.id)
-        )
+        visibleMessages
       );
     } catch (error) {
       return result(
