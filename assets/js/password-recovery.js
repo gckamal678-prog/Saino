@@ -2,8 +2,8 @@
 "use strict";
 
 /*
- * SAINO — PASSWORD RECOVERY SCREEN
- * Handles the Supabase PASSWORD_RECOVERY event.
+ * SAINO — PASSWORD RECOVERY
+ * Supabase password reset flow.
  */
 
 (function (global) {
@@ -15,6 +15,7 @@
   const FORM_SELECTOR = "[data-saino-password-recovery-form]";
 
   let active = false;
+  let completed = false;
   let submitting = false;
 
   const root = () => document.getElementById(ROOT_ID);
@@ -158,13 +159,15 @@
   }
 
   function activate() {
-    const service = auth();
+    if (completed) {
+      renderSuccess();
+      return;
+    }
 
-    if (!service?.isPasswordRecovery?.()) return;
+    if (!auth()?.isPasswordRecovery?.()) return;
 
     active = true;
 
-    // Remove the welcome overlay while recovering a password.
     global.SainoWelcome?.dismiss?.();
 
     renderForm();
@@ -236,14 +239,18 @@
     try {
       await service.updatePassword(password);
 
-      // Do not keep the recovery session logged in.
+      completed = true;
+      active = true;
+
       try {
         await service.signOut();
-      } catch (_) {
-        // The password has already been updated successfully.
+      } catch (error) {
+        console.warn(
+          "Password updated, but recovery sign-out failed:",
+          error
+        );
       }
 
-      active = false;
       renderSuccess();
 
     } catch (error) {
@@ -276,6 +283,7 @@
 
     if (!button) return;
 
+    completed = false;
     active = false;
     submitting = false;
 
@@ -287,22 +295,35 @@
     activate
   );
 
-  // The Auth module dispatches this after PASSWORD_RECOVERY.
-  // The second listener restores this screen if the app's
-  // normal auth-change handler has rendered the login screen.
   global.addEventListener("ksk:auth-change", () => {
+    if (completed) {
+      renderSuccess();
+      return;
+    }
+
     if (auth()?.isPasswordRecovery?.()) {
       activate();
     }
   });
 
-  // Covers the case where the recovery session already exists.
+  global.addEventListener("ksk:auth-ready", () => {
+    if (completed) {
+      renderSuccess();
+      return;
+    }
+
+    if (auth()?.isPasswordRecovery?.()) {
+      activate();
+    }
+  });
+
   if (auth()?.isPasswordRecovery?.()) {
     activate();
   }
 
   global.SainoPasswordRecovery = Object.freeze({
-    isActive: () => active
+    isActive: () => active,
+    isCompleted: () => completed
   });
 
 })(window);
