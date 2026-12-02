@@ -2013,3 +2013,77 @@
   });
 
 })(window);
+
+async function deleteSelected(choice) {
+  const selected = selectedRows();
+
+  if (!selected.length || actionBusy) return;
+
+  actionBusy = true;
+  updateToolbar();
+
+  try {
+    const messenger = api();
+
+    if (!messenger?.deleteMessage) {
+      throw new Error(
+        t(
+          "Message service is unavailable.",
+          "Message सेवा उपलब्ध छैन।"
+        )
+      );
+    }
+
+    if (choice === "everyone") {
+      if (selected.length !== 1) {
+        throw new Error(
+          t(
+            "Delete for everyone is available for one message at a time.",
+            "सबैका लागि एकपटकमा एउटा सन्देश मात्र हटाउन मिल्छ।"
+          )
+        );
+      }
+
+      const result = await messenger.deleteMessage(
+        rowId(selected[0]),
+        true
+      );
+
+      if (!result?.ok) {
+        throw new Error(
+          result?.message ||
+          t("Could not delete message.", "सन्देश हटाउन सकिएन।")
+        );
+      }
+
+    } else {
+      for (const row of selected) {
+        const result = await messenger.deleteMessage(
+          rowId(row),
+          false
+        );
+
+        if (!result?.ok) {
+          throw new Error(
+            result?.message ||
+            t("Could not delete message.", "सन्देश हटाउन सकिएन।")
+          );
+        }
+      }
+    }
+
+    clearSelection();
+
+    await global.SainoApp?.refreshMessages?.();
+
+  } catch (error) {
+    notify(
+      error?.message ||
+      t("Could not delete message.", "सन्देश हटाउन सकिएन।")
+    );
+
+  } finally {
+    actionBusy = false;
+    updateToolbar();
+  }
+}
