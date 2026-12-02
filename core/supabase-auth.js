@@ -511,8 +511,10 @@
     return true;
   }
 
+
   /* =======================================================
      FORGOT PASSWORD — SEND RESET EMAIL
+     Always redirect to the production Saino website.
   ======================================================= */
 
   async function resetPassword(email) {
@@ -535,10 +537,15 @@
     const result = await api.auth.resetPasswordForEmail(
       normalizedEmail,
       {
-        redirectTo:
-          global.location.origin + global.location.pathname
+        redirectTo: "https://saino.kamalgc.com.np/"
       }
     );
+
+    if (result.error) throw result.error;
+
+    return true;
+  }
+
 
     if (result.error) throw result.error;
 
