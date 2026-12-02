@@ -1,3 +1,4 @@
+
 /* Saino Application Shell + Messaging */
 (function (global) {
   "use strict";
@@ -95,7 +96,7 @@
 
     if (!form) return;
 
-    form.querySelectorAll("button,input").forEach(el => {
+    form.querySelectorAll("button,input,select").forEach(el => {
       el.disabled = busy;
     });
 
@@ -134,6 +135,13 @@
       ? "Connect with friends through simple, private conversations."
       : "सजिलो र सुरक्षित कुराकानीमार्फत साथीहरूसँग जोडिनुहोस्।";
 
+    const today = new Date();
+    const maxBirthDate = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, "0"),
+      String(today.getDate()).padStart(2, "0")
+    ].join("-");
+
     host.className = "saino-app";
 
     host.innerHTML = `
@@ -149,6 +157,74 @@
           <p>${escapeHTML(intro)}</p>
 
           <form data-saino-auth-form novalidate>
+            ${mode === "signup" ? `
+              <div class="saino-form-group">
+                <label for="saino-first-name">
+                  ${english ? "First name" : "नाम"}
+                </label>
+                <input
+                  id="saino-first-name"
+                  name="first_name"
+                  type="text"
+                  autocomplete="given-name"
+                  maxlength="60"
+                  required
+                >
+              </div>
+
+              <div class="saino-form-group">
+                <label for="saino-last-name">
+                  ${english ? "Last name" : "थर"}
+                </label>
+                <input
+                  id="saino-last-name"
+                  name="last_name"
+                  type="text"
+                  autocomplete="family-name"
+                  maxlength="60"
+                  required
+                >
+              </div>
+
+              <div class="saino-form-group">
+                <label for="saino-birth-date">
+                  ${english ? "Date of birth" : "जन्ममिति"}
+                </label>
+                <input
+                  id="saino-birth-date"
+                  name="birth_date"
+                  type="date"
+                  autocomplete="bday"
+                  max="${maxBirthDate}"
+                  required
+                >
+              </div>
+
+              <div class="saino-form-group">
+                <label for="saino-gender">
+                  ${english ? "Gender (optional)" : "लिङ्ग (ऐच्छिक)"}
+                </label>
+                <select id="saino-gender" name="gender">
+                  <option value="">${english ? "Prefer not to say" : "उल्लेख नगर्ने"}</option>
+                  <option value="पुरुष">${english ? "Male" : "पुरुष"}</option>
+                  <option value="महिला">${english ? "Female" : "महिला"}</option>
+                  <option value="अन्य">${english ? "Other" : "अन्य"}</option>
+                </select>
+              </div>
+
+              <div class="saino-form-group">
+                <label for="saino-location">
+                  ${english ? "Location (optional)" : "ठेगाना (ऐच्छिक)"}
+                </label>
+                <input
+                  id="saino-location"
+                  name="location"
+                  type="text"
+                  autocomplete="address-level2"
+                  maxlength="100"
+                >
+              </div>
+            ` : ""}
             <div class="saino-form-group">
               <label for="saino-email">
                 ${english ? "Email address" : "इमेल ठेगाना"}
@@ -625,7 +701,19 @@
 
     try {
       if (mode === "signup") {
-        const result = await service.signUp(email, password);
+        const profile = {
+          first_name: String(data.get("first_name") || "").trim(),
+          last_name: String(data.get("last_name") || "").trim(),
+          birth_date: String(data.get("birth_date") || "").trim(),
+          gender: String(data.get("gender") || "").trim(),
+          location: String(data.get("location") || "").trim()
+        };
+
+        const result = await service.signUp(
+          email,
+          password,
+          profile
+        );
 
         if (result?.confirmationRequired) {
           mode = "login";
