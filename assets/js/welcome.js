@@ -118,6 +118,8 @@
       if (
         event.target.closest("[data-saino-welcome-enter]")
       ) {
+        // Open the Login screen before dismissing Welcome.
+        window.SainoApp?.showLogin?.();
         dismiss();
       }
     });
