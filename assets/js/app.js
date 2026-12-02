@@ -1,4 +1,3 @@
-
 /* Saino Application Shell + Messaging */
 (function (global) {
   "use strict";
@@ -1029,12 +1028,9 @@
 
       const ready = await service.initialize();
 
-      // A saved Supabase session must not bypass the login screen.
-      // Dashboard access is granted only after a successful login here.
-      dashboardUnlocked = false;
-      renderAuth();
-
       if (ready === false) {
+        dashboardUnlocked = false;
+
         renderAuth(
           lastAuthError ||
             (
@@ -1044,12 +1040,26 @@
             )
         );
 
+        return;
+      }
+
+      const savedUser = service.getUser?.();
+
+      if (
+        savedUser &&
+        service.isAuthenticated?.()
+      ) {
+        dashboardUnlocked = true;
+        renderAuthenticated(savedUser);
       } else {
+        dashboardUnlocked = false;
         renderAuth();
       }
 
     } catch (error) {
       console.error("Saino initialization failed:", error);
+
+      dashboardUnlocked = false;
 
       renderAuth(
         error?.message ||
@@ -1197,12 +1207,25 @@
     },
 
     showLogin: () => {
+      const service = auth();
+      const user = service?.getUser?.();
+
+      if (
+        user &&
+        service?.isAuthenticated?.()
+      ) {
+        dashboardUnlocked = true;
+        renderAuthenticated(user);
+        return;
+      }
+
       dashboardUnlocked = false;
       activeConversation = null;
       messageLoadToken++;
       mode = "login";
       statusMessage = "";
       statusType = "info";
+
       renderAuth();
     },
 
