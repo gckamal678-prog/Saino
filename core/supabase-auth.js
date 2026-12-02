@@ -1,9 +1,9 @@
 "use strict";
 
 /* =========================================================
-   MERO SANSAR — SUPABASE AUTHENTICATION
+   SAINO — SUPABASE AUTHENTICATION
    Email + Password + Verification + Recovery + Account
-   FIX: SAFE SINGLE-FLIGHT INITIALIZATION
+   Signup metadata aligned with handle_new_user() trigger
 ========================================================= */
 
 (function (global) {
@@ -172,8 +172,7 @@
 
   /* =======================================================
      INITIALIZE CLIENT
-     FIX: SHARE ONE INITIALIZATION PROMISE
-     FIX: VALIDATE GET SESSION RESPONSE
+     SHARE ONE INITIALIZATION PROMISE
   ======================================================= */
 
   function initializeClient() {
@@ -276,16 +275,154 @@
   }
 
   /* =======================================================
-     SIGN UP
+     VALIDATE SIGNUP PROFILE
+     Keys match public.handle_new_user()
   ======================================================= */
 
-  async function signUp(email, password) {
+  function validateSignupProfile(profile) {
+    const data = profile && typeof profile === "object"
+      ? profile
+      : {};
+
+    const firstName = String(
+      data.first_name || ""
+    ).trim();
+
+    const lastName = String(
+      data.last_name || ""
+    ).trim();
+
+    const birthDate = String(
+      data.birth_date || ""
+    ).trim();
+
+    const gender = String(
+      data.gender || ""
+    ).trim();
+
+    const location = String(
+      data.location || ""
+    ).trim();
+
+    if (!firstName || !lastName) {
+      throw new Error(t(
+        "नाम र थर अनिवार्य छन्।",
+        "First name and last name are required."
+      ));
+    }
+
+    if (firstName.length > 60 || lastName.length > 60) {
+      throw new Error(t(
+        "नाम र थर बढीमा ६० अक्षरका हुनुपर्छ।",
+        "First name and last name must be 60 characters or fewer."
+      ));
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+      throw new Error(t(
+        "सही जन्ममिति छान्नुहोस्।",
+        "Enter a valid date of birth."
+      ));
+    }
+
+    const parts = birthDate.split("-").map(Number);
+    const parsedDate = new Date(Date.UTC(
+      parts[0],
+      parts[1] - 1,
+      parts[2]
+    ));
+
+    const validDate =
+      parsedDate.getUTCFullYear() === parts[0] &&
+      parsedDate.getUTCMonth() === parts[1] - 1 &&
+      parsedDate.getUTCDate() === parts[2];
+
+    if (!validDate) {
+      throw new Error(t(
+        "जन्ममिति मान्य छैन।",
+        "The date of birth is invalid."
+      ));
+    }
+
+    const today = new Date();
+    const todayUTC = Date.UTC(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate()
+    );
+
+    if (parsedDate.getTime() > todayUTC) {
+      throw new Error(t(
+        "जन्ममिति भविष्यको हुन सक्दैन।",
+        "Date of birth cannot be in the future."
+      ));
+    }
+
+    if (
+      gender &&
+      !["पुरुष", "महिला", "अन्य"].includes(gender)
+    ) {
+      throw new Error(t(
+        "लिङ्गको विकल्प मान्य छैन।",
+        "The selected gender is invalid."
+      ));
+    }
+
+    if (location.length > 100) {
+      throw new Error(t(
+        "Location बढीमा १०० अक्षरको हुनुपर्छ।",
+        "Location must be 100 characters or fewer."
+      ));
+    }
+
+    return {
+      first_name: firstName,
+      last_name: lastName,
+      birth_date: birthDate,
+      gender: gender || null,
+      location: location || ""
+    };
+  }
+
+  /* =======================================================
+     SIGN UP
+     Sends profile metadata to Supabase Auth.
+     Database trigger reads the same metadata keys.
+  ======================================================= */
+
+  async function signUp(email, password, profile = {}) {
     const api = await initializeClient();
 
+    const normalizedEmail = String(email || "")
+      .trim()
+      .toLowerCase();
+
+    const passwordValue = String(password || "");
+
+    if (
+      !normalizedEmail ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      throw new Error(t(
+        "सही इमेल ठेगाना राख्नुहोस्।",
+        "Enter a valid email address."
+      ));
+    }
+
+    if (passwordValue.length < 6 || passwordValue.length > 128) {
+      throw new Error(t(
+        "पासवर्ड ६ देखि १२८ अक्षरको हुनुपर्छ।",
+        "Password must be between 6 and 128 characters."
+      ));
+    }
+
+    const metadata = validateSignupProfile(profile);
+
     const result = await api.auth.signUp({
-      email,
-      password,
+      email: normalizedEmail,
+      password: passwordValue,
       options: {
+        data: metadata,
         emailRedirectTo:
           global.location.origin + global.location.pathname
       }
@@ -381,8 +518,22 @@
   async function resetPassword(email) {
     const api = await initializeClient();
 
+    const normalizedEmail = String(email || "")
+      .trim()
+      .toLowerCase();
+
+    if (
+      !normalizedEmail ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      throw new Error(t(
+        "सही इमेल ठेगाना राख्नुहोस्।",
+        "Enter a valid email address."
+      ));
+    }
+
     const result = await api.auth.resetPasswordForEmail(
-      email,
+      normalizedEmail,
       {
         redirectTo:
           global.location.origin + global.location.pathname
@@ -1066,7 +1217,6 @@
 
   /* =======================================================
      INITIALIZE
-     FIX: WAIT FOR THE SAME PROMISE
   ======================================================= */
 
   function initialize() {
