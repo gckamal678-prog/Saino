@@ -3,7 +3,7 @@
 
 /*
  * SAINO — PASSWORD RECOVERY
- * Supabase password reset flow.
+ * Supabase password reset flow with password visibility toggles.
  */
 
 (function (global) {
@@ -28,6 +28,28 @@
   const t = (english, nepali) =>
     isEnglish() ? english : nepali;
 
+  const eyeIcon = `
+    <svg viewBox="0 0 24 24" width="21" height="21"
+      fill="none" stroke="currentColor" stroke-width="1.8"
+      stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </svg>
+  `;
+
+  const eyeOffIcon = `
+    <svg viewBox="0 0 24 24" width="21" height="21"
+      fill="none" stroke="currentColor" stroke-width="1.8"
+      stroke-linecap="round" stroke-linejoin="round"
+      aria-hidden="true">
+      <path d="m3 3 18 18"/>
+      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+      <path d="M9.9 5.2A11 11 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.9"/>
+      <path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/>
+    </svg>
+  `;
+
   function setStatus(message, type = "info") {
     const node = root()?.querySelector(
       "[data-saino-recovery-status]"
@@ -38,6 +60,51 @@
     node.textContent = String(message || "");
     node.dataset.type = type;
     node.hidden = !message;
+  }
+
+  function passwordField(id, name, label, autocomplete) {
+    return `
+      <div class="saino-form-group">
+        <label for="${id}">${label}</label>
+
+        <div style="position:relative;width:100%">
+          <input
+            id="${id}"
+            name="${name}"
+            type="password"
+            autocomplete="${autocomplete}"
+            minlength="8"
+            maxlength="128"
+            required
+            style="width:100%;box-sizing:border-box;padding-right:52px"
+          >
+
+          <button
+            type="button"
+            data-saino-toggle-password="${id}"
+            aria-label="${t("Show password", "पासवर्ड देखाउनुहोस्")}"
+            title="${t("Show password", "पासवर्ड देखाउनुहोस्")}"
+            aria-pressed="false"
+            style="
+              position:absolute;
+              right:8px;
+              top:50%;
+              transform:translateY(-50%);
+              width:38px;
+              height:38px;
+              display:flex;
+              align-items:center;
+              justify-content:center;
+              border:0;
+              background:transparent;
+              color:inherit;
+              cursor:pointer;
+              padding:0;
+            "
+          >${eyeIcon}</button>
+        </div>
+      </div>
+    `;
   }
 
   function renderForm() {
@@ -68,37 +135,19 @@
 
           <form data-saino-password-recovery-form novalidate>
 
-            <div class="saino-form-group">
-              <label for="saino-new-password">
-                ${t("New password", "नयाँ पासवर्ड")}
-              </label>
+            ${passwordField(
+              "saino-new-password",
+              "new_password",
+              t("New password", "नयाँ पासवर्ड"),
+              "new-password"
+            )}
 
-              <input
-                id="saino-new-password"
-                name="new_password"
-                type="password"
-                autocomplete="new-password"
-                minlength="8"
-                maxlength="128"
-                required
-              >
-            </div>
-
-            <div class="saino-form-group">
-              <label for="saino-confirm-password">
-                ${t("Confirm new password", "नयाँ पासवर्ड फेरि राख्नुहोस्")}
-              </label>
-
-              <input
-                id="saino-confirm-password"
-                name="confirm_password"
-                type="password"
-                autocomplete="new-password"
-                minlength="8"
-                maxlength="128"
-                required
-              >
-            </div>
+            ${passwordField(
+              "saino-confirm-password",
+              "confirm_password",
+              t("Confirm new password", "नयाँ पासवर्ड फेरि राख्नुहोस्"),
+              "new-password"
+            )}
 
             <button class="saino-button" type="submit">
               ${t("Update password", "पासवर्ड परिवर्तन गर्नुहोस्")}
@@ -167,9 +216,7 @@
     if (!auth()?.isPasswordRecovery?.()) return;
 
     active = true;
-
     global.SainoWelcome?.dismiss?.();
-
     renderForm();
   }
 
@@ -277,6 +324,36 @@
   document.addEventListener("submit", handleSubmit);
 
   document.addEventListener("click", event => {
+    const toggle = event.target.closest(
+      "[data-saino-toggle-password]"
+    );
+
+    if (toggle) {
+      const id = toggle.dataset.sainoTogglePassword;
+      const input = document.getElementById(id);
+
+      if (!input) return;
+
+      const showing = input.type === "password";
+
+      input.type = showing ? "text" : "password";
+      toggle.innerHTML = showing ? eyeOffIcon : eyeIcon;
+
+      toggle.setAttribute(
+        "aria-label",
+        showing
+          ? t("Hide password", "पासवर्ड लुकाउनुहोस्")
+          : t("Show password", "पासवर्ड देखाउनुहोस्")
+      );
+
+      toggle.title = showing
+        ? t("Hide password", "पासवर्ड लुकाउनुहोस्")
+        : t("Show password", "पासवर्ड देखाउनुहोस्");
+
+      toggle.setAttribute("aria-pressed", String(showing));
+      return;
+    }
+
     const button = event.target.closest(
       "[data-saino-recovery-login]"
     );
