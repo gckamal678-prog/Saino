@@ -1,3 +1,4 @@
+
 /* Saino Application Shell + Messaging */
 (function (global) {
   "use strict";
@@ -204,8 +205,12 @@
                 <label for="saino-gender">
                   ${english ? "Gender (optional)" : "लिङ्ग (ऐच्छिक)"}
                 </label>
-                <select id="saino-gender" name="gender">
-                  <option value="">${english ? "Prefer not to say" : "उल्लेख नगर्ने"}</option>
+                <select
+                  id="saino-gender"
+                  name="gender"
+                  style="width:100%;min-height:48px;padding:11px 14px;border:1px solid var(--saino-border);border-radius:11px;background:var(--saino-surface-muted);color:var(--saino-text);outline:none"
+                >
+                  <option value="" selected disabled>${english ? "Select gender" : "लिङ्ग छान्नुहोस्"}</option>
                   <option value="पुरुष">${english ? "Male" : "पुरुष"}</option>
                   <option value="महिला">${english ? "Female" : "महिला"}</option>
                   <option value="अन्य">${english ? "Other" : "अन्य"}</option>
@@ -225,6 +230,7 @@
                 >
               </div>
             ` : ""}
+
             <div class="saino-form-group">
               <label for="saino-email">
                 ${english ? "Email address" : "इमेल ठेगाना"}
@@ -243,15 +249,32 @@
               <label for="saino-password">
                 ${english ? "Password" : "पासवर्ड"}
               </label>
-              <input
-                id="saino-password"
-                name="password"
-                type="password"
-                autocomplete="${mode === "signup" ? "new-password" : "current-password"}"
-                minlength="6"
-                maxlength="128"
-                required
-              >
+
+              <div style="position:relative;width:100%">
+                <input
+                  id="saino-password"
+                  name="password"
+                  type="password"
+                  autocomplete="${mode === "signup" ? "new-password" : "current-password"}"
+                  minlength="6"
+                  maxlength="128"
+                  required
+                  style="width:100%;padding-right:58px"
+                >
+
+                <button
+                  type="button"
+                  data-action="toggle-password"
+                  aria-label="${english ? "Show password" : "पासवर्ड देखाउनुहोस्"}"
+                  title="${english ? "Show password" : "पासवर्ड देखाउनुहोस्"}"
+                  style="position:absolute;top:50%;right:8px;transform:translateY(-50%);display:grid;width:40px;height:40px;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--saino-text-muted);padding:0"
+                >
+                  <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
             </div>
 
             <button class="saino-button" type="submit">
@@ -844,6 +867,44 @@
     if (!button) return;
 
     const action = button.dataset.action;
+
+    /* PASSWORD SHOW / HIDE */
+
+    if (action === "toggle-password") {
+      const password = root()?.querySelector("#saino-password");
+      if (!password) return;
+
+      const showPassword = password.type === "password";
+      password.type = showPassword ? "text" : "password";
+
+      button.setAttribute(
+        "aria-label",
+        showPassword
+          ? (isEnglish() ? "Hide password" : "पासवर्ड लुकाउनुहोस्")
+          : (isEnglish() ? "Show password" : "पासवर्ड देखाउनुहोस्")
+      );
+
+      button.setAttribute(
+        "title",
+        showPassword
+          ? (isEnglish() ? "Hide password" : "पासवर्ड लुकाउनुहोस्")
+          : (isEnglish() ? "Show password" : "पासवर्ड देखाउनुहोस्")
+      );
+
+      button.innerHTML = showPassword
+        ? `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+             <path d="M3 3l18 18"></path>
+             <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
+             <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16.7 16.7 0 0 1-4 4.8"></path>
+             <path d="M6.2 6.2A16.5 16.5 0 0 0 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6"></path>
+           </svg>`
+        : `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+             <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+             <circle cx="12" cy="12" r="3"></circle>
+           </svg>`;
+
+      return;
+    }
 
     if (action === "toggle-auth") {
       mode = mode === "login" ? "signup" : "login";
