@@ -1,5 +1,6 @@
 
-/* SAINO — Splash and Welcome Screen */
+/* SAINO — Welcome Screen UI only.
+   Authentication decisions belong exclusively to app.js. */
 (function () {
   "use strict";
 
@@ -10,6 +11,7 @@
   let overlay = null;
   let dismissed = false;
   let splashTimer = null;
+  let removeTimer = null;
 
   function splashMarkup() {
     return `
@@ -61,35 +63,41 @@
   }
 
   function dismiss() {
-    if (dismissed || !overlay) return;
+    if (!overlay) {
+      dismissed = true;
+      return;
+    }
 
     dismissed = true;
 
     if (splashTimer) {
       window.clearTimeout(splashTimer);
+      splashTimer = null;
+    }
+
+    if (removeTimer) {
+      window.clearTimeout(removeTimer);
     }
 
     overlay.classList.add("is-leaving");
 
-    window.setTimeout(() => {
+    removeTimer = window.setTimeout(() => {
       overlay?.remove();
       overlay = null;
+      removeTimer = null;
     }, 480);
   }
 
   function showWelcome() {
-    if (dismissed || !overlay) return;
-    overlay.innerHTML = welcomeMarkup();
-  }
+    dismissed = false;
 
-  function mount() {
-    if (overlay || dismissed) return;
+    if (overlay) return;
 
     overlay = document.createElement("div");
     overlay.className = "saino-welcome-overlay";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", "Saino splash screen");
+    overlay.setAttribute("aria-label", "Saino welcome screen");
     overlay.innerHTML = splashMarkup();
 
     document.body.appendChild(overlay);
@@ -97,32 +105,19 @@
     overlay.addEventListener("click", event => {
       if (event.target.closest("[data-saino-welcome-enter]")) {
         window.SainoApp?.showLogin?.();
-        dismiss();
       }
     });
 
-    splashTimer = window.setTimeout(showWelcome, SPLASH_DURATION);
+    splashTimer = window.setTimeout(() => {
+      if (!dismissed && overlay) {
+        overlay.innerHTML = welcomeMarkup();
+      }
+      splashTimer = null;
+    }, SPLASH_DURATION);
   }
 
-  async function startForSignedOutUsers() {
-    const service = window.KSKSupabaseAuth;
-
-    if (!service?.initialize) return;
-
-    try {
-      const ready = await service.initialize();
-
-      if (ready !== true) return;
-      if (service.isAuthenticated?.()) return;
-      if (service.isPasswordRecovery?.()) return;
-
-      mount();
-    } catch (error) {
-      console.error("Saino welcome initialization failed:", error);
-    }
-  }
-
-  window.SainoWelcome = Object.freeze({ dismiss });
-
-  startForSignedOutUsers();
+  window.SainoWelcome = Object.freeze({
+    show: showWelcome,
+    dismiss
+  });
 })();
