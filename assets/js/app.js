@@ -1069,7 +1069,13 @@
       } else {
         dashboardUnlocked = false;
         renderAuth();
-        global.SainoWelcome?.show?.();
+
+        /* Recovery अवस्थामा Welcome Screen नदेखाउने। */
+        if (service.isPasswordRecovery?.()) {
+          global.SainoWelcome?.dismiss?.();
+        } else {
+          global.SainoWelcome?.show?.();
+        }
       }
 
     } catch (error) {
@@ -1133,12 +1139,15 @@
     }
   );
 
+  /* AUTH CHANGE */
+
   global.addEventListener("ksk:auth-change", event => {
+    const service = auth();
     const user =
       event.detail?.user ||
-      auth()?.getUser?.();
+      service?.getUser?.();
 
-    if (user) {
+    if (user && service?.isAuthenticated?.()) {
       dashboardUnlocked = true;
       renderAuthenticated(user);
     } else if (initialized) {
@@ -1146,29 +1155,49 @@
       activeConversation = null;
       messageLoadToken++;
       renderAuth();
-      global.SainoWelcome?.show?.();
+
+      if (
+        event.detail?.recoveryMode ||
+        service?.isPasswordRecovery?.()
+      ) {
+        global.SainoWelcome?.dismiss?.();
+      } else {
+        global.SainoWelcome?.show?.();
+      }
     }
   });
+
+  /* AUTH READY */
 
   global.addEventListener("ksk:auth-ready", event => {
     lastAuthError = event.detail?.error || "";
 
     if (!initialized) return;
 
+    const service = auth();
     const user =
       event.detail?.user ||
-      auth()?.getUser?.();
+      service?.getUser?.();
 
-    if (user) {
+    if (user && service?.isAuthenticated?.()) {
       dashboardUnlocked = true;
       renderAuthenticated(user);
     } else if (event.detail?.error) {
       dashboardUnlocked = false;
+      global.SainoWelcome?.dismiss?.();
       renderAuth(event.detail.error);
     } else {
       dashboardUnlocked = false;
       renderAuth();
-      global.SainoWelcome?.show?.();
+
+      if (
+        event.detail?.recoveryMode ||
+        service?.isPasswordRecovery?.()
+      ) {
+        global.SainoWelcome?.dismiss?.();
+      } else {
+        global.SainoWelcome?.show?.();
+      }
     }
   });
 
