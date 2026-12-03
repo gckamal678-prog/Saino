@@ -526,7 +526,13 @@
         : "";
 
       return `
-        <div class="saino-message-row ${outgoing ? "outgoing" : "incoming"}">
+        <div
+          class="saino-message-row ${outgoing ? "outgoing" : "incoming"}"
+          data-message-id="${escapeHTML(message.id || "")}"
+          data-saino-message-id="${escapeHTML(message.id || "")}"
+          data-message-from-me="${String(outgoing)}"
+          data-message-type="${escapeHTML(message.type || "text")}"
+        >
           <article class="saino-message">
             <div class="saino-message-text">${escapeHTML(content)}</div>
 
@@ -539,6 +545,7 @@
       `;
     }).join("");
 
+    /* नयाँ मेसेज तल देखाउने; smooth auto-scroll नगर्ने। */
     host.scrollTop = host.scrollHeight;
   }
 
