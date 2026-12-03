@@ -1,4 +1,3 @@
-
 /* Saino Messenger - Older Message History Pagination */
 (function (global) {
   "use strict";
@@ -6,11 +5,9 @@
   if (global.SainoMessengerHistory) return;
 
   const PAGE_SIZE = 50;
-  const TOP_THRESHOLD = 64;
 
   const states = new WeakMap();
   const hostObservers = new WeakMap();
-  const observedScrollHosts = new WeakSet();
 
   let activeConversationId = "";
   let rootObserver = null;
@@ -187,16 +184,10 @@
     row.className =
       `saino-message-row ${outgoing ? "outgoing" : "incoming"}`;
 
-    /*
-     * यी दुवै ID आवश्यक छन्।
-     * Message Actions, Search, Receipts र Reply UI ले प्रयोग गर्छन्।
-     */
     row.dataset.messageId = message.id;
     row.dataset.sainoMessageId = message.id;
-
     row.dataset.messageFromMe = String(outgoing);
     row.dataset.messageType = message.type || "text";
-
     row.dataset.messageDeleted = String(deleted);
 
     const article = document.createElement("article");
@@ -348,10 +339,6 @@
     const newestRow = rows[rows.length - 1];
     const previous = states.get(host);
 
-    /*
-     * पुराना page थपिँदा newest row बदलिँदैन।
-     * त्यसैले Pagination फेरि reset हुँदैन।
-     */
     if (previous && previous.newestRow === newestRow) {
       return;
     }
@@ -449,10 +436,6 @@
     updateButton(state, true);
 
     try {
-      /*
-       * Core API को वास्तविक signature:
-       * getOlderMessages(conversationId, before, limit)
-       */
       const result = await messenger().getOlderMessages(
         conversationId,
         {
@@ -473,7 +456,7 @@
       if (!result?.ok || !Array.isArray(result.data)) {
         throw new Error(
           result?.message ||
-          "पुराना सन्देश लोड गर्न सकिएन।"
+          "पुरानो सन्देश लोड गर्न सकिएन।"
         );
       }
 
@@ -495,10 +478,6 @@
         return;
       }
 
-      /*
-       * Media सहित पूरा row पहिले तयार हुन्छ।
-       * त्यसपछि मात्र DOM मा थपिन्छ।
-       */
       const newRows = await Promise.all(
         olderMessages.map(message =>
           createMessageRow(message)
@@ -545,10 +524,6 @@
         state.button.hidden = true;
       }
 
-      /*
-       * पुराना सन्देश थपिँदा प्रयोगकर्ता पढिरहेको
-       * स्थान परिवर्तन हुन दिँदैन।
-       */
       const newHeight = host.scrollHeight;
 
       host.scrollTop =
@@ -586,22 +561,11 @@
       return;
     }
 
-    if (!observedScrollHosts.has(host)) {
-      observedScrollHosts.add(host);
-
-      host.addEventListener("scroll", () => {
-        const state = states.get(host);
-
-        if (
-          state?.hasMore &&
-          !state.loading &&
-          !state.initializing &&
-          host.scrollTop <= TOP_THRESHOLD
-        ) {
-          loadOlder(host, state);
-        }
-      }, { passive: true });
-    }
+    /*
+     * पुराना सन्देश scroll गर्दा आफैँ load हुँदैन।
+     * प्रयोगकर्ताले माथि पुगेर "Load older messages"
+     * बटन थिचेपछि मात्र loadOlder() चल्छ।
+     */
 
     if (!hostObservers.has(host)) {
       const observer = new MutationObserver(records => {
