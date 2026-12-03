@@ -547,11 +547,6 @@
   }
 
 
-        if (result.error) throw result.error;
-
-    return true;
-  }
-
   /* =======================================================
      CHANGE PASSWORD — REAUTHENTICATE CURRENT USER
   ======================================================= */
