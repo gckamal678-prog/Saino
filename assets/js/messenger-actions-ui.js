@@ -383,10 +383,6 @@
 
       const currentRows = rows();
 
-      /*
-       * App.js र Messenger API दुवैले सन्देश
-       * पुरानोबाट नयाँ क्रममा राख्छन्।
-       */
       if (currentRows.length === result.data.length) {
         currentRows.forEach((row, index) => {
           const message = result.data[index];
@@ -844,7 +840,11 @@
     selectedIds.clear();
     messageMap.clear();
 
-    host = currentHost();
+    /*
+     * FIX: bindHost() ले long-press का event listeners जोड्छ।
+     * host लाई सीधै assign गर्दा ती listeners जोडिँदैनथे।
+     */
+    bindHost(currentHost());
 
     toolbar?.remove();
     toolbar = null;
