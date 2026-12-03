@@ -1,3 +1,4 @@
+
 /* Saino Application Shell + Messaging */
 (function (global) {
   "use strict";
@@ -617,6 +618,8 @@
       return;
     }
 
+    global.SainoWelcome?.dismiss?.();
+
     const english = isEnglish();
     const email = escapeHTML(user?.email || "");
 
@@ -766,6 +769,11 @@
       } else {
         dashboardUnlocked = true;
         await service.signIn(email, password);
+
+        const signedInUser = service.getUser?.();
+        if (signedInUser && service.isAuthenticated?.()) {
+          renderAuthenticated(signedInUser);
+        }
       }
 
     } catch (error) {
@@ -1061,6 +1069,7 @@
       } else {
         dashboardUnlocked = false;
         renderAuth();
+        global.SainoWelcome?.show?.();
       }
 
     } catch (error) {
@@ -1129,13 +1138,15 @@
       event.detail?.user ||
       auth()?.getUser?.();
 
-    if (user && dashboardUnlocked) {
+    if (user) {
+      dashboardUnlocked = true;
       renderAuthenticated(user);
     } else if (initialized) {
-      if (!user) dashboardUnlocked = false;
+      dashboardUnlocked = false;
       activeConversation = null;
       messageLoadToken++;
       renderAuth();
+      global.SainoWelcome?.show?.();
     }
   });
 
@@ -1148,12 +1159,16 @@
       event.detail?.user ||
       auth()?.getUser?.();
 
-    if (user && dashboardUnlocked) {
+    if (user) {
+      dashboardUnlocked = true;
       renderAuthenticated(user);
     } else if (event.detail?.error) {
+      dashboardUnlocked = false;
       renderAuth(event.detail.error);
     } else {
+      dashboardUnlocked = false;
       renderAuth();
+      global.SainoWelcome?.show?.();
     }
   });
 
@@ -1214,6 +1229,8 @@
     },
 
     showLogin: () => {
+      global.SainoWelcome?.dismiss?.();
+
       const service = auth();
       const user = service?.getUser?.();
 
