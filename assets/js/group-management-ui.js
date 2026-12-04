@@ -1,38 +1,78 @@
 
-/* Saino Group Management — audited against existing Supabase APIs. */
+/* Saino Group Management — complete group actions */
 (function (global) {
   "use strict";
+
   if (global.SainoGroupManagement) return;
 
   const messages = () => global.KSKSupabaseMessages;
   const friendsAPI = () => global.KSKSupabaseFriends;
   const root = () => document.getElementById("saino-app");
-  const lang = () => global.KSKLanguage?.getLanguage?.() || "ne";
+
+  const lang = () =>
+    global.KSKLanguage?.getLanguage?.() || "ne";
+
   const t = (en, ne) => lang() === "en" ? en : ne;
-  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
-  })[c]);
+
+  const esc = value =>
+    String(value ?? "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[c]);
+
   const safeImage = value => {
     try {
-      const u = new URL(String(value || ""), global.location.href);
-      return ["https:", "http:"].includes(u.protocol) ? u.href : "";
-    } catch (_) { return ""; }
+      const url = new URL(
+        String(value || ""),
+        global.location.href
+      );
+
+      return ["https:", "http:"].includes(url.protocol)
+        ? url.href
+        : "";
+    } catch (_) {
+      return "";
+    }
   };
+
   const personAvatar = (person, fallback = "👤") => {
-    const src = safeImage(person?.avatar || person?.avatarUrl);
-    const initial = String(person?.name || person?.fullName || "")
-      .trim().charAt(0).toUpperCase() || fallback;
+    const src = safeImage(
+      person?.avatar || person?.avatarUrl
+    );
+
+    const initial =
+      String(person?.name || person?.fullName || "")
+        .trim()
+        .charAt(0)
+        .toUpperCase() || fallback;
+
     return src
       ? `<img src="${esc(src)}" alt="" loading="lazy">`
       : `<span>${esc(initial)}</span>`;
   };
 
-  let view = "list", groups = [], friends = [], activeGroup = null;
-  let selected = new Set(), groupName = "", search = "", busy = false;
-  let notice = "", noticeKind = "info", memberMenu = "";
+  let view = "list";
+  let groups = [];
+  let friends = [];
+  let activeGroup = null;
+
+  let selected = new Set();
+  let groupName = "";
+  let search = "";
+  let busy = false;
+
+  let notice = "";
+  let noticeKind = "info";
+  let memberMenu = "";
+  let ownershipTarget = "";
 
   function currentUserId() {
-    return String(friendsAPI()?.getCurrentUserId?.() || "");
+    return String(
+      friendsAPI()?.getCurrentUserId?.() || ""
+    );
   }
 
   function setNotice(message, kind = "info") {
@@ -42,34 +82,53 @@
   }
 
   function ensureTab() {
-    const host = root()?.querySelector(".saino-header-actions");
+    const host = root()?.querySelector(
+      ".saino-header-actions"
+    );
+
     if (!host) return;
-    let button = host.querySelector("[data-saino-groups-tab]");
+
+    let button = host.querySelector(
+      "[data-saino-groups-tab]"
+    );
+
     if (!button) {
       button = document.createElement("button");
       button.type = "button";
-      button.className = "saino-icon-button saino-groups-shortcut";
+      button.className =
+        "saino-icon-button saino-groups-shortcut";
       button.dataset.sainoGroupsTab = "true";
       button.textContent = "＋";
       host.appendChild(button);
     }
-    button.setAttribute("aria-label", t("Groups", "समूह"));
+
+    button.setAttribute(
+      "aria-label",
+      t("Groups", "समूह")
+    );
+
     button.title = t("Groups", "समूह");
   }
 
   function close() {
-    document.querySelector(".saino-groups-overlay")?.remove();
+    document.querySelector(
+      ".saino-groups-overlay"
+    )?.remove();
+
     view = "list";
     activeGroup = null;
     memberMenu = "";
+    ownershipTarget = "";
   }
 
   async function open() {
     if (!root()) return;
+
     view = "list";
     activeGroup = null;
     notice = "";
     search = "";
+
     render();
     await loadGroups();
   }
@@ -78,7 +137,13 @@
     const api = messages();
 
     if (typeof api?.getConversations !== "function") {
-      setNotice(t("Messenger service is unavailable.", "Messenger सेवा उपलब्ध छैन।"), "error");
+      setNotice(
+        t(
+          "Messenger service is unavailable.",
+          "Messenger सेवा उपलब्ध छैन।"
+        ),
+        "error"
+      );
       return;
     }
 
@@ -86,12 +151,23 @@
 
     if (!result?.ok) {
       groups = [];
-      setNotice(result?.message || t("Could not load groups.", "समूह लोड गर्न सकिएन।"), "error");
+
+      setNotice(
+        result?.message ||
+          t(
+            "Could not load groups.",
+            "समूह लोड गर्न सकिएन।"
+          ),
+        "error"
+      );
+
       return;
     }
 
-    groups = (Array.isArray(result.data) ? result.data : [])
-      .filter(x => x.type === "group");
+    groups = (
+      Array.isArray(result.data) ? result.data : []
+    ).filter(item => item.type === "group");
+
     render();
   }
 
@@ -104,145 +180,355 @@
     }
 
     const result = await api.getDashboard();
-    friends = result?.ok && Array.isArray(result.data?.friends)
-      ? result.data.friends
-      : [];
+
+    friends =
+      result?.ok && Array.isArray(result.data?.friends)
+        ? result.data.friends
+        : [];
   }
 
   function dateLabel(value) {
     if (!value) return "";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleDateString(lang() === "en" ? "en-IN" : "ne-NP", {
-      day: "numeric",
-      month: "short"
-    });
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toLocaleDateString(
+      lang() === "en" ? "en-IN" : "ne-NP",
+      {
+        day: "numeric",
+        month: "short"
+      }
+    );
   }
 
-  function groupRow(g) {
-    const preview = g.lastMessage?.content ||
-      (g.lastMessage
+  function groupRow(group) {
+    const preview =
+      group.lastMessage?.content ||
+      (group.lastMessage
         ? t("Media message", "मिडिया सन्देश")
         : t("No messages yet", "अहिलेसम्म सन्देश छैन"));
 
     return `
       <div class="saino-group-row">
-        <button type="button" data-group-open="${esc(g.id)}"
-          aria-label="${esc(t("Open chat with", "समूह कुराकानी खोल्नुहोस्") + " " + (g.name || t("Group", "समूह")))}"
-          style="display:flex;align-items:center;gap:13px;flex:1;min-width:0;width:100%;padding:0;border:0;color:inherit;background:transparent;text-align:left;cursor:pointer">
-          <span class="saino-group-avatar">${personAvatar({name:g.name}, "👥")}</span>
+        <button
+          type="button"
+          data-group-open="${esc(group.id)}"
+          aria-label="${esc(
+            t("Open group", "समूह खोल्नुहोस्") +
+            " " +
+            (group.name || t("Group", "समूह"))
+          )}"
+          style="display:flex;align-items:center;gap:13px;flex:1;min-width:0;width:100%;padding:0;border:0;color:inherit;background:transparent;text-align:left;cursor:pointer"
+        >
+          <span class="saino-group-avatar">
+            ${personAvatar({ name: group.name }, "👥")}
+          </span>
+
           <span class="saino-group-row-main">
             <span class="saino-group-row-top">
-              <strong>${esc(g.name || t("Group", "समूह"))}</strong>
-              <time>${esc(dateLabel(g.lastMessageAt || g.createdAt))}</time>
+              <strong>
+                ${esc(group.name || t("Group", "समूह"))}
+              </strong>
+              <time>
+                ${esc(dateLabel(
+                  group.lastMessageAt || group.createdAt
+                ))}
+              </time>
             </span>
+
             <span class="saino-group-row-bottom">
               <span>${esc(preview)}</span>
-              <small>${(g.members || []).length} ${t("members", "सदस्य")}</small>
+              <small>
+                ${(group.members || []).length}
+                ${t("members", "सदस्य")}
+              </small>
             </span>
           </span>
         </button>
-        <button type="button" data-group-details="${esc(g.id)}"
-          aria-label="${esc(t("Group details", "समूह विवरण"))}"
-          title="${esc(t("Group details", "समूह विवरण"))}"
-          style="flex:0 0 36px;width:36px;height:36px;margin-left:4px;border:0;border-radius:50%;color:var(--saino-muted,#667781);background:transparent;font-size:21px;cursor:pointer">ⓘ</button>
-      </div>`;
+
+        <button
+          type="button"
+          data-group-details="${esc(group.id)}"
+          aria-label="${t("Group details", "समूह विवरण")}"
+          title="${t("Group details", "समूह विवरण")}"
+          style="flex:0 0 36px;width:36px;height:36px;margin-left:4px;border:0;border-radius:50%;color:var(--saino-muted,#667781);background:transparent;font-size:21px;cursor:pointer"
+        >ⓘ</button>
+      </div>
+    `;
   }
 
   function searchBox(placeholder) {
     return `
       <label class="saino-group-search">
         <span aria-hidden="true">⌕</span>
-        <input type="search" data-group-search
-          value="${esc(search)}" placeholder="${esc(placeholder)}">
-      </label>`;
+        <input
+          type="search"
+          data-group-search
+          value="${esc(search)}"
+          placeholder="${esc(placeholder)}"
+        >
+      </label>
+    `;
   }
 
   function renderList() {
-    const items = groups.filter(g =>
-      String(g.name || "").toLowerCase().includes(search.toLowerCase())
+    const items = groups.filter(group =>
+      String(group.name || "")
+        .toLowerCase()
+        .includes(search.toLowerCase())
     );
 
     return `
       <div class="saino-groups-toolbar">
         <div>
           <h2>${t("Your groups", "तपाईंका समूहहरू")}</h2>
-          <p>${t("Your group conversations", "तपाईंका समूह कुराकानीहरू")}</p>
+          <p>${t(
+            "Your group conversations",
+            "तपाईंका समूह कुराकानीहरू"
+          )}</p>
         </div>
-        <button type="button" class="saino-group-create-button" data-group-create>
+
+        <button
+          type="button"
+          class="saino-group-create-button"
+          data-group-create
+        >
           ＋ ${t("New group", "नयाँ समूह")}
         </button>
       </div>
+
       ${searchBox(t("Search groups", "समूह खोज्नुहोस्"))}
-      ${!items.length ? `
-        <div class="saino-group-empty">
-          <div class="saino-group-empty-icon">👥</div>
-          <h3>${t("No groups yet", "अहिलेसम्म समूह छैन")}</h3>
-          <p>${t("Create a group to chat with several friends.", "धेरै साथीहरूसँग कुराकानी गर्न समूह बनाउनुहोस्।")}</p>
-          <button type="button" data-group-create>${t("Create group", "समूह बनाउनुहोस्")}</button>
-        </div>` : `
-        <div class="saino-group-list">${items.map(groupRow).join("")}</div>`}`;
+
+      ${
+        !items.length
+          ? `
+            <div class="saino-group-empty">
+              <div class="saino-group-empty-icon">👥</div>
+              <h3>${t("No groups yet", "अहिलेसम्म समूह छैन")}</h3>
+              <p>${t(
+                "Create a group to chat with several friends.",
+                "धेरै साथीहरूसँग कुराकानी गर्न समूह बनाउनुहोस्।"
+              )}</p>
+              <button type="button" data-group-create>
+                ${t("Create group", "समूह बनाउनुहोस्")}
+              </button>
+            </div>
+          `
+          : `
+            <div class="saino-group-list">
+              ${items.map(groupRow).join("")}
+            </div>
+          `
+      }
+    `;
   }
 
   function renderPicker(mode) {
-    const existing = new Set((activeGroup?.members || []).map(m => String(m.id)));
+    const existing = new Set(
+      (activeGroup?.members || [])
+        .map(member => String(member.id))
+    );
 
-    const maxSelectable = mode === "create"
-      ? 49
-      : Math.max(0, 50 - existing.size);
-    const atCapacity = selected.size >= maxSelectable;
-    const people = friends.filter(p => {
-      const id = String(p.id || p.userId || "");
-      return id && !existing.has(id) &&
-        String(p.name || "").toLowerCase().includes(search.toLowerCase());
+    const maxSelectable =
+      mode === "create"
+        ? 49
+        : Math.max(0, 50 - existing.size);
+
+    const atCapacity =
+      selected.size >= maxSelectable;
+
+    const people = friends.filter(person => {
+      const id = String(person.id || person.userId || "");
+
+      return (
+        id &&
+        !existing.has(id) &&
+        String(person.name || "")
+          .toLowerCase()
+          .includes(search.toLowerCase())
+      );
     });
 
     return `
       <div class="saino-group-subheader">
-        <button type="button" class="saino-group-back" data-group-back>←</button>
+        <button
+          type="button"
+          class="saino-group-back"
+          data-group-back
+        >←</button>
+
         <div>
-          <h2>${mode === "add" ? t("Add participants", "सदस्य थप्नुहोस्") : t("New group", "नयाँ समूह")}</h2>
+          <h2>
+            ${
+              mode === "add"
+                ? t("Add participants", "सदस्य थप्नुहोस्")
+                : t("New group", "नयाँ समूह")
+            }
+          </h2>
           <p>${t("Choose friends", "साथीहरू छान्नुहोस्")}</p>
         </div>
       </div>
-      ${mode === "create" ? `
-        <label class="saino-group-name-field">
-          <span>${t("Group name", "समूहको नाम")}</span>
-          <input maxlength="60" data-group-name value="${esc(groupName)}"
-            placeholder="${t("Enter group name", "समूहको नाम लेख्नुहोस्")}">
-        </label>` : ""}
+
+      ${
+        mode === "create"
+          ? `
+            <label class="saino-group-name-field">
+              <span>${t("Group name", "समूहको नाम")}</span>
+              <input
+                maxlength="60"
+                data-group-name
+                value="${esc(groupName)}"
+                placeholder="${t(
+                  "Enter group name",
+                  "समूहको नाम लेख्नुहोस्"
+                )}"
+              >
+            </label>
+          `
+          : ""
+      }
+
       <p class="saino-group-selection-count">
-        ${selected.size} ${t("selected", "जना छानिए")} · ${t("Maximum", "अधिकतम")} ${maxSelectable}
+        ${selected.size}
+        ${t("selected", "जना छानिए")}
+        · ${t("Maximum", "अधिकतम")} ${maxSelectable}
       </p>
+
       ${searchBox(t("Search friends", "साथी खोज्नुहोस्"))}
-      ${!people.length ? `
-        <div class="saino-group-state">
-          ${friends.length
-            ? t("No available friends found.", "थप्न मिल्ने साथी भेटिएनन्।")
-            : t("Your friends list is empty.", "तपाईंको साथी सूची खाली छ।")}
-        </div>` : ""}
+
+      ${
+        !people.length
+          ? `
+            <div class="saino-group-state">
+              ${
+                friends.length
+                  ? t(
+                      "No available friends found.",
+                      "थप्न मिल्ने साथी भेटिएनन्।"
+                    )
+                  : t(
+                      "Your friends list is empty.",
+                      "तपाईंको साथी सूची खाली छ।"
+                    )
+              }
+            </div>
+          `
+          : ""
+      }
+
       <div class="saino-group-friend-list">
-        ${people.map(p => {
-          const id = String(p.id || p.userId);
+        ${people.map(person => {
+          const id = String(person.id || person.userId);
           const checked = selected.has(id);
+
           return `
             <label class="saino-group-friend">
-              <span class="saino-group-person-avatar">${personAvatar(p)}</span>
-              <span class="saino-group-person-name">${esc(p.name || t("Friend", "साथी"))}</span>
-              <input type="checkbox" data-group-friend="${esc(id)}" ${checked ? "checked" : ""} ${!checked && atCapacity ? "disabled" : ""}>
-              <span class="saino-group-check">${checked ? "✓" : ""}</span>
-            </label>`;
+              <span class="saino-group-person-avatar">
+                ${personAvatar(person)}
+              </span>
+
+              <span class="saino-group-person-name">
+                ${esc(person.name || t("Friend", "साथी"))}
+              </span>
+
+              <input
+                type="checkbox"
+                data-group-friend="${esc(id)}"
+                ${checked ? "checked" : ""}
+                ${!checked && atCapacity ? "disabled" : ""}
+              >
+
+              <span class="saino-group-check">
+                ${checked ? "✓" : ""}
+              </span>
+            </label>
+          `;
         }).join("")}
       </div>
+
       <div class="saino-group-create-footer">
-        <button type="button" data-group-picker-submit ${busy ? "disabled" : ""}>
-          ${busy
-            ? t("Please wait…", "कृपया पर्खनुहोस्…")
-            : mode === "add"
-              ? t("Add selected", "छानिएका थप्नुहोस्")
-              : t("Create group", "समूह बनाउनुहोस्")}
+        <button
+          type="button"
+          data-group-picker-submit
+          ${busy ? "disabled" : ""}
+        >
+          ${
+            busy
+              ? t("Please wait…", "कृपया पर्खनुहोस्…")
+              : mode === "add"
+                ? t("Add selected", "छानिएका थप्नुहोस्")
+                : t("Create group", "समूह बनाउनुहोस्")
+          }
         </button>
-      </div>`;
+      </div>
+    `;
+  }
+
+  function renderOwnershipControls(members, userId) {
+    const candidates = members.filter(member =>
+      String(member.id) !== userId
+    );
+
+    if (!candidates.length) {
+      return `
+        <p>
+          ${t(
+            "There is no other member to transfer ownership to.",
+            "Ownership हस्तान्तरण गर्न अर्को सदस्य छैन।"
+          )}
+        </p>
+      `;
+    }
+
+    return `
+      <p>
+        ${t(
+          "Transfer ownership before leaving this group.",
+          "समूह छोड्नुअघि Ownership हस्तान्तरण गर्नुहोस्।"
+        )}
+      </p>
+
+      <label class="saino-group-name-field">
+        <span>${t("New group owner", "नयाँ Group Owner")}</span>
+
+        <select data-ownership-target>
+          <option value="">
+            ${t("Choose a member", "सदस्य छान्नुहोस्")}
+          </option>
+
+          ${candidates.map(member => `
+            <option
+              value="${esc(member.id)}"
+              ${
+                ownershipTarget === String(member.id)
+                  ? "selected"
+                  : ""
+              }
+            >
+              ${esc(member.name || t("Member", "सदस्य"))}
+              ${
+                member.role === "admin"
+                  ? " (Admin)"
+                  : ""
+              }
+            </option>
+          `).join("")}
+        </select>
+      </label>
+
+      <button
+        type="button"
+        data-group-transfer
+        ${busy ? "disabled" : ""}
+      >
+        ${t(
+          "Transfer ownership",
+          "Ownership हस्तान्तरण गर्नुहोस्"
+        )}
+      </button>
+    `;
   }
 
   function renderDetails() {
@@ -255,80 +541,212 @@
 
     return `
       <div class="saino-group-subheader">
-        <button type="button" class="saino-group-back" data-group-back>←</button>
+        <button
+          type="button"
+          class="saino-group-back"
+          data-group-back
+        >←</button>
+
         <div>
           <h2>${esc(activeGroup.name)}</h2>
-          <p>${members.length} ${t("members", "सदस्य")}</p>
+          <p>
+            ${members.length} ${t("members", "सदस्य")}
+          </p>
         </div>
       </div>
+
       <section class="saino-group-about">
-        <div class="saino-group-about-avatar">${personAvatar({name:activeGroup.name}, "👥")}</div>
+        <div class="saino-group-about-avatar">
+          ${personAvatar({ name: activeGroup.name }, "👥")}
+        </div>
+
         <h3>${esc(activeGroup.name)}</h3>
         <p>${t("Group conversation", "समूह कुराकानी")}</p>
       </section>
+
       <div class="saino-group-members-heading">
-        <strong>${t("Participants", "सदस्यहरू")} (${members.length})</strong>
-        ${admin ? `<button type="button" data-group-add>${t("Add members", "सदस्य थप्नुहोस्")}</button>` : ""}
+        <strong>
+          ${t("Participants", "सदस्यहरू")} (${members.length})
+        </strong>
+
+        ${
+          admin
+            ? `
+              <button type="button" data-group-add>
+                ${t("Add members", "सदस्य थप्नुहोस्")}
+              </button>
+            `
+            : ""
+        }
       </div>
+
       <div class="saino-group-member-list">
-        ${members.map(m => `
+        ${members.map(member => `
           <div class="saino-group-member">
-            <span class="saino-group-person-avatar">${personAvatar(m)}</span>
-            <span class="saino-group-person-name">
-              ${esc(m.name || t("Member", "सदस्य"))}
-              ${m.role === "owner" ? `<small>${t("Group owner", "समूह Owner")}</small>` : ""}
-              ${m.role === "admin" ? `<small>${t("Group admin", "समूह Admin")}</small>` : ""}
+            <span class="saino-group-person-avatar">
+              ${personAvatar(member)}
             </span>
-            ${m.id !== userId && (owner || (admin && m.role === "member")) ? `
-              <button type="button" data-member-menu="${esc(m.id)}" aria-label="${t("Member options", "सदस्य विकल्प")}">⋮</button>
-              ${memberMenu === String(m.id) ? `
-                <div class="saino-group-member-actions">
-                  ${owner && m.role === "member" ? `<button type="button" data-member-action="promote" data-member-id="${esc(m.id)}">${t("Make admin", "Admin बनाउनुहोस्")}</button>` : ""}
-                  ${owner && m.role === "admin" ? `<button type="button" data-member-action="demote" data-member-id="${esc(m.id)}">${t("Remove admin", "Admin हटाउनुहोस्")}</button>` : ""}
-                  ${(owner || m.role === "member") ? `<button type="button" data-member-action="remove" data-member-id="${esc(m.id)}">${t("Remove member", "सदस्य हटाउनुहोस्")}</button>` : ""}
-                </div>` : ""}
-            ` : ""}
+
+            <span class="saino-group-person-name">
+              ${esc(member.name || t("Member", "सदस्य"))}
+
+              ${
+                member.role === "owner"
+                  ? `<small>${t("Group owner", "समूह Owner")}</small>`
+                  : ""
+              }
+
+              ${
+                member.role === "admin"
+                  ? `<small>${t("Group admin", "समूह Admin")}</small>`
+                  : ""
+              }
+            </span>
+
+            ${
+              member.id !== userId &&
+              (owner || (admin && member.role === "member"))
+                ? `
+                  <button
+                    type="button"
+                    data-member-menu="${esc(member.id)}"
+                    aria-label="${t(
+                      "Member options",
+                      "सदस्य विकल्प"
+                    )}"
+                  >⋮</button>
+
+                  ${
+                    memberMenu === String(member.id)
+                      ? `
+                        <div class="saino-group-member-actions">
+                          ${
+                            owner && member.role === "member"
+                              ? `
+                                <button
+                                  type="button"
+                                  data-member-action="promote"
+                                  data-member-id="${esc(member.id)}"
+                                >
+                                  ${t("Make admin", "Admin बनाउनुहोस्")}
+                                </button>
+                              `
+                              : ""
+                          }
+
+                          ${
+                            owner && member.role === "admin"
+                              ? `
+                                <button
+                                  type="button"
+                                  data-member-action="demote"
+                                  data-member-id="${esc(member.id)}"
+                                >
+                                  ${t("Remove admin", "Admin हटाउनुहोस्")}
+                                </button>
+                              `
+                              : ""
+                          }
+
+                          ${
+                            owner || member.role === "member"
+                              ? `
+                                <button
+                                  type="button"
+                                  data-member-action="remove"
+                                  data-member-id="${esc(member.id)}"
+                                >
+                                  ${t("Remove member", "सदस्य हटाउनुहोस्")}
+                                </button>
+                              `
+                              : ""
+                          }
+                        </div>
+                      `
+                      : ""
+                  }
+                `
+                : ""
+            }
           </div>
         `).join("")}
       </div>
+
       <div class="saino-group-danger-zone">
-        ${owner
-          ? `<p>${t("The group owner cannot leave until ownership is transferred.", "Ownership हस्तान्तरण नगरी Group Owner बाहिरिन मिल्दैन।")}</p>`
-          : `<button type="button" data-group-leave>${t("Exit group", "समूह छोड्नुहोस्")}</button>`}
-      </div>`;
+        ${
+          owner
+            ? renderOwnershipControls(members, userId)
+            : `
+              <button
+                type="button"
+                data-group-leave
+                ${busy ? "disabled" : ""}
+              >
+                ${t("Exit group", "समूह छोड्नुहोस्")}
+              </button>
+            `
+        }
+      </div>
+    `;
   }
 
   function render() {
-    let overlay = document.querySelector(".saino-groups-overlay");
+    let overlay = document.querySelector(
+      ".saino-groups-overlay"
+    );
 
     if (!overlay) {
       overlay = document.createElement("section");
       overlay.className = "saino-groups-overlay";
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
-      overlay.setAttribute("aria-label", t("Groups", "समूहहरू"));
+      overlay.setAttribute(
+        "aria-label",
+        t("Groups", "समूहहरू")
+      );
+
       document.body.appendChild(overlay);
     }
 
-    const content = view === "create"
-      ? renderPicker("create")
-      : view === "add"
-        ? renderPicker("add")
-        : view === "details"
-          ? renderDetails()
-          : renderList();
+    const content =
+      view === "create"
+        ? renderPicker("create")
+        : view === "add"
+          ? renderPicker("add")
+          : view === "details"
+            ? renderDetails()
+            : renderList();
 
     overlay.innerHTML = `
       <header class="saino-groups-header">
-        <button type="button" data-group-close aria-label="${t("Close", "बन्द गर्नुहोस्")}">←</button>
+        <button
+          type="button"
+          data-group-close
+          aria-label="${t("Close", "बन्द गर्नुहोस्")}"
+        >←</button>
+
         <div>
           <h1>${t("Groups", "समूहहरू")}</h1>
           <p>${t("Stay connected", "समूहमा जोडिइरहनुहोस्")}</p>
         </div>
+
         <span class="saino-groups-header-icon">👥</span>
       </header>
-      ${notice ? `<div class="saino-group-notice ${esc(noticeKind)}">${esc(notice)}</div>` : ""}
-      <main class="saino-groups-content">${content}</main>`;
+
+      ${
+        notice
+          ? `
+            <div class="saino-group-notice ${esc(noticeKind)}">
+              ${esc(notice)}
+            </div>
+          `
+          : ""
+      }
+
+      <main class="saino-groups-content">
+        ${content}
+      </main>
+    `;
   }
 
   async function startCreate() {
@@ -337,6 +755,7 @@
     groupName = "";
     search = "";
     notice = "";
+
     await loadFriends();
     render();
   }
@@ -346,6 +765,7 @@
     selected = new Set();
     search = "";
     notice = "";
+
     await loadFriends();
     render();
   }
@@ -354,7 +774,13 @@
     if (busy) return;
 
     if (!selected.size) {
-      setNotice(t("Select at least one friend.", "कम्तीमा एक जना साथी छान्नुहोस्।"), "error");
+      setNotice(
+        t(
+          "Select at least one friend.",
+          "कम्तीमा एक जना साथी छान्नुहोस्।"
+        ),
+        "error"
+      );
       return;
     }
 
@@ -365,39 +791,92 @@
       if (view === "create") {
         if (!groupName.trim()) {
           busy = false;
-          setNotice(t("Enter a group name.", "समूहको नाम लेख्नुहोस्।"), "error");
+
+          setNotice(
+            t("Enter a group name.", "समूहको नाम लेख्नुहोस्।"),
+            "error"
+          );
+
           return;
         }
 
         if (selected.size < 2) {
           busy = false;
-          setNotice(t("Select at least two friends.", "कम्तीमा दुई जना साथी छान्नुहोस्।"), "error");
+
+          setNotice(
+            t(
+              "Select at least two friends.",
+              "कम्तीमा दुई जना साथी छान्नुहोस्।"
+            ),
+            "error"
+          );
+
           return;
         }
 
-        const result = await messages().createGroup([...selected], groupName.trim());
-        if (!result?.ok) throw new Error(result?.message || t("Group creation failed.", "समूह बनाउन सकिएन।"));
+        const result = await messages().createGroup(
+          [...selected],
+          groupName.trim()
+        );
+
+        if (!result?.ok) {
+          throw new Error(
+            result?.message ||
+              t(
+                "Group creation failed.",
+                "समूह बनाउन सकिएन।"
+              )
+          );
+        }
 
         view = "list";
         notice = t("Group created.", "समूह बन्यो।");
         noticeKind = "success";
+
         await loadGroups();
+
       } else {
+        const groupId = activeGroup.id;
+
         for (const id of selected) {
-          const result = await messages().manageGroupMember(activeGroup.id, "add", id);
-          if (!result?.ok) throw new Error(result?.message || t("Could not add a member.", "सदस्य थप्न सकिएन।"));
+          const result = await messages().manageGroupMember(
+            groupId,
+            "add",
+            id
+          );
+
+          if (!result?.ok) {
+            throw new Error(
+              result?.message ||
+                t(
+                  "Could not add a member.",
+                  "सदस्य थप्न सकिएन।"
+                )
+            );
+          }
         }
 
-        const id = activeGroup.id;
         await loadGroups();
-        activeGroup = groups.find(g => g.id === id) || activeGroup;
+
+        activeGroup =
+          groups.find(group => group.id === groupId) ||
+          activeGroup;
+
         view = "details";
-        notice = t("Selected members added.", "छानिएका सदस्य थपिए।");
+        notice = t(
+          "Selected members added.",
+          "छानिएका सदस्य थपिए।"
+        );
         noticeKind = "success";
       }
-    } catch (e) {
-      notice = e.message || t("Something went wrong.", "केही समस्या भयो।");
+
+    } catch (error) {
+      notice =
+        error?.message ||
+        t("Something went wrong.", "केही समस्या भयो।");
+
       noticeKind = "error";
+
     } finally {
       busy = false;
       render();
@@ -405,7 +884,10 @@
   }
 
   function openConversation(id) {
-    const group = groups.find(g => String(g.id) === String(id));
+    const group = groups.find(
+      item => String(item.id) === String(id)
+    );
+
     if (!group?.id) return;
 
     const conversation = {
@@ -417,160 +899,446 @@
     };
 
     close();
-    global.dispatchEvent(new CustomEvent("saino:conversation-select", {
-      detail: { conversation }
-    }));
+
+    global.dispatchEvent(
+      new CustomEvent("saino:conversation-select", {
+        detail: { conversation }
+      })
+    );
   }
 
   async function openDetails(id) {
-    activeGroup = groups.find(g => String(g.id) === String(id)) || null;
+    activeGroup =
+      groups.find(group => String(group.id) === String(id)) ||
+      null;
+
     if (!activeGroup) return;
+
     view = "details";
     memberMenu = "";
+    ownershipTarget = "";
+
+    render();
+  }
+
+  async function refreshActiveGroup(groupId) {
+    await loadGroups();
+
+    activeGroup =
+      groups.find(group => String(group.id) === String(groupId)) ||
+      null;
+
+    if (!activeGroup) {
+      view = "list";
+      return;
+    }
+
+    view = "details";
     render();
   }
 
   async function memberAction(action, id) {
-    if (busy || !activeGroup || !["promote", "demote", "remove"].includes(action)) return;
+    if (
+      busy ||
+      !activeGroup ||
+      !["promote", "demote", "remove"].includes(action)
+    ) {
+      return;
+    }
 
-    if (action === "remove" &&
-        !global.confirm(t("Remove this member from the group?", "यो सदस्यलाई समूहबाट हटाउने?"))) return;
+    if (
+      action === "remove" &&
+      !global.confirm(
+        t(
+          "Remove this member from the group?",
+          "यो सदस्यलाई समूहबाट हटाउने?"
+        )
+      )
+    ) {
+      return;
+    }
 
     busy = true;
     render();
+
     let result;
+
     try {
-      result = await messages().manageGroupMember(activeGroup.id, action, id);
+      result = await messages().manageGroupMember(
+        activeGroup.id,
+        action,
+        id
+      );
     } catch (error) {
-      result = { ok: false, message: error?.message || "Request failed." };
+      result = {
+        ok: false,
+        message: error?.message || "Request failed."
+      };
     } finally {
       busy = false;
     }
 
     if (!result?.ok) {
-      setNotice(result?.message || t("Could not update member.", "सदस्य परिवर्तन गर्न सकिएन।"), "error");
+      setNotice(
+        result?.message ||
+          t(
+            "Could not update member.",
+            "सदस्य परिवर्तन गर्न सकिएन।"
+          ),
+        "error"
+      );
       return;
     }
 
     const groupId = activeGroup.id;
+
     memberMenu = "";
-    await loadGroups();
-    activeGroup = groups.find(g => g.id === groupId) || activeGroup;
-    view = "details";
+
+    await refreshActiveGroup(groupId);
+
     notice = t("Group updated.", "समूह अपडेट भयो।");
     noticeKind = "success";
+
     render();
   }
 
-  async function leaveGroup() {
-    if (busy || activeGroup?.role === "owner") return;
-    const userId = currentUserId();
+  async function transferOwnership() {
+    if (busy || !activeGroup) return;
 
-    if (!activeGroup || !userId) {
-      setNotice(t("Your signed-in user could not be identified.", "लगइन भएको प्रयोगकर्ता पहिचान भएन।"), "error");
+    const targetId = String(ownershipTarget || "").trim();
+
+    if (!targetId) {
+      setNotice(
+        t(
+          "Choose a member first.",
+          "पहिले सदस्य छान्नुहोस्।"
+        ),
+        "error"
+      );
       return;
     }
 
-    if (!global.confirm(t("Are you sure you want to leave this group?", "के तपाईं यो समूह छोड्न चाहनुहुन्छ?"))) return;
+    const target = (activeGroup.members || []).find(
+      member => String(member.id) === targetId
+    );
 
-    const result = await messages().manageGroupMember(activeGroup.id, "remove", userId);
-
-    if (!result?.ok) {
-      setNotice(result?.message || t("Could not leave the group.", "समूह छोड्न सकिएन।"), "error");
+    if (!target) {
+      setNotice(
+        t(
+          "Selected member was not found.",
+          "छानिएको सदस्य भेटिएन।"
+        ),
+        "error"
+      );
       return;
     }
 
-    activeGroup = null;
-    view = "list";
-    notice = t("You left the group.", "तपाईं समूहबाट बाहिरिनुभयो।");
-    noticeKind = "success";
-    await loadGroups();
+    const confirmed = global.confirm(
+      t(
+        `Transfer group ownership to ${target.name || "this member"}? You will become an admin.`,
+        `${target.name || "यो सदस्य"} लाई Group Owner बनाउने? तपाईं Admin बन्नुहुनेछ।`
+      )
+    );
+
+    if (!confirmed) return;
+
+    busy = true;
+    render();
+
+    try {
+      const result = await messages().transferGroupOwnership(
+        activeGroup.id,
+        targetId
+      );
+
+      if (!result?.ok) {
+        throw new Error(
+          result?.message ||
+            t(
+              "Ownership transfer failed.",
+              "Ownership हस्तान्तरण हुन सकेन।"
+            )
+        );
+      }
+
+      const groupId = activeGroup.id;
+
+      ownershipTarget = "";
+      await refreshActiveGroup(groupId);
+
+      notice = t(
+        "Group ownership transferred. You are now an admin.",
+        "Group Ownership हस्तान्तरण भयो। अब तपाईं Admin हुनुहुन्छ।"
+      );
+
+      noticeKind = "success";
+      render();
+
+    } catch (error) {
+      setNotice(
+        error?.message ||
+          t(
+            "Ownership transfer failed.",
+            "Ownership हस्तान्तरण हुन सकेन।"
+          ),
+        "error"
+      );
+
+    } finally {
+      busy = false;
+      render();
+    }
   }
 
-  document.addEventListener("click", async e => {
-    if (e.target.closest("[data-saino-groups-tab]")) {
-      e.preventDefault();
+  async function leaveGroup() {
+    if (busy || !activeGroup) return;
+
+    if (activeGroup.role === "owner") {
+      setNotice(
+        t(
+          "Transfer ownership before leaving the group.",
+          "समूह छोड्नुअघि Ownership हस्तान्तरण गर्नुहोस्।"
+        ),
+        "error"
+      );
+      return;
+    }
+
+    if (!currentUserId()) {
+      setNotice(
+        t(
+          "Your signed-in user could not be identified.",
+          "लगइन भएको प्रयोगकर्ता पहिचान भएन।"
+        ),
+        "error"
+      );
+      return;
+    }
+
+    if (
+      !global.confirm(
+        t(
+          "Are you sure you want to leave this group?",
+          "के तपाईं यो समूह छोड्न चाहनुहुन्छ?"
+        )
+      )
+    ) {
+      return;
+    }
+
+    busy = true;
+    render();
+
+    try {
+      const result = await messages().leaveGroup(
+        activeGroup.id
+      );
+
+      if (!result?.ok) {
+        throw new Error(
+          result?.message ||
+            t(
+              "Could not leave the group.",
+              "समूह छोड्न सकिएन।"
+            )
+        );
+      }
+
+      activeGroup = null;
+      view = "list";
+
+      notice = t(
+        "You left the group.",
+        "तपाईं समूहबाट बाहिरिनुभयो।"
+      );
+
+      noticeKind = "success";
+
+      await loadGroups();
+
+    } catch (error) {
+      setNotice(
+        error?.message ||
+          t(
+            "Could not leave the group.",
+            "समूह छोड्न सकिएन।"
+          ),
+        "error"
+      );
+
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  document.addEventListener("click", async event => {
+    if (event.target.closest("[data-saino-groups-tab]")) {
+      event.preventDefault();
       await open();
       return;
     }
-    if (e.target.closest("[data-group-close]")) { close(); return; }
-    if (e.target.closest("[data-group-create]")) { await startCreate(); return; }
-    if (e.target.closest("[data-group-back]")) {
+
+    if (event.target.closest("[data-group-close]")) {
+      close();
+      return;
+    }
+
+    if (event.target.closest("[data-group-create]")) {
+      await startCreate();
+      return;
+    }
+
+    if (event.target.closest("[data-group-back]")) {
       view = "list";
       activeGroup = null;
       memberMenu = "";
+      ownershipTarget = "";
       notice = "";
       render();
       return;
     }
 
-    const details = e.target.closest("[data-group-details]");
-    if (details) { await openDetails(details.dataset.groupDetails); return; }
+    const details = event.target.closest(
+      "[data-group-details]"
+    );
 
-    const row = e.target.closest("[data-group-open]");
-    if (row) { openConversation(row.dataset.groupOpen); return; }
+    if (details) {
+      await openDetails(details.dataset.groupDetails);
+      return;
+    }
 
-    if (e.target.closest("[data-group-picker-submit]")) { await submitPicker(); return; }
-    if (e.target.closest("[data-group-add]")) { await startAdd(); return; }
+    const row = event.target.closest("[data-group-open]");
 
-    const menu = e.target.closest("[data-member-menu]");
+    if (row) {
+      openConversation(row.dataset.groupOpen);
+      return;
+    }
+
+    if (event.target.closest("[data-group-picker-submit]")) {
+      await submitPicker();
+      return;
+    }
+
+    if (event.target.closest("[data-group-add]")) {
+      await startAdd();
+      return;
+    }
+
+    const menu = event.target.closest("[data-member-menu]");
+
     if (menu) {
-      memberMenu = memberMenu === menu.dataset.memberMenu ? "" : menu.dataset.memberMenu;
+      memberMenu =
+        memberMenu === menu.dataset.memberMenu
+          ? ""
+          : menu.dataset.memberMenu;
+
       render();
       return;
     }
 
-    const action = e.target.closest("[data-member-action]");
+    const action = event.target.closest(
+      "[data-member-action]"
+    );
+
     if (action) {
-      await memberAction(action.dataset.memberAction, action.dataset.memberId);
+      await memberAction(
+        action.dataset.memberAction,
+        action.dataset.memberId
+      );
       return;
     }
 
-    if (e.target.closest("[data-group-leave]")) await leaveGroup();
+    if (event.target.closest("[data-group-transfer]")) {
+      await transferOwnership();
+      return;
+    }
+
+    if (event.target.closest("[data-group-leave]")) {
+      await leaveGroup();
+    }
   });
 
-  document.addEventListener("input", e => {
-    if (e.target.matches("[data-group-name]")) {
-      groupName = e.target.value;
+  document.addEventListener("input", event => {
+    if (event.target.matches("[data-group-name]")) {
+      groupName = event.target.value;
       return;
     }
 
-    if (e.target.matches("[data-group-search]")) {
-      search = e.target.value || "";
-      const pos = search.length;
+    if (event.target.matches("[data-group-search]")) {
+      search = event.target.value || "";
+
+      const position = search.length;
+
       render();
-      const input = document.querySelector(".saino-groups-overlay [data-group-search]");
+
+      const input = document.querySelector(
+        ".saino-groups-overlay [data-group-search]"
+      );
+
       input?.focus();
-      input?.setSelectionRange(pos, pos);
+      input?.setSelectionRange(position, position);
     }
   });
 
-  document.addEventListener("change", e => {
-    const cb = e.target.closest("[data-group-friend]");
-    if (!cb) return;
+  document.addEventListener("change", event => {
+    if (event.target.matches("[data-ownership-target]")) {
+      ownershipTarget = event.target.value || "";
+      return;
+    }
 
-    if (cb.checked) selected.add(cb.dataset.groupFriend);
-    else selected.delete(cb.dataset.groupFriend);
+    const checkbox = event.target.closest(
+      "[data-group-friend]"
+    );
+
+    if (!checkbox) return;
+
+    if (checkbox.checked) {
+      selected.add(checkbox.dataset.groupFriend);
+    } else {
+      selected.delete(checkbox.dataset.groupFriend);
+    }
 
     render();
   });
 
   global.addEventListener("saino:app-ready", ensureTab);
-  global.addEventListener("saino:language-change", () => {
-    ensureTab();
-    if (document.querySelector(".saino-groups-overlay")) render();
-  });
 
-  global.addEventListener("ksk:messages-cloud-change", e => {
-    const action = e.detail?.action;
-    if (action === "group-created" || action === "group-members-changed") {
-      if (document.querySelector(".saino-groups-overlay")) loadGroups();
+  global.addEventListener(
+    "saino:language-change",
+    () => {
+      ensureTab();
+
+      if (
+        document.querySelector(".saino-groups-overlay")
+      ) {
+        render();
+      }
     }
-  });
+  );
+
+  global.addEventListener(
+    "ksk:messages-cloud-change",
+    event => {
+      const action = event.detail?.action;
+
+      if (
+        action === "group-created" ||
+        action === "group-members-changed"
+      ) {
+        if (
+          document.querySelector(".saino-groups-overlay")
+        ) {
+          loadGroups();
+        }
+      }
+    }
+  );
 
   global.SainoGroupManagement = Object.freeze({
     open,
     close,
     refresh: loadGroups
   });
+
 })(window);
