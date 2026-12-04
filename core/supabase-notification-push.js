@@ -1,7 +1,7 @@
 
 "use strict";
 
-/* MERO SANSAR — WEB PUSH RELIABILITY FIX */
+/* SAINO — WEB PUSH RELIABILITY FIX */
 
 (function (global) {
   if (global.KSKSupabasePush) return;
@@ -9,7 +9,7 @@
   const TABLE = "push_subscriptions";
 
   const VAPID_PUBLIC_KEY =
-    "BGEZozsFObXqv7EuYO-n-p4PPhy24bQ1MMAONbHQvm4Rz7cEGZzBuS60PveHr_c_FfDR5iP08_4eAPor5M3hkCk";
+    "BH8_CZJ7EiWAqxzxo6-ZI0PpLYT6d57-NyGWimqPekKCFwJHjXO9kcCgEynDea2Lvo9ylYMgidUDmqcFwG7cPDQ";
 
   function ok(code, data = null, message = "") {
     return { ok: true, code, data, message };
@@ -29,6 +29,30 @@
     return Uint8Array.from(raw, c => c.charCodeAt(0));
   }
 
+  function hasCurrentVapidKey(subscription) {
+    try {
+      const existingKey =
+        subscription?.options?.applicationServerKey;
+
+      if (!existingKey) return false;
+
+      const actual = new Uint8Array(existingKey);
+      const expected =
+        base64UrlToUint8Array(VAPID_PUBLIC_KEY);
+
+      if (actual.length !== expected.length) return false;
+
+      for (let i = 0; i < expected.length; i++) {
+        if (actual[i] !== expected[i]) return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.warn("Could not compare Push VAPID key:", error);
+      return false;
+    }
+  }
+
   function supported() {
     return Boolean(
       global.isSecureContext &&
@@ -45,11 +69,6 @@
       throw new Error("Supabase Auth Module उपलब्ध छैन।");
     }
 
-    /*
-     * Initialize प्रयास गर्ने।
-     * Initialization false भए पनि Client बनेको हुन सक्छ।
-     * त्यसैले initialize को नतिजा मात्र हेरेर रोकिँदैन।
-     */
     try {
       await auth.initialize();
     } catch (error) {
@@ -72,9 +91,7 @@
       );
     }
 
-    if (result.error) {
-      throw result.error;
-    }
+    if (result.error) throw result.error;
 
     const session = result.data?.session || null;
     const user = session?.user || null;
@@ -130,15 +147,19 @@
         return fail("UNSUPPORTED", "यो ब्राउजरमा Push उपलब्ध छैन।");
       }
 
-      const { client, user } = await getSession();
+      const { user } = await getSession();
       const registration = await getRegistration();
 
       const subscription =
         await registration.pushManager.getSubscription();
 
+      const keyMatches =
+        Boolean(subscription && hasCurrentVapidKey(subscription));
+
       return ok("PUSH_STATUS", {
         permission: global.Notification.permission,
-        subscribed: Boolean(subscription),
+        subscribed: keyMatches,
+        staleSubscription: Boolean(subscription && !keyMatches),
         endpoint: subscription?.endpoint || "",
         userId: user.id
       });
@@ -186,13 +207,59 @@
       let subscription =
         await registration.pushManager.getSubscription();
 
+      /*
+       * पुरानो VAPID Key बाट बनेको Subscription हटाउने।
+       * त्यसपछि मात्र नयाँ Key बाट पुनः Subscribe गर्ने।
+       */
+      if (subscription && !hasCurrentVapidKey(subscription)) {
+        const oldEndpoint = subscription.endpoint;
+
+        stage = "old-subscription-database-cleanup";
+
+        const deleteResult = await client
+          .from(TABLE)
+          .delete()
+          .eq("user_id", user.id)
+          .eq("endpoint", oldEndpoint);
+
+        if (!deleteResult || deleteResult.error) {
+          throw deleteResult?.error ||
+            new Error("पुरानो Subscription Database बाट हटाउन सकिएन।");
+        }
+
+        stage = "old-subscription-unsubscribe";
+
+        const removed = await subscription.unsubscribe();
+
+        if (!removed) {
+          const stillExists =
+            await registration.pushManager.getSubscription();
+
+          if (stillExists) {
+            throw new Error(
+              "पुरानो Push Subscription हटाउन सकिएन।"
+            );
+          }
+        }
+
+        subscription = null;
+      }
+
       if (!subscription) {
+        stage = "new-subscription";
+
         subscription =
           await registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey:
               base64UrlToUint8Array(VAPID_PUBLIC_KEY)
           });
+      }
+
+      if (!hasCurrentVapidKey(subscription)) {
+        throw new Error(
+          "नयाँ VAPID Key बाट Subscription पुष्टि हुन सकेन।"
+        );
       }
 
       stage = "database-save";
@@ -207,9 +274,7 @@
         throw new Error("Database बाट खाली उत्तर आयो।");
       }
 
-      if (saveResult.error) {
-        throw saveResult.error;
-      }
+      if (saveResult.error) throw saveResult.error;
 
       global.dispatchEvent(new CustomEvent(
         "ksk:push-subscription-change",
