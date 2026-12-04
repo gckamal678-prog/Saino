@@ -8,6 +8,8 @@
   const messages = () => global.KSKSupabaseMessages;
   const friendsAPI = () => global.KSKSupabaseFriends;
   const root = () => document.getElementById("saino-app");
+  const isOpen = () =>
+    !!document.querySelector(".saino-groups-overlay");
 
   const lang = () =>
     global.KSKLanguage?.getLanguage?.() || "ne";
@@ -69,6 +71,9 @@
   let memberMenu = "";
   let ownershipTarget = "";
 
+  // Each load receives a version. Older responses cannot overwrite newer data.
+  let groupLoadVersion = 0;
+
   function currentUserId() {
     return String(
       friendsAPI()?.getCurrentUserId?.() || ""
@@ -78,7 +83,9 @@
   function setNotice(message, kind = "info") {
     notice = message;
     noticeKind = kind;
-    render();
+
+    // Never recreate the overlay after it has been closed.
+    if (isOpen()) render();
   }
 
   function ensureTab() {
@@ -111,6 +118,9 @@
   }
 
   function close() {
+    // Invalidate pending loads so they cannot recreate the overlay.
+    groupLoadVersion++;
+
     document.querySelector(
       ".saino-groups-overlay"
     )?.remove();
@@ -135,40 +145,64 @@
 
   async function loadGroups() {
     const api = messages();
+    const requestVersion = ++groupLoadVersion;
 
     if (typeof api?.getConversations !== "function") {
-      setNotice(
-        t(
-          "Messenger service is unavailable.",
-          "Messenger सेवा उपलब्ध छैन।"
-        ),
-        "error"
-      );
-      return;
-    }
-
-    const result = await api.getConversations();
-
-    if (!result?.ok) {
       groups = [];
 
-      setNotice(
-        result?.message ||
-          t(
-            "Could not load groups.",
-            "समूह लोड गर्न सकिएन।"
-          ),
-        "error"
+      notice = t(
+        "Messenger service is unavailable.",
+        "Messenger सेवा उपलब्ध छैन।"
       );
+      noticeKind = "error";
 
-      return;
+      if (isOpen()) render();
+      return false;
+    }
+
+    let result;
+
+    try {
+      result = await api.getConversations();
+    } catch (error) {
+      if (requestVersion !== groupLoadVersion) return false;
+
+      notice =
+        error?.message ||
+        t(
+          "Could not load groups.",
+          "समूह लोड गर्न सकिएन।"
+        );
+      noticeKind = "error";
+
+      if (isOpen()) render();
+      return false;
+    }
+
+    // Ignore stale requests and requests completed after closing the panel.
+    if (requestVersion !== groupLoadVersion || !isOpen()) {
+      return false;
+    }
+
+    if (!result?.ok) {
+      notice =
+        result?.message ||
+        t(
+          "Could not load groups.",
+          "समूह लोड गर्न सकिएन।"
+        );
+      noticeKind = "error";
+
+      render();
+      return false;
     }
 
     groups = (
       Array.isArray(result.data) ? result.data : []
-    ).filter(item => item.type === "group");
+    ).filter(item => item?.type === "group");
 
     render();
+    return true;
   }
 
   async function loadFriends() {
@@ -179,12 +213,16 @@
       return;
     }
 
-    const result = await api.getDashboard();
+    try {
+      const result = await api.getDashboard();
 
-    friends =
-      result?.ok && Array.isArray(result.data?.friends)
-        ? result.data.friends
-        : [];
+      friends =
+        result?.ok && Array.isArray(result.data?.friends)
+          ? result.data.friends
+          : [];
+    } catch (_) {
+      friends = [];
+    }
   }
 
   function dateLabel(value) {
@@ -604,7 +642,7 @@
             </span>
 
             ${
-              member.id !== userId &&
+              String(member.id) !== userId &&
               (owner || (admin && member.role === "member"))
                 ? `
                   <button
@@ -756,18 +794,24 @@
     search = "";
     notice = "";
 
-    await loadFriends();
     render();
+    await loadFriends();
+
+    if (isOpen() && view === "create") render();
   }
 
   async function startAdd() {
+    if (!activeGroup) return;
+
     view = "add";
     selected = new Set();
     search = "";
     notice = "";
 
-    await loadFriends();
     render();
+    await loadFriends();
+
+    if (isOpen() && view === "add") render();
   }
 
   async function submitPicker() {
@@ -835,8 +879,17 @@
 
         await loadGroups();
 
-      } else {
-        const groupId = activeGroup.id;
+      } else if (view === "add") {
+        if (!activeGroup?.id) {
+          throw new Error(
+            t(
+              "The selected group is no longer available.",
+              "छानिएको समूह अब उपलब्ध छैन।"
+            )
+          );
+        }
+
+        const groupId = String(activeGroup.id);
 
         for (const id of selected) {
           const result = await messages().manageGroupMember(
@@ -856,13 +909,9 @@
           }
         }
 
-        await loadGroups();
-
-        activeGroup =
-          groups.find(group => group.id === groupId) ||
-          activeGroup;
-
         view = "details";
+        await refreshActiveGroup(groupId);
+
         notice = t(
           "Selected members added.",
           "छानिएका सदस्य थपिए।"
@@ -873,13 +922,13 @@
     } catch (error) {
       notice =
         error?.message ||
-        t("Something went wrong.", "केही समस्या भयो।");
+        t("Something went wrong.", "केही समस्या भयो。");
 
       noticeKind = "error";
 
     } finally {
       busy = false;
-      render();
+      if (isOpen()) render();
     }
   }
 
@@ -922,19 +971,61 @@
   }
 
   async function refreshActiveGroup(groupId) {
-    await loadGroups();
+    const id = String(groupId || "");
+    const wasOpen = isOpen();
 
-    activeGroup =
-      groups.find(group => String(group.id) === String(groupId)) ||
-      null;
+    if (!wasOpen) return false;
 
-    if (!activeGroup) {
+    const loaded = await loadGroups();
+
+    if (!loaded || !isOpen()) return false;
+
+    const updated = groups.find(
+      group => String(group.id) === id
+    );
+
+    if (!updated) {
+      // The current user may have been removed or left the group.
+      activeGroup = null;
       view = "list";
-      return;
+      memberMenu = "";
+      ownershipTarget = "";
+
+      notice = t(
+        "You are no longer a member of this group.",
+        "तपाईं अब यो समूहको सदस्य हुनुहुन्न।"
+      );
+      noticeKind = "info";
+
+      render();
+      return false;
+    }
+
+    activeGroup = updated;
+
+    // Close a member menu if that member is no longer present.
+    if (
+      memberMenu &&
+      !(updated.members || []).some(
+        member => String(member.id) === String(memberMenu)
+      )
+    ) {
+      memberMenu = "";
+    }
+
+    // If the selected ownership target is no longer a member, clear it.
+    if (
+      ownershipTarget &&
+      !(updated.members || []).some(
+        member => String(member.id) === String(ownershipTarget)
+      )
+    ) {
+      ownershipTarget = "";
     }
 
     view = "details";
     render();
+    return true;
   }
 
   async function memberAction(action, id) {
@@ -958,6 +1049,8 @@
       return;
     }
 
+    const groupId = String(activeGroup.id);
+
     busy = true;
     render();
 
@@ -965,7 +1058,7 @@
 
     try {
       result = await messages().manageGroupMember(
-        activeGroup.id,
+        groupId,
         action,
         id
       );
@@ -990,21 +1083,21 @@
       return;
     }
 
-    const groupId = activeGroup.id;
-
     memberMenu = "";
 
     await refreshActiveGroup(groupId);
 
-    notice = t("Group updated.", "समूह अपडेट भयो।");
-    noticeKind = "success";
-
-    render();
+    if (isOpen()) {
+      notice = t("Group updated.", "समूह अपडेट भयो।");
+      noticeKind = "success";
+      render();
+    }
   }
 
   async function transferOwnership() {
     if (busy || !activeGroup) return;
 
+    const groupId = String(activeGroup.id);
     const targetId = String(ownershipTarget || "").trim();
 
     if (!targetId) {
@@ -1022,7 +1115,7 @@
       member => String(member.id) === targetId
     );
 
-    if (!target) {
+    if (!target || targetId === currentUserId()) {
       setNotice(
         t(
           "Selected member was not found.",
@@ -1047,7 +1140,7 @@
 
     try {
       const result = await messages().transferGroupOwnership(
-        activeGroup.id,
+        groupId,
         targetId
       );
 
@@ -1061,35 +1154,36 @@
         );
       }
 
-      const groupId = activeGroup.id;
-
       ownershipTarget = "";
+
       await refreshActiveGroup(groupId);
 
-      notice = t(
-        "Group ownership transferred. You are now an admin.",
-        "Group Ownership हस्तान्तरण भयो। अब तपाईं Admin हुनुहुन्छ।"
-      );
+      if (isOpen()) {
+        notice = t(
+          "Group ownership transferred. You are now an admin.",
+          "Group Ownership हस्तान्तरण भयो। अब तपाईं Admin हुनुहुन्छ।"
+        );
 
-      noticeKind = "success";
-      render();
+        noticeKind = "success";
+      }
 
     } catch (error) {
-      setNotice(
-        error?.message ||
+      if (isOpen()) {
+        notice =
+          error?.message ||
           t(
             "Ownership transfer failed.",
             "Ownership हस्तान्तरण हुन सकेन।"
-          ),
-        "error"
-      );
+          );
+
+        noticeKind = "error";
+      }
 
     } finally {
       busy = false;
-      render();
+      if (isOpen()) render();
     }
   }
-
 
   async function leaveGroup() {
     if (busy || !activeGroup) return;
@@ -1161,10 +1255,6 @@
         );
       }
 
-      /*
-       * If this group is currently open in the main chat,
-       * return the app to the chat list after successful leave.
-       */
       if (wasOpenInMainChat) {
         const backButton = root()?.querySelector(
           '[data-action="back-to-chats"]'
@@ -1199,12 +1289,95 @@
 
     } finally {
       busy = false;
-      render();
+      if (isOpen()) render();
     }
   }
 
+  /*
+   * Realtime membership event handler.
+   *
+   * Supabase messenger emits:
+   * {
+   *   action: "realtime-members",
+   *   eventType: "INSERT" | "UPDATE" | "DELETE",
+   *   member: membership row
+   * }
+   *
+   * DELETE events normally carry the old membership row.
+   */
+  async function handleGroupCloudChange(event) {
+    const detail = event?.detail || {};
+    const action = detail.action;
+
+    const relevant =
+      action === "group-created" ||
+      action === "group-members-changed" ||
+      action === "realtime-members";
+
+    if (!relevant || !isOpen()) return;
+
+    const wasShowingDetails = view === "details";
+    const currentGroupId = String(activeGroup?.id || "");
+
+    // Reload the group list from the server; do not trust stale event data.
+    const loaded = await loadGroups();
+
+    if (!loaded || !isOpen()) return;
+
+    if (!wasShowingDetails || !currentGroupId) {
+      return;
+    }
+
+    const updated = groups.find(
+      group => String(group.id) === currentGroupId
+    );
+
+    if (!updated) {
+      // Current user was removed, or the group is no longer accessible.
+      activeGroup = null;
+      view = "list";
+      memberMenu = "";
+      ownershipTarget = "";
+
+      notice = t(
+        "You are no longer a member of this group.",
+        "तपाईं अब यो समूहको सदस्य हुनुहुन्न।"
+      );
+      noticeKind = "info";
+
+      render();
+      return;
+    }
+
+    activeGroup = updated;
+
+    if (
+      memberMenu &&
+      !(updated.members || []).some(
+        member => String(member.id) === String(memberMenu)
+      )
+    ) {
+      memberMenu = "";
+    }
+
+    if (
+      ownershipTarget &&
+      !(updated.members || []).some(
+        member => String(member.id) === String(ownershipTarget)
+      )
+    ) {
+      ownershipTarget = "";
+    }
+
+    // The role comes from getConversations(), so ownership/admin changes
+    // are reflected from the server rather than inferred from the event.
+    view = "details";
+    render();
+  }
 
   document.addEventListener("click", async event => {
+    if (!(event.target instanceof Element)) return;
+
     if (event.target.closest("[data-saino-groups-tab]")) {
       event.preventDefault();
       await open();
@@ -1292,6 +1465,8 @@
   });
 
   document.addEventListener("input", event => {
+    if (!(event.target instanceof Element)) return;
+
     if (event.target.matches("[data-group-name]")) {
       groupName = event.target.value;
       return;
@@ -1314,6 +1489,8 @@
   });
 
   document.addEventListener("change", event => {
+    if (!(event.target instanceof Element)) return;
+
     if (event.target.matches("[data-ownership-target]")) {
       ownershipTarget = event.target.value || "";
       return;
@@ -1341,30 +1518,13 @@
     () => {
       ensureTab();
 
-      if (
-        document.querySelector(".saino-groups-overlay")
-      ) {
-        render();
-      }
+      if (isOpen()) render();
     }
   );
 
   global.addEventListener(
     "ksk:messages-cloud-change",
-    event => {
-      const action = event.detail?.action;
-
-      if (
-        action === "group-created" ||
-        action === "group-members-changed"
-      ) {
-        if (
-          document.querySelector(".saino-groups-overlay")
-        ) {
-          loadGroups();
-        }
-      }
-    }
+    handleGroupCloudChange
   );
 
   global.SainoGroupManagement = Object.freeze({
