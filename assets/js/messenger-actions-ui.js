@@ -6,7 +6,6 @@
   if (global.SainoMessengerActions) return;
 
   const service = () => global.KSKSupabaseMessages;
-  const auth = () => global.KSKSupabaseAuth;
   const replyUI = () => global.SainoMessageReplyUI;
 
   const LONG_PRESS = 520;
@@ -24,6 +23,7 @@
   let busy = false;
   let observer = null;
   let refreshTimer = null;
+  let refreshVersion = 0;
 
   const english = () =>
     global.KSKLanguage?.getLanguage?.() === "en";
@@ -234,11 +234,6 @@
         title="${t("Reply", "जवाफ")}">↩</button>
 
       <button type="button"
-        data-action="star"
-        title="${t("Star", "Star")} "
-        disabled>☆</button>
-
-      <button type="button"
         data-action="delete"
         title="${t("Delete", "हटाउनुहोस्")}">▤</button>
 
@@ -299,8 +294,6 @@
 
       if (action in permissions) {
         button.disabled = busy || !permissions[action];
-      } else if (action === "star") {
-        button.disabled = true;
       } else {
         button.disabled = busy;
       }
@@ -359,18 +352,33 @@
 
     if (next !== host) {
       cancelTimer();
+      refreshVersion++;
+
+      if (refreshTimer !== null) {
+        global.clearTimeout(refreshTimer);
+        refreshTimer = null;
+      }
+
       selected.clear();
       messages.clear();
       toolbar?.remove();
       toolbar = null;
       host = next;
+      conversationId = nextId;
+
+      injectStyles();
+      buildToolbar();
+      scheduleRefresh();
+      return;
     }
 
     conversationId = nextId || conversationId;
 
     injectStyles();
-    buildToolbar();
-    scheduleRefresh();
+
+    if (!toolbar?.isConnected) {
+      buildToolbar();
+    }
   }
 
   function startPress(event) {
@@ -433,28 +441,6 @@
     toggleSelection(getId(row));
   }
 
-  function onRowClick(event) {
-    const row = findRow(event.target);
-    if (!row) return false;
-
-    if (suppressClick) {
-      suppressClick = false;
-      event.preventDefault();
-      event.stopPropagation();
-      return true;
-    }
-
-    if (selected.size &&
-      !event.target.closest("button,a,video,audio")) {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleSelection(getId(row));
-      return true;
-    }
-
-    return false;
-  }
-
   async function refreshMessages() {
     const current = getHost();
     if (!current || !conversationId || !service()?.getMessages) return;
@@ -462,6 +448,7 @@
     host = current;
 
     const requestedId = conversationId;
+    const version = ++refreshVersion;
 
     try {
       const result = await service().getMessages(
@@ -470,6 +457,7 @@
       );
 
       if (
+        version !== refreshVersion ||
         !result?.ok ||
         !Array.isArray(result.data) ||
         requestedId !== conversationId ||
@@ -819,14 +807,15 @@
   }
 
   function handleConversation(event) {
-  const conversation = event.detail?.conversation;
+    const conversation = event.detail?.conversation;
 
-  if (conversation?.id) {
-    conversationId = String(conversation.id);
+    if (conversation?.id) {
+      conversationId = String(conversation.id);
+    }
+
+    syncHost();
   }
 
-  syncHost();
-}
   function observeRoot() {
     const root = document.getElementById("saino-app");
     if (!root) return;
@@ -883,14 +872,36 @@
     global.addEventListener(
       "ksk:messages-cloud-change",
       event => {
-        if ([
+        const detail = event.detail || {};
+        const actions = [
           "message-sent",
           "message-edited",
           "message-deleted",
           "realtime-message"
-        ].includes(event.detail?.action)) {
-          scheduleRefresh();
+        ];
+
+        if (!actions.includes(detail.action)) return;
+
+        const message =
+          detail.message ||
+          detail.messageData ||
+          null;
+
+        const changedConversationId = String(
+          detail.conversationId ||
+          message?.conversation_id ||
+          message?.conversationId ||
+          ""
+        );
+
+        if (
+          changedConversationId &&
+          changedConversationId !== conversationId
+        ) {
+          return;
         }
+
+        scheduleRefresh();
       }
     );
 
