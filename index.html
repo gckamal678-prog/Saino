@@ -8,10 +8,8 @@
     <meta name="theme-color" content="#0755d9">
     <meta name="description" content="Saino - नेपाली मन, नेपाली संग।">
 
-    <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.json">
 
-    <!-- Saino App Icons -->
     <link
         rel="icon"
         type="image/png"
@@ -26,10 +24,8 @@
 
     <title>Saino - नेपाली मन, नेपाली संग</title>
 
-    <!-- Application Styles -->
     <link rel="stylesheet" href="assets/css/app.css">
     <link rel="stylesheet" href="assets/css/welcome.css">
-
     <link rel="stylesheet" href="assets/css/friends.css">
     <link rel="stylesheet" href="assets/css/feed.css">
     <link rel="stylesheet" href="assets/css/feed-interactions.css">
@@ -48,20 +44,17 @@
     <link rel="stylesheet" href="assets/css/navigation.css">
     <link rel="stylesheet" href="assets/css/story.css">
 
-    <!-- Supabase SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 
 <body>
 
-    <!-- Main Application -->
     <main
         id="saino-app"
         class="saino-app"
         aria-live="polite">
     </main>
 
-    <!-- Language Service -->
     <script src="assets/js/i18n.js"></script>
 
     <!-- Supabase Core -->
@@ -79,11 +72,11 @@
     <!-- Social Realtime -->
     <script src="core/supabase-social-realtime.js"></script>
 
-    <!-- Frontend Modules -->
+    <!-- Frontend -->
     <script src="assets/js/chat-list.js"></script>
     <script src="assets/js/app.js"></script>
 
-    <!-- Welcome and Splash -->
+    <!-- Welcome -->
     <script src="assets/js/welcome.js"></script>
 
     <!-- Password Recovery -->
@@ -91,10 +84,10 @@
 
     <!-- Profile and Settings -->
     <script src="assets/js/profile-ui.js"></script>
-    <script src="assets/js/settings-ui.js"></script>
+    <script src="assets/js/settings-ui.js?v=20261204-2"></script>
     <script src="assets/js/group-management-ui.js"></script>
 
-    <!-- Messenger Modules -->
+    <!-- Messenger -->
     <script src="assets/js/messenger-media.js"></script>
     <script src="assets/js/messenger-presence-ui.js"></script>
     <script src="assets/js/messenger-receipts-ui.js"></script>
@@ -105,7 +98,7 @@
 
     <!-- Notifications -->
     <script src="assets/js/notifications-ui.js"></script>
-    <script src="assets/js/notification-sound.js"></script>
+    <script src="assets/js/notification-sound.js?v=20261204-2"></script>
 
     <!-- Friends -->
     <script src="assets/js/friends.js"></script>
@@ -116,7 +109,7 @@
     <script src="assets/js/story-ui.js"></script>
     <script src="assets/js/navigation.js"></script>
 
-    <!-- Saino Service Worker Registration -->
+    <!-- Service Worker -->
     <script>
     (function () {
         "use strict";
