@@ -1,10 +1,9 @@
-
 "use strict";
 
-/*
- * SAINO — PASSWORD RECOVERY
- * Supabase password reset flow with password visibility toggles.
- */
+/* =========================================================
+   SAINO — PASSWORD RECOVERY
+   Secure reset flow with confirmation and password visibility.
+========================================================= */
 
 (function (global) {
   "use strict";
@@ -20,10 +19,9 @@
 
   const root = () => document.getElementById(ROOT_ID);
   const auth = () => global.KSKSupabaseAuth;
-  const language = () => global.KSKLanguage;
 
   const isEnglish = () =>
-    language()?.getLanguage?.() === "en";
+    global.KSKLanguage?.getLanguage?.() === "en";
 
   const t = (english, nepali) =>
     isEnglish() ? english : nepali;
@@ -207,16 +205,75 @@
     `;
   }
 
+  function renderInvalidLink(message) {
+    const host = root();
+    if (!host) return;
+
+    active = true;
+    host.className = "saino-app";
+
+    host.innerHTML = `
+      <section class="saino-auth-page">
+        <div class="saino-auth-card">
+
+          <div class="saino-brand" style="margin-bottom:22px">
+            <span class="saino-brand-mark" aria-hidden="true">S</span>
+            <span>Saino</span>
+          </div>
+
+          <h1>
+            ${t("Reset link unavailable", "Reset Link उपलब्ध छैन")}
+          </h1>
+
+          <p>${message}</p>
+
+          <button
+            class="saino-button"
+            type="button"
+            data-saino-recovery-login
+          >
+            ${t("Go to login", "लगइनमा जानुहोस्")}
+          </button>
+
+        </div>
+      </section>
+    `;
+  }
+
+  function getURLAuthError() {
+    try {
+      const search = new URLSearchParams(
+        global.location.search
+      );
+
+      const hash = new URLSearchParams(
+        global.location.hash.replace(/^#/, "")
+      );
+
+      return (
+        search.get("error_description") ||
+        hash.get("error_description") ||
+        ""
+      );
+    } catch {
+      return "";
+    }
+  }
+
   function activate() {
     if (completed) {
       renderSuccess();
       return;
     }
 
+    if (submitting) return;
+
     if (!auth()?.isPasswordRecovery?.()) return;
 
     active = true;
+
     global.SainoWelcome?.dismiss?.();
+
     renderForm();
   }
 
@@ -226,7 +283,7 @@
 
     event.preventDefault();
 
-    if (submitting) return;
+    if (submitting || completed) return;
 
     const data = new FormData(form);
 
@@ -273,6 +330,19 @@
       return;
     }
 
+    const client = service.getClient?.();
+
+    if (!client?.auth?.updateUser) {
+      setStatus(
+        t(
+          "Authentication service is unavailable. Reload and try again.",
+          "Authentication सेवा उपलब्ध छैन। Reload गरेर फेरि प्रयास गर्नुहोस्।"
+        ),
+        "error"
+      );
+      return;
+    }
+
     submitting = true;
 
     form.querySelectorAll("input,button").forEach(element => {
@@ -284,7 +354,14 @@
     );
 
     try {
-      await service.updatePassword(password);
+      // Keep recovery mode active until the recovery session signs out.
+      const result = await client.auth.updateUser({
+        password
+      });
+
+      if (result.error) {
+        throw result.error;
+      }
 
       completed = true;
       active = true;
@@ -301,6 +378,8 @@
       renderSuccess();
 
     } catch (error) {
+      completed = false;
+
       setStatus(
         error?.message ||
           t(
@@ -321,9 +400,7 @@
     }
   }
 
-  document.addEventListener("submit", handleSubmit);
-
-  document.addEventListener("click", event => {
+  function handleClick(event) {
     const toggle = event.target.closest(
       "[data-saino-toggle-password]"
     );
@@ -365,25 +442,33 @@
     submitting = false;
 
     global.SainoApp?.showLogin?.();
-  });
+  }
+
+  document.addEventListener("submit", handleSubmit);
+  document.addEventListener("click", handleClick);
 
   global.addEventListener(
     "ksk:password-recovery",
     activate
   );
 
-  global.addEventListener("ksk:auth-change", () => {
+  global.addEventListener("ksk:auth-change", event => {
     if (completed) {
       renderSuccess();
       return;
     }
 
-    if (auth()?.isPasswordRecovery?.()) {
+    if (submitting) return;
+
+    if (
+      event.detail?.recoveryMode ||
+      auth()?.isPasswordRecovery?.()
+    ) {
       activate();
     }
   });
 
-  global.addEventListener("ksk:auth-ready", () => {
+  global.addEventListener("ksk:auth-ready", event => {
     if (completed) {
       renderSuccess();
       return;
@@ -391,6 +476,18 @@
 
     if (auth()?.isPasswordRecovery?.()) {
       activate();
+      return;
+    }
+
+    const error = getURLAuthError();
+
+    if (error) {
+      renderInvalidLink(
+        t(
+          "The reset link is invalid or expired. Request a new one.",
+          "Reset Link अमान्य वा समय सकिएको छ। नयाँ Link माग्नुहोस्।"
+        )
+      );
     }
   });
 
