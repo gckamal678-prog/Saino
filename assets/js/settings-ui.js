@@ -1405,7 +1405,9 @@ function handleSoundTestClick(event) {
   document.addEventListener("click", handleClick);
   document.addEventListener("change", handleChange);
   document.addEventListener("keydown", handleKeydown);
-
+  document.addEventListener("change", handleSoundSettingsChange);
+  document.addEventListener("click", handleSoundTestClick);
+  
   global.addEventListener("saino:app-ready", () => {
     const nextUserId = auth()?.getUser?.()?.id || "";
 
