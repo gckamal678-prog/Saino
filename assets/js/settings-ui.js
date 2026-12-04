@@ -1,3 +1,4 @@
+
 /* Saino Settings UI — account, language, notifications and chat preferences. */
 (function (global) {
   "use strict";
@@ -8,6 +9,7 @@
   const push = () => global.KSKSupabasePush;
   const auth = () => global.KSKSupabaseAuth;
   const overlayId = "saino-settings-overlay";
+  const THEME_KEY = "saino.theme";
 
   let settings = {};
   let activeTab = "account";
@@ -17,11 +19,11 @@
   let birthdaySettings = null;
   let birthdayLoadError = "";
   let saveQueue = Promise.resolve();
-  const THEME_KEY = "saino.theme";
+  let settingsRevision = 0;
+  let pushRequestId = 0;
+  let birthdayRequestId = 0;
 
-  const english = () =>
-    global.KSKLanguage?.getLanguage?.() === "en";
-
+  const english = () => global.KSKLanguage?.getLanguage?.() === "en";
   const tr = (en, ne) => english() ? en : ne;
 
   const esc = value =>
@@ -32,6 +34,17 @@
       '"': "&quot;",
       "'": "&#39;"
     })[char]);
+
+  function currentUserId() {
+    return String(auth()?.getUser?.()?.id || "");
+  }
+
+  function localDateString(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
 
   function validTheme(value) {
     return value === "dark" ? "dark" : "light";
@@ -77,22 +90,25 @@
     return theme;
   }
 
-  // KSK theme API: one theme state for Chat, Feed, Story and Settings.
   if (!global.KSKTheme) {
     global.KSKTheme = Object.freeze({
-      getTheme: () => document.documentElement.getAttribute("data-theme") || readTheme(),
+      getTheme: () =>
+        document.documentElement.getAttribute("data-theme") || readTheme(),
       setTheme: value => applyTheme(value),
       apply: value => applyTheme(value)
     });
   }
 
-  // Apply the last selected theme before the app finishes loading.
   applyTheme(readTheme(), false);
 
   function applyChatPreferences(value) {
     const size = value === "small" ? "13px" :
       value === "large" ? "17px" : "15px";
-    document.documentElement.style.setProperty("--saino-chat-font-size", size);
+
+    document.documentElement.style.setProperty(
+      "--saino-chat-font-size",
+      size
+    );
   }
 
   function normalize(value) {
@@ -113,9 +129,9 @@
       chat: {
         ...(source.chat || {}),
         enterToSend: source.chat?.enterToSend === true,
-        fontSize: ["small", "normal", "large"].includes(source.chat?.fontSize)
-          ? source.chat.fontSize
-          : "normal"
+        fontSize: ["small", "normal", "large"].includes(
+          source.chat?.fontSize
+        ) ? source.chat.fontSize : "normal"
       }
     };
   }
@@ -219,7 +235,13 @@
     return overlay;
   }
 
-  async function loadSettings() {
+  async function loadSettings(expectedUserId = currentUserId()) {
+    if (!expectedUserId) {
+      throw new Error(
+        tr("Please sign in first.", "पहिले आफ्नो खातामा लगइन गर्नुहोस्।")
+      );
+    }
+
     if (!api()?.loadMySettings) {
       throw new Error(
         tr("Settings service is unavailable.", "सेटिङ सेवा उपलब्ध छैन।")
@@ -227,30 +249,81 @@
     }
 
     const result = await api().loadMySettings();
+
+    if (currentUserId() !== expectedUserId) return false;
+
+    userId = expectedUserId;
     settings = normalize(result?.settings);
+
     applyTheme(settings.general.theme);
     applyChatPreferences(settings.chat.fontSize);
+
+    return true;
   }
 
+  /*
+   * Save requests are serialized.
+   * A response from an older save must not overwrite newer local changes.
+   * A queued request must never save one user's data under another account.
+   */
   function savePatch(section, patch) {
-    settings = normalize(settings);
+    if (!["general", "chat"].includes(section)) {
+      return Promise.reject(new Error("Invalid settings section."));
+    }
 
+    const expectedUserId = currentUserId();
+
+    if (!expectedUserId) {
+      return Promise.reject(new Error(
+        tr("Please sign in first.", "पहिले लगइन गर्नुहोस्।")
+      ));
+    }
+
+    if (userId && userId !== expectedUserId) {
+      return Promise.reject(new Error(
+        tr("Account changed. Reload settings.", "खाता परिवर्तन भयो। सेटिङ फेरि खोल्नुहोस्।")
+      ));
+    }
+
+    settings = normalize(settings);
     settings[section] = {
       ...settings[section],
       ...patch
     };
 
+    const revision = ++settingsRevision;
     const snapshot = JSON.parse(JSON.stringify(settings));
 
-    saveQueue = saveQueue
-      .catch(() => {})
-      .then(async () => {
-        const result = await api().saveMySettings(snapshot);
-        settings = normalize(result?.settings || snapshot);
-        return result;
-      });
+    const task = saveQueue.catch(() => {}).then(async () => {
+      if (currentUserId() !== expectedUserId) {
+        throw new Error(
+          tr("Account changed before saving.", "सेभ गर्नुअघि खाता परिवर्तन भयो।")
+        );
+      }
 
-    return saveQueue;
+      if (!api()?.saveMySettings) {
+        throw new Error(
+          tr("Settings service is unavailable.", "सेटिङ सेवा उपलब्ध छैन।")
+        );
+      }
+
+      const result = await api().saveMySettings(snapshot);
+
+      if (currentUserId() !== expectedUserId) {
+        throw new Error(
+          tr("Account changed while saving.", "सेभ हुँदै गर्दा खाता परिवर्तन भयो।")
+        );
+      }
+
+      if (settingsRevision === revision) {
+        settings = normalize(result?.settings || snapshot);
+      }
+
+      return result;
+    });
+
+    saveQueue = task;
+    return task;
   }
 
   function renderLoading() {
@@ -266,7 +339,6 @@
 
   function render() {
     const overlay = root();
-
     if (!overlay || overlay.hidden) return;
 
     overlay.querySelectorAll("[data-settings-tab]").forEach(button => {
@@ -278,21 +350,13 @@
     const node = content();
     if (!node) return;
 
-    if (activeTab === "account") {
-      renderAccount(node);
-    } else if (activeTab === "general") {
-      renderGeneral(node);
-    } else if (activeTab === "notifications") {
-      renderNotifications(node);
-    } else if (activeTab === "chat") {
-      renderChat(node);
-    } else if (activeTab === "security") {
-      renderSecurity(node);
-    } else if (activeTab === "about") {
-      renderAbout(node);
-    } else {
-      renderPrivacy(node);
-    }
+    if (activeTab === "account") renderAccount(node);
+    else if (activeTab === "general") renderGeneral(node);
+    else if (activeTab === "notifications") renderNotifications(node);
+    else if (activeTab === "chat") renderChat(node);
+    else if (activeTab === "security") renderSecurity(node);
+    else if (activeTab === "about") renderAbout(node);
+    else renderPrivacy(node);
   }
 
   function renderAccount(node) {
@@ -308,7 +372,6 @@
             <strong>${tr("Email address", "इमेल ठेगाना")}</strong>
             <p>${esc(email || tr("Not available", "उपलब्ध छैन"))}</p>
           </div>
-
           <span class="saino-settings-readonly">
             ${tr("Signed in", "लगइन भएको")}
           </span>
@@ -324,18 +387,17 @@
 
       <section class="saino-settings-section saino-settings-logout-section">
         <h3>${tr("Log out", "लगआउट")}</h3>
-
         <p class="saino-settings-description">
           ${tr(
             "Sign out of your Saino account on this device.",
             "यो डिभाइसबाट आफ्नो Saino खाताबाट लगआउट गर्नुहोस्।"
           )}
         </p>
-
         <button
           type="button"
           class="saino-settings-logout"
           data-settings-action="logout"
+          ${busy ? "disabled" : ""}
         >
           ${tr("Log out", "लगआउट गर्नुहोस्")}
         </button>
@@ -395,184 +457,192 @@
   }
 
   function renderNotifications(node) {
-  const soundApi = global.SainoNotificationSound;
-  const soundSettings = soundApi?.getSettings?.() || {
-    mode: "sound",
-    sound: "water-drop",
-    customSoundAvailable: false
-  };
+    const soundApi = global.SainoNotificationSound;
+    const soundSettings = soundApi?.getSettings?.() || {
+      mode: "sound",
+      message: { sound: "water-drop", customSoundAvailable: false },
+      other: { sound: "water-drop", customSoundAvailable: false },
+      soundOptions: [
+        { id: "water-drop", label: "Water Drop" },
+        { id: "whistle", label: "Whistle" },
+        { id: "eagle", label: "Eagle" },
+        { id: "oh-no", label: "Oh No" }
+      ]
+    };
 
-  const soundOptions = [
-    { id: "water-drop", label: "Water Drop" },
-    { id: "whistle", label: "Whistle" },
-    { id: "eagle", label: "Eagle" },
-    { id: "oh-no", label: "Oh No" }
-  ];
+    const options = Array.isArray(soundSettings.soundOptions)
+      ? soundSettings.soundOptions
+      : [];
 
-  const showCustom =
-    soundSettings.customSoundAvailable ||
-    soundSettings.sound === "custom";
+    const supported = Boolean(
+      pushStatus?.ok &&
+      pushStatus.data &&
+      pushStatus.data.subscribed !== undefined
+    );
 
-  const supported = Boolean(
-    pushStatus?.ok &&
-    pushStatus.data &&
-    pushStatus.data.subscribed !== undefined
-  );
+    const subscribed = Boolean(pushStatus?.data?.subscribed);
+    const permission = pushStatus?.data?.permission || "unknown";
 
-  const subscribed = Boolean(pushStatus?.data?.subscribed);
-  const permission = pushStatus?.data?.permission || "unknown";
+    const categoryMarkup = (category, heading, preference) => {
+      const selected = preference?.sound || "water-drop";
+      const customAvailable = Boolean(preference?.customSoundAvailable);
 
-  node.innerHTML = `
-    <section class="saino-settings-section">
-      <h3>${tr("Push notifications", "Push सूचनाहरू")}</h3>
+      return `
+        <section class="saino-settings-sound-category">
+          <h4>${heading}</h4>
 
-      <p class="saino-settings-description">
-        ${tr(
-          "Receive notifications from Saino when browser Push is configured.",
-          "ब्राउजर Push सुविधा जडान भएको अवस्थामा Saino का सूचनाहरू प्राप्त गर्नुहोस्।"
-        )}
-      </p>
-
-      ${
-        !supported
-          ? `
-            <div class="saino-settings-notice">
-              ${esc(
-                pushStatus?.message ||
-                tr(
-                  "Push notifications are not available.",
-                  "Push सूचना अहिले उपलब्ध छैन।"
-                )
-              )}
-            </div>
-          `
-          : `
-            <div class="saino-settings-row">
-              <div>
-                <strong>
-                  ${tr("Browser notifications", "ब्राउजर सूचना")}
-                </strong>
-                <p>
-                  ${
-                    subscribed
-                      ? tr("Enabled", "चालु छ")
-                      : tr("Disabled", "बन्द छ")
-                  }
-                </p>
-              </div>
-
-              <button
-                type="button"
-                class="saino-settings-primary"
-                data-settings-action="toggle-push"
-                ${busy ? "disabled" : ""}
-              >
-                ${
-                  subscribed
-                    ? tr("Turn off", "बन्द गर्नुहोस्")
-                    : tr("Turn on", "चालु गर्नुहोस्")
-                }
-              </button>
-            </div>
-
-            <p class="saino-settings-hint">
-              ${tr("Browser permission:", "ब्राउजर अनुमति:")}
-              ${esc(permission)}
-            </p>
-          `
-      }
-    </section>
-
-    <section class="saino-settings-section">
-      <h3>${tr("Notification sound", "सूचनाको आवाज")}</h3>
-
-      <label class="saino-settings-field">
-        <span>${tr("Alert style", "सूचनाको शैली")}</span>
-        <select data-settings-sound-mode ${soundApi ? "" : "disabled"}>
-          <option value="sound" ${soundSettings.mode === "sound" ? "selected" : ""}>
-            ${tr("Sound", "आवाज")}
-          </option>
-          <option value="vibration" ${soundSettings.mode === "vibration" ? "selected" : ""}>
-            ${tr("Vibration", "कम्पन")}
-          </option>
-          <option value="silent" ${soundSettings.mode === "silent" ? "selected" : ""}>
-            ${tr("Silent", "मौन")}
-          </option>
-        </select>
-      </label>
-
-      <label class="saino-settings-field">
-        <span>${tr("Choose sound", "आवाज छान्नुहोस्")}</span>
-        <select
-          data-settings-sound
-          ${soundApi && soundSettings.mode === "sound" ? "" : "disabled"}
-        >
-          ${soundOptions.map(option => `
-            <option
-              value="${option.id}"
-              ${soundSettings.sound === option.id ? "selected" : ""}
+          <label class="saino-settings-field">
+            <span>${tr("Choose sound", "आवाज छान्नुहोस्")}</span>
+            <select
+              data-settings-sound
+              data-sound-category="${category}"
+              ${soundApi && soundSettings.mode === "sound" ? "" : "disabled"}
             >
-              ${esc(option.label)}
-            </option>
-          `).join("")}
+              ${options.map(option => `
+                <option
+                  value="${esc(option.id)}"
+                  ${selected === option.id ? "selected" : ""}
+                >${esc(option.label)}</option>
+              `).join("")}
 
-          ${
-            showCustom
-              ? `
-                <option value="custom" ${soundSettings.sound === "custom" ? "selected" : ""}>
+              ${customAvailable || selected === "custom" ? `
+                <option value="custom" ${selected === "custom" ? "selected" : ""}>
                   ${tr("My custom sound", "मेरो आफ्नै आवाज")}
                 </option>
-              `
-              : ""
-          }
-        </select>
-      </label>
+              ` : ""}
+            </select>
+          </label>
 
-      <label class="saino-settings-field">
-        <span>${tr("Upload your own sound", "आफ्नो आवाज राख्नुहोस्")}</span>
-        <input
-          type="file"
-          accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm,.flac"
-          data-settings-custom-sound
-          ${soundApi ? "" : "disabled"}
-        >
-      </label>
+          <div class="saino-settings-field">
+            <span>${tr("Use your own sound", "आफ्नो आवाज राख्नुहोस्")}</span>
 
-      <div class="saino-settings-row">
-        <div>
-          <strong>${tr("Test selected sound", "छानिएको आवाज परीक्षण")}</strong>
-          <p>${tr("Plays while Saino is open.", "Saino खुला हुँदा आवाज बज्छ।")}</p>
-        </div>
+            <input
+              type="file"
+              accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm,.flac"
+              data-settings-custom-sound
+              data-sound-category="${category}"
+              hidden
+              ${soundApi ? "" : "disabled"}
+            >
 
-        <button
-          type="button"
-          class="saino-settings-primary"
-          data-settings-action="test-notification-sound"
-          ${soundApi && soundSettings.mode !== "silent" ? "" : "disabled"}
-        >
-          ${tr("Test", "परीक्षण")}
-        </button>
-      </div>
+            <button
+              type="button"
+              class="saino-settings-primary"
+              data-settings-action="choose-custom-sound"
+              data-sound-category="${category}"
+              ${soundApi ? "" : "disabled"}
+            >
+              ${tr("Choose audio file", "आवाजको फाइल छान्नुहोस्")}
+            </button>
+          </div>
+        </section>
+      `;
+    };
 
-      <p class="saino-settings-hint">
-        ${tr(
-          "Custom sound is saved on this device. When the app is closed, Android/browser controls the system notification sound.",
-          "आफ्नो आवाज यही डिभाइसमा सुरक्षित हुन्छ। एप बन्द हुँदा सिस्टम सूचनाको आवाज Android/ब्राउजरले नियन्त्रण गर्छ।"
+    node.innerHTML = `
+      <section class="saino-settings-section">
+        <h3>${tr("Push notifications", "Push सूचनाहरू")}</h3>
+
+        <p class="saino-settings-description">
+          ${tr(
+            "Control whether Saino can send notifications to this device.",
+            "यो डिभाइसमा Saino का Push सूचनाहरू आउने वा नआउने नियन्त्रण गर्नुहोस्।"
+          )}
+        </p>
+
+        ${!supported ? `
+          <div class="saino-settings-notice">
+            ${esc(pushStatus?.message || tr(
+              "Push notifications are not available.",
+              "Push सूचना अहिले उपलब्ध छैन।"
+            ))}
+          </div>
+        ` : `
+          <div class="saino-settings-row">
+            <div>
+              <strong>${tr("Browser notifications", "ब्राउजर सूचना")}</strong>
+              <p>
+                ${subscribed
+                  ? tr("Enabled", "चालु छ")
+                  : tr("Disabled", "बन्द छ")}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              class="saino-settings-primary"
+              data-settings-action="toggle-push"
+              ${busy ? "disabled" : ""}
+            >
+              ${subscribed
+                ? tr("Turn off", "बन्द गर्नुहोस्")
+                : tr("Turn on", "चालु गर्नुहोस्")}
+            </button>
+          </div>
+
+          <p class="saino-settings-hint">
+            ${tr("Browser permission:", "ब्राउजर अनुमति:")}
+            ${esc(permission)}
+          </p>
+        `}
+      </section>
+
+      <section class="saino-settings-section">
+        <h3>${tr("Notification sound", "सूचनाको आवाज")}</h3>
+
+        <label class="saino-settings-field">
+          <span>${tr("Alert style", "सूचनाको शैली")}</span>
+          <select data-settings-sound-mode ${soundApi ? "" : "disabled"}>
+            <option value="sound" ${soundSettings.mode === "sound" ? "selected" : ""}>
+              ${tr("Sound", "आवाज")}
+            </option>
+            <option value="vibration" ${soundSettings.mode === "vibration" ? "selected" : ""}>
+              ${tr("Vibration", "कम्पन")}
+            </option>
+            <option value="silent" ${soundSettings.mode === "silent" ? "selected" : ""}>
+              ${tr("Silent", "मौन")}
+            </option>
+          </select>
+        </label>
+
+        ${categoryMarkup(
+          "message",
+          tr("Message sound", "सन्देशको आवाज"),
+          soundSettings.message
         )}
-      </p>
-    </section>
 
-    <section class="saino-settings-section">
-      <h3>${tr("In-app notifications", "एपभित्रका सूचनाहरू")}</h3>
-      <p class="saino-settings-description">
-        ${tr(
-          "Saino's notification panel remains available inside the app.",
-          "Saino भित्रको सूचना प्यानल एपमा उपलब्ध रहन्छ।"
+        ${categoryMarkup(
+          "other",
+          tr("Other notification sound", "अन्य सूचनाको आवाज"),
+          soundSettings.other
         )}
-      </p>
-    </section>
-  `;
-}
+
+        <p class="saino-settings-hint">
+          ${tr(
+            "Choosing a sound plays its preview automatically. Message and other notification sounds are saved separately.",
+            "आवाज छान्नेबित्तिकै Preview बज्छ। सन्देश र अन्य सूचनाका आवाज अलग-अलग सुरक्षित हुन्छन्।"
+          )}
+        </p>
+
+        <p class="saino-settings-hint">
+          ${tr(
+            "When Saino is closed, Android/Chrome controls the system notification sound.",
+            "Saino बन्द हुँदा सिस्टम सूचनाको आवाज Android/Chrome ले नियन्त्रण गर्छ।"
+          )}
+        </p>
+      </section>
+
+      <section class="saino-settings-section">
+        <h3>${tr("In-app notifications", "एपभित्रका सूचनाहरू")}</h3>
+        <p class="saino-settings-description">
+          ${tr(
+            "Saino's notification panel remains available inside the app.",
+            "Saino भित्रको सूचना प्यानल एपमा उपलब्ध रहन्छ।"
+          )}
+        </p>
+      </section>
+    `;
+  }
 
   function renderChat(node) {
     const enabled = settings.chat.enterToSend === true;
@@ -590,8 +660,13 @@
               "Enter थिच्दा पठिन्छ। Shift + Enter ले नयाँ लाइन बनाउँछ।"
             )}</p>
           </div>
+
           <label class="saino-settings-switch">
-            <input type="checkbox" data-settings-enter-send ${enabled ? "checked" : ""}>
+            <input
+              type="checkbox"
+              data-settings-enter-send
+              ${enabled ? "checked" : ""}
+            >
             <span aria-hidden="true"></span>
           </label>
         </div>
@@ -612,7 +687,10 @@
         </label>
 
         <p class="saino-settings-hint">
-          ${tr("These preferences are saved to your account.", "यी सेटिङ तपाईंको खातामा सुरक्षित हुन्छन्।")}
+          ${tr(
+            "These preferences are saved to your account.",
+            "यी सेटिङ तपाईंको खातामा सुरक्षित हुन्छन्।"
+          )}
         </p>
       </section>
     `;
@@ -639,10 +717,12 @@
     }
 
     const hasBirthday = Boolean(birthdaySettings.dateOfBirth);
+    const today = localDateString();
 
     node.innerHTML = `
       <section class="saino-settings-section">
         <h3>${tr("Birthday privacy", "जन्ममिति गोपनीयता")}</h3>
+
         <p class="saino-settings-description">
           ${tr(
             "Add your date of birth here, then choose who can see it.",
@@ -655,13 +735,17 @@
           <input
             type="date"
             data-settings-birthday-date
-            value="${esc(birthdaySettings.dateOfBirth || "") }"
-            max="${new Date().toISOString().slice(0, 10)}"
+            value="${esc(birthdaySettings.dateOfBirth || "")}"
+            max="${today}"
             autocomplete="bday"
           >
         </label>
+
         <p class="saino-settings-hint">
-          ${tr("Your full date of birth is private unless you choose otherwise.", "तपाईंले अनुमति नदिएसम्म पूरा जन्ममिति निजी रहन्छ।")}
+          ${tr(
+            "Your full date of birth is private unless you choose otherwise.",
+            "तपाईंले अनुमति नदिएसम्म पूरा जन्ममिति निजी रहन्छ।"
+          )}
         </p>
 
         <label class="saino-settings-field saino-settings-privacy-row">
@@ -682,16 +766,31 @@
         <div class="saino-settings-row saino-settings-privacy-row">
           <div>
             <strong>${tr("Show birth year", "जन्म वर्ष देखाउने")}</strong>
-            <p>${tr("When enabled, your birth year may also be shown to the audience selected above.", "चालु गर्दा माथि छानिएको दर्शकले जन्म वर्ष पनि देख्न सक्छन्।")}</p>
+            <p>${tr(
+              "When enabled, your birth year may also be shown to the audience selected above.",
+              "चालु गर्दा माथि छानिएको दर्शकले जन्म वर्ष पनि देख्न सक्छन्।"
+            )}</p>
           </div>
+
           <label class="saino-settings-switch">
-            <input type="checkbox" data-settings-birthday-year
+            <input
+              type="checkbox"
+              data-settings-birthday-year
               ${birthdaySettings.showBirthYear ? "checked" : ""}
-              ${hasBirthday ? "" : "disabled"}>
+              ${hasBirthday ? "" : "disabled"}
+            >
             <span aria-hidden="true"></span>
           </label>
         </div>
-        ${!hasBirthday ? `<p class="saino-settings-hint">${tr("Save your date of birth first to enable visibility options.", "गोपनीयता विकल्प खोल्न पहिले जन्ममिति राख्नुहोस्।")}</p>` : ""}
+
+        ${!hasBirthday ? `
+          <p class="saino-settings-hint">
+            ${tr(
+              "Save your date of birth first to enable visibility options.",
+              "गोपनीयता विकल्प खोल्न पहिले जन्ममिति राख्नुहोस्।"
+            )}
+          </p>
+        ` : ""}
       </section>
 
       <section class="saino-settings-section">
@@ -719,18 +818,23 @@
           )}
         </p>
       </section>
+
       <section class="saino-settings-section">
         <h3>${tr("App information", "एपको जानकारी")}</h3>
+
         <div class="saino-settings-row">
           <div>
             <strong>${tr("Language", "भाषा")}</strong>
             <p>${settings.general.language === "en" ? "English" : "नेपाली"}</p>
           </div>
         </div>
+
         <div class="saino-settings-row">
           <div>
             <strong>${tr("Theme", "थिम")}</strong>
-            <p>${settings.general.theme === "dark" ? tr("Eye-care Dark", "आँखामैत्री डार्क") : tr("Eye-care Light", "आँखामैत्री लाइट")}</p>
+            <p>${settings.general.theme === "dark"
+              ? tr("Eye-care Dark", "आँखामैत्री डार्क")
+              : tr("Eye-care Light", "आँखामैत्री लाइट")}</p>
           </div>
         </div>
       </section>
@@ -754,10 +858,7 @@
           class="saino-settings-primary"
           data-settings-action="reset-password"
         >
-          ${tr(
-            "Send password reset link",
-            "पासवर्ड परिवर्तन लिंक पठाउनुहोस्"
-          )}
+          ${tr("Send password reset link", "पासवर्ड परिवर्तन लिंक पठाउनुहोस्")}
         </button>
 
         <p class="saino-settings-hint">
@@ -771,13 +872,17 @@
   }
 
   async function refreshBirthdaySettings() {
+    const requestId = ++birthdayRequestId;
+    const expectedUserId = currentUserId();
+
     birthdaySettings = null;
     birthdayLoadError = "";
     render();
 
     const profile = global.KSKSupabaseProfile;
 
-    if (!profile?.getMyBirthdaySettings || !profile?.updateMyBirthdaySettings) {
+    if (!profile?.getMyBirthdaySettings ||
+        !profile?.updateMyBirthdaySettings) {
       birthdayLoadError = tr(
         "Profile privacy service is unavailable.",
         "प्रोफाइल गोपनीयता सेवा उपलब्ध छैन।"
@@ -787,12 +892,24 @@
     }
 
     try {
-      birthdaySettings = await profile.getMyBirthdaySettings() || {
+      const result = await profile.getMyBirthdaySettings();
+
+      if (
+        requestId !== birthdayRequestId ||
+        currentUserId() !== expectedUserId
+      ) return;
+
+      birthdaySettings = result || {
         dateOfBirth: "",
         birthdayVisibility: "only_me",
         showBirthYear: false
       };
     } catch (error) {
+      if (
+        requestId !== birthdayRequestId ||
+        currentUserId() !== expectedUserId
+      ) return;
+
       birthdayLoadError = error?.message || tr(
         "Could not load birthday privacy.",
         "जन्मदिन गोपनीयता लोड गर्न सकिएन।"
@@ -805,19 +922,30 @@
   async function saveBirthdayPatch(patch, control) {
     if (!birthdaySettings) return;
 
+    const expectedUserId = currentUserId();
     const previous = { ...birthdaySettings };
     const next = { ...birthdaySettings, ...patch };
 
     if (control) control.disabled = true;
 
     try {
-      birthdaySettings = await global.KSKSupabaseProfile.updateMyBirthdaySettings(next);
+      const result =
+        await global.KSKSupabaseProfile.updateMyBirthdaySettings(next);
+
+      if (currentUserId() !== expectedUserId) return;
+
+      birthdaySettings = result || next;
       notify(tr("Privacy saved.", "गोपनीयता सुरक्षित भयो।"));
       render();
     } catch (error) {
+      if (currentUserId() !== expectedUserId) return;
+
       birthdaySettings = previous;
       notify(
-        error?.message || tr("Could not save privacy.", "गोपनीयता सुरक्षित भएन।"),
+        error?.message || tr(
+          "Could not save privacy.",
+          "गोपनीयता सुरक्षित भएन।"
+        ),
         "error"
       );
       render();
@@ -825,6 +953,9 @@
   }
 
   async function refreshPushStatus() {
+    const requestId = ++pushRequestId;
+    const expectedUserId = currentUserId();
+
     try {
       if (
         !global.isSecureContext ||
@@ -838,13 +969,17 @@
             "Web Push का लागि सुरक्षित ब्राउजर कनेक्सन आवश्यक छ।"
           )
         };
-
         render();
         return;
       }
 
       const registration =
         await global.navigator.serviceWorker.getRegistration();
+
+      if (
+        requestId !== pushRequestId ||
+        currentUserId() !== expectedUserId
+      ) return;
 
       if (!registration) {
         pushStatus = {
@@ -854,7 +989,6 @@
             "Push सुविधा अझै जडान भएको छैन: यो एपमा Service Worker दर्ता गरिएको छैन।"
           )
         };
-
         render();
         return;
       }
@@ -866,7 +1000,14 @@
           "Push सूचना सेवा उपलब्ध छैन।"
         )
       };
+
+      if (
+        requestId !== pushRequestId ||
+        currentUserId() !== expectedUserId
+      ) return;
     } catch (error) {
+      if (requestId !== pushRequestId) return;
+
       pushStatus = {
         ok: false,
         message: error?.message || tr(
@@ -881,21 +1022,26 @@
 
   async function open() {
     const overlay = ensureOverlay();
+    const expectedUserId = currentUserId();
 
     overlay.hidden = false;
     document.body.classList.add("saino-settings-open");
 
     activeTab = "account";
     pushStatus = null;
+    userId = expectedUserId;
 
     renderLoading();
 
     try {
-      await loadSettings();
+      const loaded = await loadSettings(expectedUserId);
+
+      if (!loaded || currentUserId() !== expectedUserId) return;
       render();
     } catch (error) {
-      const node = content();
+      if (currentUserId() !== expectedUserId) return;
 
+      const node = content();
       if (node) {
         node.innerHTML = `
           <div class="saino-settings-error">
@@ -948,7 +1094,7 @@
       await refreshPushStatus();
     } catch (error) {
       notify(
-        error.message || tr("Something went wrong.", "केही समस्या भयो।"),
+        error?.message || tr("Something went wrong.", "केही समस्या भयो।"),
         "error"
       );
     } finally {
@@ -958,7 +1104,10 @@
   }
 
   async function handleChange(event) {
-    const themeInput = event.target.closest("[data-settings-theme]");
+    const target = event.target;
+    if (!target?.closest) return;
+
+    const themeInput = target.closest("[data-settings-theme]");
 
     if (themeInput) {
       const previous = settings.general.theme || readTheme();
@@ -971,8 +1120,11 @@
         await savePatch("general", { theme: next });
         notify(tr("Theme saved.", "थिम सुरक्षित भयो।"));
       } catch (error) {
-        settings.general.theme = previous;
-        applyTheme(previous);
+        if (currentUserId() === userId) {
+          settings.general.theme = previous;
+          applyTheme(previous);
+        }
+
         notify(
           error?.message || tr("Could not save theme.", "थिम सुरक्षित भएन।"),
           "error"
@@ -982,28 +1134,36 @@
       return;
     }
 
-    const birthdayDate = event.target.closest(
-      "[data-settings-birthday-date]"
-    );
+    const birthdayDate = target.closest("[data-settings-birthday-date]");
 
     if (birthdayDate) {
       const value = birthdayDate.value;
       if (!value) return;
-      if (value > new Date().toISOString().slice(0, 10)) {
-        notify(tr("Date of birth cannot be in the future.", "जन्ममिति भविष्यको हुन मिल्दैन।"), "error");
+
+      if (value > localDateString()) {
+        notify(
+          tr(
+            "Date of birth cannot be in the future.",
+            "जन्ममिति भविष्यको हुन मिल्दैन।"
+          ),
+          "error"
+        );
         birthdayDate.value = birthdaySettings?.dateOfBirth || "";
         return;
       }
+
       await saveBirthdayPatch({ dateOfBirth: value }, birthdayDate);
       return;
     }
 
-    const birthdayVisibility = event.target.closest(
-      "[data-settings-birthday-visibility]"
-    );
+    const birthdayVisibility =
+      target.closest("[data-settings-birthday-visibility]");
 
     if (birthdayVisibility) {
-      if (!["only_me", "friends", "public"].includes(birthdayVisibility.value)) return;
+      if (!["only_me", "friends", "public"].includes(
+        birthdayVisibility.value
+      )) return;
+
       await saveBirthdayPatch(
         { birthdayVisibility: birthdayVisibility.value },
         birthdayVisibility
@@ -1011,9 +1171,7 @@
       return;
     }
 
-    const birthdayYear = event.target.closest(
-      "[data-settings-birthday-year]"
-    );
+    const birthdayYear = target.closest("[data-settings-birthday-year]");
 
     if (birthdayYear) {
       await saveBirthdayPatch(
@@ -1023,30 +1181,28 @@
       return;
     }
 
-    const languageInput = event.target.closest(
-      "[data-settings-language]"
-    );
+    const languageInput = target.closest("[data-settings-language]");
 
     if (languageInput) {
       const value = languageInput.value;
-
       if (!["ne", "en"].includes(value)) return;
 
       const previous = settings.general.language;
-
       global.KSKLanguage?.setLanguage?.(value);
 
       try {
         await savePatch("general", { language: value });
         notify(tr("Language saved.", "भाषा सुरक्षित भयो।"));
       } catch (error) {
-        settings.general.language = previous;
-        if (previous) {
-          global.KSKLanguage?.setLanguage?.(previous);
+        if (currentUserId() === userId) {
+          settings.general.language = previous;
+          if (previous) {
+            global.KSKLanguage?.setLanguage?.(previous);
+          }
         }
 
         notify(
-          error.message || tr(
+          error?.message || tr(
             "Could not save language.",
             "भाषा सुरक्षित भएन।"
           ),
@@ -1058,9 +1214,8 @@
       return;
     }
 
-    const chatFontSize = event.target.closest(
-      "[data-settings-chat-font-size]"
-    );
+    const chatFontSize =
+      target.closest("[data-settings-chat-font-size]");
 
     if (chatFontSize) {
       const previous = settings.chat.fontSize || "normal";
@@ -1075,10 +1230,16 @@
         await savePatch("chat", { fontSize: next });
         notify(tr("Text size saved.", "अक्षरको आकार सुरक्षित भयो।"));
       } catch (error) {
-        settings.chat.fontSize = previous;
-        applyChatPreferences(previous);
+        if (currentUserId() === userId) {
+          settings.chat.fontSize = previous;
+          applyChatPreferences(previous);
+        }
+
         notify(
-          error?.message || tr("Could not save text size.", "अक्षरको आकार सुरक्षित भएन।"),
+          error?.message || tr(
+            "Could not save text size.",
+            "अक्षरको आकार सुरक्षित भएन।"
+          ),
           "error"
         );
         render();
@@ -1086,9 +1247,7 @@
       return;
     }
 
-    const enterSend = event.target.closest(
-      "[data-settings-enter-send]"
-    );
+    const enterSend = target.closest("[data-settings-enter-send]");
 
     if (enterSend) {
       const previous = settings.chat.enterToSend === true;
@@ -1102,11 +1261,13 @@
           tr("Chat preference saved.", "च्याट प्राथमिकता सुरक्षित भयो।")
         );
       } catch (error) {
-        settings.chat.enterToSend = previous;
-        enterSend.checked = previous;
+        if (currentUserId() === userId) {
+          settings.chat.enterToSend = previous;
+          enterSend.checked = previous;
+        }
 
         notify(
-          error.message || tr(
+          error?.message || tr(
             "Could not save preference.",
             "प्राथमिकता सुरक्षित भएन।"
           ),
@@ -1146,7 +1307,6 @@
       return;
     }
 
-    /* LOG OUT — moved from app header to Settings > Account */
     if (action === "logout") {
       if (busy) return;
 
@@ -1190,7 +1350,24 @@
       } finally {
         busy = false;
       }
+      return;
+    }
 
+    if (action === "choose-custom-sound") {
+      const category =
+        actionButton.dataset.soundCategory === "message"
+          ? "message"
+          : "other";
+
+      const input = root()?.querySelector(
+        `[data-settings-custom-sound][data-sound-category="${category}"]`
+      );
+
+      if (input && !input.disabled) {
+        // Allows selecting the same file again on Android/Chrome.
+        input.value = "";
+        input.click();
+      }
       return;
     }
 
@@ -1221,14 +1398,15 @@
 
       actionButton.disabled = true;
 
-      auth().resetPassword(email).then(() => {
+      try {
+        await auth().resetPassword(email);
         notify(
           tr(
             "Password reset link sent to your email.",
             "पासवर्ड परिवर्तन लिंक इमेलमा पठाइयो।"
           )
         );
-      }).catch(error => {
+      } catch (error) {
         notify(
           error?.message || tr(
             "Could not send password reset link.",
@@ -1236,11 +1414,11 @@
           ),
           "error"
         );
-      }).finally(() => {
+      } finally {
         if (actionButton.isConnected) {
           actionButton.disabled = false;
         }
-      });
+      }
     }
   }
 
@@ -1257,9 +1435,7 @@
       event.altKey ||
       event.metaKey ||
       event.isComposing
-    ) {
-      return;
-    }
+    ) return;
 
     const target = event.target;
 
@@ -1267,9 +1443,7 @@
       !target?.matches?.("textarea[name='message']") ||
       !target.closest("[data-saino-message-form]") ||
       settings.chat.enterToSend !== true
-    ) {
-      return;
-    }
+    ) return;
 
     event.preventDefault();
 
@@ -1285,63 +1459,129 @@
     }
   }
 
-async function handleSoundSettingsChange(event) {
-  const modeInput = event.target.closest(
-    "[data-settings-sound-mode]"
-  );
+  async function handleSoundSettingsChange(event) {
+    const target = event.target;
 
-  if (modeInput) {
-    try {
-      global.SainoNotificationSound?.setMode(modeInput.value);
-      notify(tr(
-        "Notification preference saved.",
-        "सूचना प्राथमिकता सुरक्षित भयो।"
-      ));
-      render();
-    } catch (error) {
-      notify(error?.message || "Could not save preference.", "error");
+    const modeInput = target.closest?.("[data-settings-sound-mode]");
+
+    if (modeInput) {
+      const soundApi = global.SainoNotificationSound;
+
+      try {
+        if (!soundApi?.setMode) {
+          throw new Error(
+            tr("Sound service is unavailable.", "आवाज सेवा उपलब्ध छैन।")
+          );
+        }
+
+        soundApi.setMode(modeInput.value);
+        render();
+
+        notify(
+          tr(
+            "Notification preference saved.",
+            "सूचना प्राथमिकता सुरक्षित भयो।"
+          )
+        );
+      } catch (error) {
+        notify(
+          error?.message || tr(
+            "Could not save preference.",
+            "प्राथमिकता सुरक्षित भएन।"
+          ),
+          "error"
+        );
+        render();
+      }
+      return;
     }
-    return;
-  }
 
-  const soundInput = event.target.closest(
-    "[data-settings-sound]"
-  );
+    const soundInput = target.closest?.("[data-settings-sound]");
 
-  if (soundInput) {
-    try {
-      global.SainoNotificationSound?.setSound(soundInput.value);
-      notify(tr(
-        "Notification sound saved.",
-        "सूचनाको आवाज सुरक्षित भयो।"
-      ));
-      render();
-    } catch (error) {
-      notify(error?.message || "Could not save sound.", "error");
-      render();
+    if (soundInput) {
+      const category =
+        soundInput.dataset.soundCategory === "message"
+          ? "message"
+          : "other";
+
+      const soundApi = global.SainoNotificationSound;
+
+      try {
+        if (!soundApi?.setSound) {
+          throw new Error(
+            tr("Sound service is unavailable.", "आवाज सेवा उपलब्ध छैन।")
+          );
+        }
+
+        soundApi.setSound(soundInput.value, category);
+        render();
+
+        if (soundApi.getSettings?.().mode === "sound") {
+          const played = await soundApi.preview(category);
+
+          if (!played) {
+            notify(
+              tr(
+                "Sound saved, but preview could not play.",
+                "आवाज सुरक्षित भयो, तर Preview बजेन।"
+              ),
+              "error"
+            );
+            return;
+          }
+        }
+
+        notify(tr("Sound saved.", "आवाज सुरक्षित भयो।"));
+      } catch (error) {
+        notify(
+          error?.message || tr("Could not save sound.", "आवाज सुरक्षित भएन।"),
+          "error"
+        );
+        render();
+      }
+      return;
     }
-    return;
-  }
 
-  const fileInput = event.target.closest(
-    "[data-settings-custom-sound]"
-  );
+    const fileInput = target.closest?.("[data-settings-custom-sound]");
+    if (!fileInput) return;
 
-  if (fileInput) {
     const file = fileInput.files?.[0];
     if (!file) return;
+
+    const category =
+      fileInput.dataset.soundCategory === "message"
+        ? "message"
+        : "other";
+
+    const soundApi = global.SainoNotificationSound;
+
+    if (!soundApi?.setCustomSound) {
+      notify(
+        tr("Sound service is unavailable.", "आवाज सेवा उपलब्ध छैन।"),
+        "error"
+      );
+      fileInput.value = "";
+      return;
+    }
 
     fileInput.disabled = true;
 
     try {
-      await global.SainoNotificationSound.setCustomSound(file);
-
-      notify(tr(
-        "Your custom sound was saved on this device.",
-        "तपाईंको आफ्नै आवाज यही डिभाइसमा सुरक्षित भयो।"
-      ));
+      await soundApi.setCustomSound(file, category);
 
       render();
+
+      const played = await soundApi.preview(category);
+
+      notify(
+        played
+          ? tr("Your custom sound was saved.", "आफ्नो आवाज सुरक्षित भयो।")
+          : tr(
+              "Your sound was saved, but preview could not play.",
+              "आवाज सुरक्षित भयो, तर Preview बजेन।"
+            ),
+        played ? "success" : "error"
+      );
     } catch (error) {
       notify(
         error?.message || tr(
@@ -1351,48 +1591,13 @@ async function handleSoundSettingsChange(event) {
         "error"
       );
 
-      fileInput.disabled = false;
-      fileInput.value = "";
+      if (fileInput.isConnected) {
+        fileInput.disabled = false;
+        fileInput.value = "";
+      }
     }
   }
-}
 
-function handleSoundTestClick(event) {
-  const button = event.target.closest(
-    '[data-settings-action="test-notification-sound"]'
-  );
-
-  if (!button) return;
-
-  const soundApi = global.SainoNotificationSound;
-
-  if (!soundApi?.test) {
-    notify(tr(
-      "Sound service is unavailable.",
-      "आवाज सेवा उपलब्ध छैन।"
-    ), "error");
-    return;
-  }
-
-  button.disabled = true;
-
-  Promise.resolve(soundApi.test())
-    .then(played => {
-      if (!played) {
-        notify(tr(
-          "Sound could not play. Check your sound mode and file.",
-          "आवाज बजेन। आवाजको शैली र फाइल जाँच्नुहोस्।"
-        ), "error");
-      }
-    })
-    .catch(error => {
-      notify(error?.message || "Sound test failed.", "error");
-    })
-    .finally(() => {
-      if (button.isConnected) button.disabled = false;
-    });
-}
-  
   function handleDocumentClick(event) {
     const overlay = root();
 
@@ -1404,21 +1609,25 @@ function handleSoundTestClick(event) {
   document.addEventListener("click", handleDocumentClick);
   document.addEventListener("click", handleClick);
   document.addEventListener("change", handleChange);
-  document.addEventListener("keydown", handleKeydown);
   document.addEventListener("change", handleSoundSettingsChange);
-  document.addEventListener("click", handleSoundTestClick);
-  
+  document.addEventListener("keydown", handleKeydown);
+
   global.addEventListener("saino:app-ready", () => {
-    const nextUserId = auth()?.getUser?.()?.id || "";
+    const nextUserId = currentUserId();
 
     if (nextUserId !== userId) {
       userId = nextUserId;
+      settingsRevision++;
+      pushRequestId++;
+      birthdayRequestId++;
+
       settings = {};
       pushStatus = null;
       birthdaySettings = null;
+      birthdayLoadError = "";
 
       if (nextUserId) {
-        loadSettings().catch(error => {
+        loadSettings(nextUserId).catch(error => {
           console.warn("Saino settings could not be loaded:", error);
         });
       }
@@ -1427,15 +1636,20 @@ function handleSoundTestClick(event) {
 
   global.addEventListener("ksk:theme-change", event => {
     const theme = event.detail?.theme;
-    if (theme && settings.general) settings.general.theme = validTheme(theme);
+
+    if (theme && settings.general) {
+      settings.general.theme = validTheme(theme);
+    }
+
     const overlay = root();
-    if (overlay && !overlay.hidden && activeTab === "general") render();
+
+    if (overlay && !overlay.hidden && activeTab === "general") {
+      render();
+    }
   });
 
   global.addEventListener("saino:language-change", () => {
-    const navButton = document.querySelector(
-      "[data-saino-settings-open]"
-    );
+    const navButton = document.querySelector("[data-saino-settings-open]");
 
     if (navButton) {
       navButton.textContent = tr("Settings", "सेटिङ्स");
