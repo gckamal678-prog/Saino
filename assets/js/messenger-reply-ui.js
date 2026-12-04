@@ -1,8 +1,8 @@
 
 /*
- * SAINO — WHATSAPP STYLE MESSAGE REPLY UI
+ * SAINO — MESSAGE REPLY UI
  * Swipe right to reply, quote preview and reply composer.
- * Uses the existing KSKSupabaseMessages.replyMessage API.
+ * Uses KSKSupabaseMessages.replyMessage.
  */
 (function (global) {
   "use strict";
@@ -46,7 +46,6 @@
     }
 
     const value = String(message.text || "").trim();
-
     if (value) return value;
 
     if (message.type === "image") return t("Photo", "फोटो");
@@ -60,15 +59,8 @@
   }
 
   function getMessageAuthor(message) {
-    if (!message) {
-      return t("Message", "सन्देश");
-    }
-
-    if (message.fromMe) {
-      return t("You", "तपाईं");
-    }
-
-    return t("Reply", "जवाफ");
+    if (!message) return t("Message", "सन्देश");
+    return message.fromMe ? t("You", "तपाईं") : t("Reply", "जवाफ");
   }
 
   function clearSelection() {
@@ -129,7 +121,6 @@
     if (!message?.id) return;
 
     clearSelection();
-
     selectedMessage = message;
 
     const row = messageHost()?.querySelector(
@@ -137,7 +128,6 @@
     );
 
     row?.classList.add("saino-reply-selected");
-
     showComposerPreview(message);
 
     composer()?.querySelector('[name="message"]')?.focus();
@@ -147,7 +137,6 @@
     if (!messageId) return;
 
     const host = messageHost();
-
     const row = host?.querySelector(
       `[data-saino-message-id="${CSS.escape(String(messageId))}"]`
     );
@@ -174,7 +163,7 @@
 
     if (!article || !text) return;
 
-    const original = messageMap.get(message.replyToId);
+    const original = messageMap.get(String(message.replyToId));
 
     let quote = article.querySelector(".saino-message-quoted");
 
@@ -190,7 +179,6 @@
       article.insertBefore(quote, text);
     }
 
-    /* पुरानो placeholder भए पनि वास्तविक Preview राख्ने */
     quote.replaceChildren();
 
     const label = document.createElement("strong");
@@ -226,13 +214,10 @@
 
     rows.forEach((row, index) => {
       const message = messages[index];
-
       if (!message?.id) return;
 
       row.dataset.messageId = message.id;
       row.dataset.sainoMessageId = message.id;
-
-      /* Horizontal swipe, vertical scrolling कायम */
       row.style.touchAction = "pan-y";
 
       addQuotedPreview(row, message);
@@ -246,17 +231,21 @@
 
     if (!active?.id || !host || !api?.getMessages) return;
 
+    const requestedConversationId = String(active.id);
+    const requestedHost = host;
     const token = ++requestToken;
 
     const result = await api.getMessages(
-      active.id,
+      requestedConversationId,
       { limit: 50 }
     );
 
     if (
       token !== requestToken ||
       !result?.ok ||
-      !Array.isArray(result.data)
+      !Array.isArray(result.data) ||
+      String(conversation?.id || "") !== requestedConversationId ||
+      messageHost() !== requestedHost
     ) return;
 
     messageMap = new Map(
@@ -280,9 +269,7 @@
     }, 180);
   }
 
-  /* -------------------------
-     SWIPE TO REPLY
-     ------------------------- */
+  /* SWIPE TO REPLY */
 
   function isInteractiveTarget(target) {
     return Boolean(target.closest(
@@ -311,13 +298,11 @@
 
   function handlePointerMove(event) {
     if (!pointerStart) return;
-
     if (event.pointerId !== pointerStart.pointerId) return;
 
     const dx = event.clientX - pointerStart.x;
     const dy = event.clientY - pointerStart.y;
 
-    /* Vertical scroll लाई प्राथमिकता */
     if (
       !pointerStart.swiping &&
       Math.abs(dy) > Math.abs(dx)
@@ -348,13 +333,11 @@
 
     row.style.transform = "";
     row.style.transition = "";
-
     row.classList.remove("saino-reply-swiping");
   }
 
   function handlePointerUp(event) {
     if (!pointerStart) return;
-
     if (event.pointerId !== pointerStart.pointerId) return;
 
     const state = pointerStart;
@@ -405,9 +388,7 @@
     host.addEventListener("lostpointercapture", handlePointerCancel);
   }
 
-  /* -------------------------
-     SEND REPLY
-     ------------------------- */
+  /* SEND REPLY */
 
   async function handleMessageSubmit(event) {
     const form = event.target.closest(
@@ -427,13 +408,11 @@
     if (!text) return;
 
     const api = service();
-
     if (typeof api?.replyMessage !== "function") return;
 
     sending = true;
 
     const submit = form.querySelector('[type="submit"]');
-
     if (submit) submit.disabled = true;
 
     try {
@@ -513,12 +492,15 @@
     if (observer) observer.disconnect();
 
     const root = document.getElementById("saino-app");
-
     if (!root || typeof MutationObserver === "undefined") return;
 
     observer = new MutationObserver(() => {
+      /*
+       * DOM परिवर्तनमा केवल नयाँ message host मा swipe listener जोड्ने।
+       * यहाँ refresh चलाउँदा quote preview आफैँले फेरि mutation बनाउँछ
+       * र अनावश्यक Supabase request loop हुन सक्छ।
+       */
       bindSwipe();
-      scheduleRefresh();
     });
 
     observer.observe(root, {
@@ -548,16 +530,34 @@
     global.addEventListener(
       "ksk:messages-cloud-change",
       event => {
-        const action = event.detail?.action;
+        const detail = event.detail || {};
+        const action = detail.action;
 
-        if ([
+        if (![
           "message-sent",
           "message-edited",
           "message-deleted",
           "realtime-message"
-        ].includes(action)) {
-          scheduleRefresh();
-        }
+        ].includes(action)) return;
+
+        const message =
+          detail.message ||
+          detail.messageData ||
+          null;
+
+        const changedConversationId = String(
+          detail.conversationId ||
+          message?.conversationId ||
+          message?.conversation_id ||
+          ""
+        );
+
+        if (
+          changedConversationId &&
+          changedConversationId !== String(conversation?.id || "")
+        ) return;
+
+        scheduleRefresh();
       }
     );
 
