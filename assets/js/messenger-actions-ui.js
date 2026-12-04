@@ -1,210 +1,218 @@
 
-/* Saino Messenger - Reliable Message Selection and Actions */
+/* SAINO — Message Selection & Actions */
 (function (global) {
   "use strict";
 
   if (global.SainoMessengerActions) return;
 
-  const api = () => global.KSKSupabaseMessages;
+  const service = () => global.KSKSupabaseMessages;
   const auth = () => global.KSKSupabaseAuth;
+  const replyUI = () => global.SainoMessageReplyUI;
 
-  const LONG_PRESS_MS = 520;
-  const MOVE_CANCEL_PX = 12;
+  const LONG_PRESS = 520;
+  const MOVE_LIMIT = 12;
 
-  let conversationId = "";
-  let userId = "";
   let host = null;
   let toolbar = null;
+  let conversationId = "";
+  let selected = new Set();
+  let messages = new Map();
 
-  let selectedIds = new Set();
-  let messageMap = new Map();
-
-  let longPressTimer = null;
-  let pointerStart = null;
+  let timer = null;
+  let pointer = null;
   let suppressClick = false;
-  let ignoreContextUntil = 0;
-
+  let busy = false;
+  let observer = null;
   let refreshTimer = null;
-  let loadingMessages = false;
-  let actionBusy = false;
-  let rootObserver = null;
 
-  const isEnglish = () =>
+  const english = () =>
     global.KSKLanguage?.getLanguage?.() === "en";
 
-  const t = (en, ne) => isEnglish() ? en : ne;
+  const t = (en, ne) => english() ? en : ne;
 
   function notify(message) {
     global.alert(message);
   }
 
-  function escapeSelector(value) {
-    return global.CSS?.escape
-      ? CSS.escape(String(value))
-      : String(value).replace(/["\\]/g, "\\$&");
-  }
-
-  function currentHost() {
+  function getHost() {
     if (conversationId) {
       const found = document.querySelector(
-        `.saino-messages[data-saino-messages="${escapeSelector(conversationId)}"]`
+        `.saino-messages[data-saino-messages="${CSS.escape(conversationId)}"]`
       );
-
       if (found) return found;
     }
 
-    const candidates = [
-      ...document.querySelectorAll(
-        "#saino-app .saino-messages[data-saino-messages]"
-      )
-    ];
+    const all = document.querySelectorAll(
+      "#saino-app .saino-messages[data-saino-messages]"
+    );
 
-    return candidates.length === 1 ? candidates[0] : null;
+    return all.length === 1 ? all[0] : null;
   }
 
-  function rows() {
+  function getRows() {
     return host
-      ? [...host.querySelectorAll(".saino-message-row")]
+      ? [...host.querySelectorAll(":scope > .saino-message-row")]
       : [];
   }
 
-  function rowId(row) {
+  function getId(row) {
     return row?.dataset.messageId ||
       row?.dataset.sainoMessageId ||
       "";
   }
 
   function selectedRows() {
-    return rows().filter(row =>
-      selectedIds.has(rowId(row))
-    );
-  }
-
-  function getMessage(id) {
-    return messageMap.get(id) || null;
+    return getRows().filter(row => selected.has(getId(row)));
   }
 
   function injectStyles() {
-    if (document.getElementById("saino-message-actions-style")) {
-      return;
-    }
+    if (document.getElementById("saino-actions-style")) return;
 
     const style = document.createElement("style");
-    style.id = "saino-message-actions-style";
+    style.id = "saino-actions-style";
 
     style.textContent = `
       .saino-selection-toolbar {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 48px;
-        padding: 7px 12px;
-        flex: 0 0 auto;
-        background: var(--saino-surface, #ffffff);
-        color: var(--saino-text, #172b27);
-        border-bottom: 1px solid var(--saino-border, #ddd);
-        z-index: 5;
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:4px;
+        min-height:54px;
+        padding:5px 10px;
+        background:var(--saino-surface,#fff);
+        color:var(--saino-text,#172b27);
+        border-bottom:1px solid var(--saino-border,#ddd);
+        flex:0 0 auto;
+        z-index:20;
       }
 
       .saino-selection-toolbar[hidden] {
-        display: none !important;
+        display:none!important;
       }
 
       .saino-selection-toolbar button {
-        min-width: 36px;
-        min-height: 36px;
-        border: 0;
-        border-radius: 8px;
-        background: transparent;
-        color: inherit;
-        font-size: 19px;
-        cursor: pointer;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        width:42px;
+        height:42px;
+        flex:0 0 42px;
+        border:0;
+        border-radius:50%;
+        background:transparent;
+        color:inherit;
+        font-size:23px;
+        cursor:pointer;
+      }
+
+      .saino-selection-toolbar button:active {
+        background:var(--saino-hover,rgba(0,0,0,.08));
       }
 
       .saino-selection-toolbar button:disabled {
-        opacity: .35;
-        cursor: not-allowed;
+        opacity:.35;
+        cursor:not-allowed;
       }
 
       .saino-selection-count {
-        min-width: 22px;
-        font-weight: 700;
-      }
-
-      .saino-selection-spacer {
-        flex: 1;
+        min-width:20px;
+        font-size:17px;
+        font-weight:700;
+        text-align:center;
       }
 
       .saino-message-row.saino-message-selected .saino-message {
-        outline: 2px solid var(--saino-primary, #16856b);
-        outline-offset: 2px;
-        filter: brightness(.94);
+        outline:2px solid var(--saino-primary,#07866e);
+        outline-offset:2px;
+        border-radius:12px;
       }
 
-      .saino-delete-dialog-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 99999;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        background: rgba(0,0,0,.48);
+      .saino-actions-more {
+        position:relative;
+      }
+
+      .saino-actions-menu {
+        position:absolute;
+        top:48px;
+        right:0;
+        z-index:1000;
+        min-width:180px;
+        padding:6px;
+        border-radius:12px;
+        background:var(--saino-surface,#fff);
+        color:var(--saino-text,#172b27);
+        box-shadow:0 5px 24px rgba(0,0,0,.2);
+      }
+
+      .saino-actions-menu[hidden] {
+        display:none!important;
+      }
+
+      .saino-actions-menu button {
+        width:100%;
+        height:42px;
+        justify-content:flex-start;
+        border-radius:8px;
+        font-size:14px;
+      }
+
+      .saino-delete-backdrop {
+        position:fixed;
+        inset:0;
+        z-index:99999;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:20px;
+        background:rgba(0,0,0,.48);
       }
 
       .saino-delete-dialog {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        width: min(100%, 360px);
-        padding: 20px;
-        border-radius: 14px;
-        background: var(--saino-surface, #fff);
-        color: var(--saino-text, #172b27);
-        box-shadow: 0 12px 40px rgba(0,0,0,.2);
+        width:min(100%,340px);
+        padding:18px;
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+        border-radius:15px;
+        background:var(--saino-surface,#fff);
+        color:var(--saino-text,#172b27);
+        box-shadow:0 12px 40px rgba(0,0,0,.22);
       }
 
       .saino-delete-dialog p {
-        margin: 0;
-        color: var(--saino-text-muted, #687873);
+        margin:0 0 5px;
+        font-size:13px;
+        opacity:.75;
       }
 
       .saino-delete-dialog button {
-        min-height: 42px;
-        padding: 9px 12px;
-        border: 1px solid var(--saino-border, #ddd);
-        border-radius: 9px;
-        background: transparent;
-        color: inherit;
-        text-align: left;
-        cursor: pointer;
+        min-height:44px;
+        padding:10px 12px;
+        border:1px solid var(--saino-border,#ddd);
+        border-radius:9px;
+        background:transparent;
+        color:inherit;
+        text-align:left;
+        font-size:14px;
       }
 
-      .saino-delete-dialog button.is-danger {
-        color: #c62828;
+      .saino-delete-dialog .danger {
+        color:#d32f2f;
       }
 
-      .saino-delete-dialog button.is-cancel {
-        text-align: center;
-      }
-
-      .saino-messages {
-        touch-action: pan-y;
+      .saino-delete-dialog .cancel {
+        text-align:center;
       }
     `;
 
     document.head.appendChild(style);
   }
 
-  function ensureToolbar() {
+  function buildToolbar() {
     const panel = host?.closest(".saino-conversation");
-
     if (!panel) return null;
 
-    if (
-      toolbar?.isConnected &&
-      toolbar.parentElement === panel
-    ) {
+    if (toolbar?.isConnected && toolbar.parentElement === panel) {
       return toolbar;
     }
 
@@ -213,109 +221,108 @@
     toolbar = document.createElement("div");
     toolbar.className = "saino-selection-toolbar";
     toolbar.hidden = true;
-    toolbar.setAttribute("role", "toolbar");
 
     toolbar.innerHTML = `
       <button type="button"
-        data-saino-select-action="cancel"
-        aria-label="${t("Cancel selection", "छनोट हटाउनुहोस्")}">×</button>
+        data-action="cancel"
+        title="${t("Back", "पछाडि")}">←</button>
 
       <span class="saino-selection-count">0</span>
-      <span class="saino-selection-spacer"></span>
 
       <button type="button"
-        data-saino-select-action="reply"
+        data-action="reply"
         title="${t("Reply", "जवाफ")}">↩</button>
 
       <button type="button"
-        data-saino-select-action="copy"
-        title="${t("Copy", "कपी")}">▢</button>
+        data-action="star"
+        title="${t("Star", "Star")} "
+        disabled>☆</button>
 
       <button type="button"
-        data-saino-select-action="forward"
+        data-action="delete"
+        title="${t("Delete", "हटाउनुहोस्")}">▤</button>
+
+      <button type="button"
+        data-action="forward"
         title="${t("Forward", "फर्वार्ड")}">➦</button>
 
-      <button type="button"
-        data-saino-select-action="edit"
-        title="${t("Edit", "सम्पादन")}">✎</button>
+      <div class="saino-actions-more">
+        <button type="button"
+          data-action="more"
+          title="${t("More", "थप")}">⋮</button>
 
-      <button type="button"
-        data-saino-select-action="delete"
-        title="${t("Delete", "हटाउनुहोस्")}">⌫</button>
+        <div class="saino-actions-menu" hidden>
+          <button type="button" data-action="copy">
+            ${t("Copy", "कपी")}
+          </button>
+          <button type="button" data-action="edit">
+            ${t("Edit", "सम्पादन")}
+          </button>
+        </div>
+      </div>
     `;
 
     panel.insertBefore(toolbar, host);
-
     return toolbar;
   }
 
   function updateToolbar() {
-    const bar = ensureToolbar();
+    const bar = buildToolbar();
     if (!bar) return;
 
-    const selected = selectedRows();
-    const count = selected.length;
+    const rows = selectedRows();
+    const count = rows.length;
 
     bar.hidden = count === 0;
 
-    const countElement = bar.querySelector(
-      ".saino-selection-count"
-    );
-
-    if (countElement) {
-      countElement.textContent = String(count);
-    }
+    const counter = bar.querySelector(".saino-selection-count");
+    if (counter) counter.textContent = String(count);
 
     const first = count === 1
-      ? getMessage(rowId(selected[0]))
+      ? messages.get(getId(rows[0]))
       : null;
 
-    const enabled = {
-      reply: count === 1,
-      copy:
-        count === 1 &&
-        first &&
+    const permissions = {
+      reply: count === 1 && Boolean(first),
+      forward: count === 1 && Boolean(first),
+      copy: count === 1 &&
+        Boolean(first) &&
         (first.type || "text") === "text",
-
-      forward:
-        count === 1 &&
-        Boolean(first),
-
-      edit:
-        count === 1 &&
+      edit: count === 1 &&
         Boolean(first?.fromMe) &&
-        (first.type || "text") === "text" &&
-        !first.deletedForEveryone,
-
+        (first.type || "text") === "text",
       delete: count > 0
     };
 
-    bar.querySelectorAll(
-      "[data-saino-select-action]"
-    ).forEach(button => {
-      const action = button.dataset.sainoSelectAction;
+    bar.querySelectorAll("[data-action]").forEach(button => {
+      const action = button.dataset.action;
 
-      button.disabled =
-        actionBusy ||
-        (action in enabled && !enabled[action]);
+      if (action in permissions) {
+        button.disabled = busy || !permissions[action];
+      } else if (action === "star") {
+        button.disabled = true;
+      } else {
+        button.disabled = busy;
+      }
     });
 
-    rows().forEach(row => {
+    getRows().forEach(row => {
       row.classList.toggle(
         "saino-message-selected",
-        selectedIds.has(rowId(row))
+        selected.has(getId(row))
       );
     });
   }
 
   function clearSelection() {
-    selectedIds.clear();
+    selected.clear();
 
-    rows().forEach(row => {
+    getRows().forEach(row => {
       row.classList.remove("saino-message-selected");
     });
 
-    if (toolbar) toolbar.hidden = true;
+    toolbar?.querySelector(".saino-actions-menu")
+      ?.setAttribute("hidden", "");
 
     updateToolbar();
   }
@@ -323,197 +330,183 @@
   function toggleSelection(id) {
     if (!id) return;
 
-    if (selectedIds.has(id)) {
-      selectedIds.delete(id);
-    } else {
-      selectedIds.add(id);
-    }
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
 
     updateToolbar();
   }
 
-  function cancelLongPress() {
-    if (longPressTimer !== null) {
-      global.clearTimeout(longPressTimer);
-      longPressTimer = null;
+  function cancelTimer() {
+    if (timer !== null) {
+      global.clearTimeout(timer);
+      timer = null;
     }
-
-    pointerStart = null;
+    pointer = null;
   }
 
   function findRow(target) {
     if (!(target instanceof Element)) return null;
 
     const row = target.closest(".saino-message-row");
-
     return row && host?.contains(row) ? row : null;
   }
 
-  function startLongPress(event) {
+  function syncHost() {
+    const next = getHost();
+    if (!next) return;
+
+    const nextId = next.dataset.sainoMessages || "";
+
+    if (next !== host) {
+      cancelTimer();
+      selected.clear();
+      messages.clear();
+      toolbar?.remove();
+      toolbar = null;
+      host = next;
+    }
+
+    conversationId = nextId || conversationId;
+
+    injectStyles();
+    buildToolbar();
+    scheduleRefresh();
+  }
+
+  function startPress(event) {
+    syncHost();
+
     if (!host || !event.isPrimary) return;
 
     const row = findRow(event.target);
     if (!row) return;
 
-    if (
-      event.target.closest(
-        "button,a,input,textarea,video"
-      )
-    ) {
+    if (event.target.closest(
+      "button,a,input,textarea,video,audio,select"
+    )) return;
+
+    if (event.pointerType === "mouse" && event.button !== 0) {
       return;
     }
 
-    if (
-      event.pointerType === "mouse" &&
-      event.button !== 0
-    ) {
-      return;
-    }
+    cancelTimer();
 
-    cancelLongPress();
-
-    const id = rowId(row);
+    const id = getId(row);
     if (!id) return;
 
-    pointerStart = {
+    pointer = {
+      id,
       x: event.clientX,
       y: event.clientY,
-      id
+      pointerId: event.pointerId
     };
 
-    longPressTimer = global.setTimeout(() => {
-      longPressTimer = null;
+    timer = global.setTimeout(() => {
+      timer = null;
+      if (!pointer) return;
 
-      if (!pointerStart?.id) return;
+      const selectedId = pointer.id;
+      pointer = null;
 
-      const selectedId = pointerStart.id;
-
-      pointerStart = null;
       suppressClick = true;
-      ignoreContextUntil = Date.now() + 1000;
-
       toggleSelection(selectedId);
-    }, LONG_PRESS_MS);
+    }, LONG_PRESS);
   }
 
-  function moveLongPress(event) {
-    if (!pointerStart) return;
+  function movePress(event) {
+    if (!pointer || event.pointerId !== pointer.pointerId) return;
 
-    const dx = event.clientX - pointerStart.x;
-    const dy = event.clientY - pointerStart.y;
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
 
-    if (Math.hypot(dx, dy) > MOVE_CANCEL_PX) {
-      cancelLongPress();
+    if (Math.hypot(dx, dy) > MOVE_LIMIT) {
+      cancelTimer();
     }
   }
 
-  function handleContextMenu(event) {
+  function onContextMenu(event) {
     const row = findRow(event.target);
     if (!row) return;
 
     event.preventDefault();
-
-    if (Date.now() < ignoreContextUntil) return;
-
-    cancelLongPress();
-    toggleSelection(rowId(row));
+    cancelTimer();
+    toggleSelection(getId(row));
   }
 
-  function handleRowClick(event) {
+  function onRowClick(event) {
     const row = findRow(event.target);
-    if (!row) return;
+    if (!row) return false;
 
     if (suppressClick) {
       suppressClick = false;
       event.preventDefault();
       event.stopPropagation();
-      return;
+      return true;
     }
 
-    if (
-      selectedIds.size &&
-      !event.target.closest("button,a,video")
-    ) {
+    if (selected.size &&
+      !event.target.closest("button,a,video,audio")) {
       event.preventDefault();
       event.stopPropagation();
-      toggleSelection(rowId(row));
+      toggleSelection(getId(row));
+      return true;
     }
+
+    return false;
   }
 
-  async function refreshMessageMap() {
-    const current = currentHost();
-
-    if (
-      !current ||
-      loadingMessages ||
-      !api()?.getMessages
-    ) {
-      return;
-    }
+  async function refreshMessages() {
+    const current = getHost();
+    if (!current || !conversationId || !service()?.getMessages) return;
 
     host = current;
 
-    if (!conversationId) {
-      conversationId = current.dataset.sainoMessages || "";
-    }
-
-    if (!conversationId) return;
-
-    loadingMessages = true;
-
-    const requestedConversation = conversationId;
+    const requestedId = conversationId;
 
     try {
-      const result = await api().getMessages(
-        requestedConversation,
+      const result = await service().getMessages(
+        requestedId,
         { limit: 50 }
       );
 
       if (
         !result?.ok ||
         !Array.isArray(result.data) ||
-        requestedConversation !== conversationId ||
-        host !== currentHost()
-      ) {
-        return;
-      }
+        requestedId !== conversationId ||
+        current !== getHost()
+      ) return;
 
-      messageMap = new Map(
+      messages = new Map(
         result.data.map(message => [
           String(message.id),
           message
         ])
       );
 
-      const currentRows = rows();
+      const rows = getRows();
 
-      if (currentRows.length === result.data.length) {
-        currentRows.forEach((row, index) => {
+      if (rows.length === result.data.length) {
+        rows.forEach((row, index) => {
           const message = result.data[index];
-
           if (!message?.id) return;
 
           row.dataset.messageId = message.id;
           row.dataset.sainoMessageId = message.id;
-          row.dataset.messageFromMe =
-            String(Boolean(message.fromMe));
-          row.dataset.messageType =
-            message.type || "text";
+          row.dataset.messageFromMe = String(Boolean(message.fromMe));
+          row.dataset.messageType = message.type || "text";
         });
       }
 
-      selectedIds = new Set(
-        [...selectedIds].filter(id =>
-          currentRows.some(row => rowId(row) === id)
+      selected = new Set(
+        [...selected].filter(id =>
+          rows.some(row => getId(row) === id)
         )
       );
 
       updateToolbar();
 
     } catch (error) {
-      console.warn("Saino message actions:", error);
-    } finally {
-      loadingMessages = false;
+      console.warn("Saino actions refresh:", error);
     }
   }
 
@@ -524,26 +517,34 @@
 
     refreshTimer = global.setTimeout(() => {
       refreshTimer = null;
-      refreshMessageMap();
-    }, 220);
+      refreshMessages();
+    }, 200);
   }
 
-  async function copySelected() {
-    const selected = selectedRows();
-    if (selected.length !== 1) return;
+  async function runReply() {
+    const row = selectedRows()[0];
+    if (!row) return;
 
-    const id = rowId(selected[0]);
-    const message = getMessage(id);
+    const message = messages.get(getId(row));
+    if (!message) return;
 
-    if (!message || (message.type || "text") !== "text") {
+    if (typeof replyUI()?.replyTo !== "function") {
+      notify(t(
+        "Reply service is unavailable.",
+        "Reply सुविधा उपलब्ध छैन।"
+      ));
       return;
     }
 
-    if (!api()?.copyMessage) {
-      throw new Error(t("Copy is unavailable.", "कपी सुविधा उपलब्ध छैन।"));
-    }
+    clearSelection();
+    replyUI().replyTo(message);
+  }
 
-    const result = await api().copyMessage(id);
+  async function runCopy() {
+    const row = selectedRows()[0];
+    if (!row) return;
+
+    const result = await service().copyMessage(getId(row));
 
     if (!result?.ok) {
       throw new Error(result?.message || t(
@@ -552,52 +553,40 @@
       ));
     }
 
-    notify(t("Copied", "कपी भयो"));
     clearSelection();
+    notify(t("Copied.", "कपी भयो।"));
   }
 
-  async function editSelected() {
-    const selected = selectedRows();
-    if (selected.length !== 1) return;
+  async function runEdit() {
+    const row = selectedRows()[0];
+    if (!row) return;
 
-    const id = rowId(selected[0]);
-    const message = getMessage(id);
+    const id = getId(row);
+    const message = messages.get(id);
 
-    if (
-      !message?.fromMe ||
-      (message.type || "text") !== "text"
-    ) {
+    if (!message?.fromMe || (message.type || "text") !== "text") {
       return;
     }
 
-    const input = global.prompt(
+    const value = global.prompt(
       t("Edit message", "सन्देश सम्पादन गर्नुहोस्"),
       message.text || ""
     );
 
-    if (input === null) return;
+    if (value === null) return;
 
-    const content = input.trim();
-
+    const content = value.trim();
     if (!content) {
-      notify(t(
-        "Message cannot be empty.",
-        "खाली सन्देश राख्न मिल्दैन।"
-      ));
+      notify(t("Message cannot be empty.", "सन्देश खाली हुन मिल्दैन।"));
       return;
     }
 
-    if (content === String(message.text || "").trim()) {
-      clearSelection();
-      return;
-    }
-
-    const result = await api().editMessage(id, content);
+    const result = await service().editMessage(id, content);
 
     if (!result?.ok) {
       throw new Error(result?.message || t(
         "Could not edit message.",
-        "सम्पादन गर्न सकिएन।"
+        "सन्देश सम्पादन गर्न सकिएन।"
       ));
     }
 
@@ -605,13 +594,11 @@
     await global.SainoApp?.refreshMessages?.();
   }
 
-  async function forwardSelected() {
-    const selected = selectedRows();
-    if (selected.length !== 1) return;
+  async function runForward() {
+    const row = selectedRows()[0];
+    if (!row) return;
 
-    const apiRef = api();
-
-    const result = await apiRef.getConversations();
+    const result = await service().getConversations();
 
     if (!result?.ok || !Array.isArray(result.data)) {
       throw new Error(result?.message || t(
@@ -625,45 +612,38 @@
     );
 
     if (!targets.length) {
-      notify(t(
-        "No other chat is available.",
-        "अर्को च्याट उपलब्ध छैन।"
-      ));
+      notify(t("No other chat available.", "अर्को च्याट उपलब्ध छैन।"));
       return;
     }
 
-    const labels = targets.map((item, index) =>
+    const choices = targets.map((item, index) =>
       `${index + 1}. ${item.title || item.name || "Chat"}`
     ).join("\n");
 
     const answer = global.prompt(
-      t("Forward to which chat?\n\n", "कुन च्याटमा फर्वार्ड गर्ने?\n\n") +
-      labels +
-      t("\n\nEnter number:", "\n\nनम्बर लेख्नुहोस्:")
+      t("Forward to which chat?\n", "कुन च्याटमा पठाउने?\n") +
+      choices +
+      t("\nEnter number:", "\nनम्बर लेख्नुहोस्:")
     );
 
     if (answer === null) return;
 
     const index = Number(answer) - 1;
 
-    if (
-      !Number.isInteger(index) ||
-      index < 0 ||
-      index >= targets.length
-    ) {
-      notify(t("Invalid chat number.", "च्याट नम्बर मिलेन।"));
+    if (!Number.isInteger(index) || index < 0 || index >= targets.length) {
+      notify(t("Invalid selection.", "गलत नम्बर।"));
       return;
     }
 
-    const forwarded = await apiRef.forwardMessage(
-      rowId(selected[0]),
+    const sent = await service().forwardMessage(
+      getId(row),
       targets[index].id
     );
 
-    if (!forwarded?.ok) {
-      throw new Error(forwarded?.message || t(
+    if (!sent?.ok) {
+      throw new Error(sent?.message || t(
         "Could not forward message.",
-        "फर्वार्ड गर्न सकिएन।"
+        "सन्देश फर्वार्ड गर्न सकिएन।"
       ));
     }
 
@@ -671,123 +651,97 @@
     notify(t("Message forwarded.", "सन्देश फर्वार्ड भयो।"));
   }
 
-  function replySelected() {
-    const selected = selectedRows();
-    if (selected.length !== 1) return;
+  function showDeleteDialog() {
+    const rows = selectedRows();
+    if (!rows.length) return;
 
-    const button = selected[0].querySelector(
-      ".saino-message-reply-button"
-    );
-
-    if (!button) {
-      notify(t(
-        "Reply is unavailable for this message.",
-        "यो सन्देशमा Reply उपलब्ध छैन।"
-      ));
-      return;
-    }
-
-    clearSelection();
-    button.click();
-  }
-
-  function showDeleteChoices() {
-    const selected = selectedRows();
-    if (!selected.length) return;
-
-    const first = selected.length === 1
-      ? getMessage(rowId(selected[0]))
+    const first = rows.length === 1
+      ? messages.get(getId(rows[0]))
       : null;
 
     const canDeleteEveryone =
-      selected.length === 1 &&
-      Boolean(first?.fromMe);
+      rows.length === 1 && Boolean(first?.fromMe);
 
-    const overlay = document.createElement("div");
-    overlay.className = "saino-delete-dialog-backdrop";
+    const backdrop = document.createElement("div");
+    backdrop.className = "saino-delete-backdrop";
 
-    overlay.innerHTML = `
-      <div class="saino-delete-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="saino-delete-title">
+    backdrop.innerHTML = `
+      <div class="saino-delete-dialog" role="dialog"
+        aria-modal="true">
 
-        <strong id="saino-delete-title">
-          ${t("Delete message", "सन्देश हटाउनुहोस्")}
-        </strong>
+        <strong>${t("Delete message", "सन्देश हटाउनुहोस्")}</strong>
 
         <p>${t(
-          "Choose who this message should be deleted for.",
-          "यो सन्देश कसका लागि हटाउने छान्नुहोस्।"
+          "Choose where to delete this message.",
+          "सन्देश कहाँबाट हटाउने छान्नुहोस्।"
         )}</p>
 
-        <button type="button" data-delete-choice="me">
+        <button type="button" data-delete="me">
           ${t("Delete for me", "मेरो लागि हटाउनुहोस्")}
         </button>
 
         ${canDeleteEveryone ? `
-          <button type="button"
-            class="is-danger"
-            data-delete-choice="everyone">
+          <button type="button" class="danger" data-delete="everyone">
             ${t("Delete for everyone", "सबैका लागि हटाउनुहोस्")}
           </button>
         ` : ""}
 
-        <button type="button"
-          class="is-cancel"
-          data-delete-choice="cancel">
+        <button type="button" class="cancel" data-delete="cancel">
           ${t("Cancel", "रद्द गर्नुहोस्")}
         </button>
       </div>
     `;
 
-    overlay.addEventListener("click", async event => {
-      const target = event.target;
-
-      if (
-        target === overlay ||
-        (target instanceof Element &&
-          target.closest('[data-delete-choice="cancel"]'))
-      ) {
-        overlay.remove();
+    backdrop.addEventListener("click", async event => {
+      if (event.target === backdrop) {
+        backdrop.remove();
         return;
       }
 
-      if (!(target instanceof Element)) return;
+      if (!(event.target instanceof Element)) return;
 
-      const choice = target.closest(
-        "[data-delete-choice]"
-      )?.dataset.deleteChoice;
+      const button = event.target.closest("[data-delete]");
+      if (!button) return;
 
-      if (!choice || choice === "cancel") return;
+      const choice = button.dataset.delete;
+      backdrop.remove();
 
-      overlay.remove();
-      await deleteSelected(choice);
+      if (choice === "cancel") return;
+
+      await deleteMessages(choice);
     });
 
-    document.body.appendChild(overlay);
+    document.body.appendChild(backdrop);
   }
 
-  async function deleteSelected(choice) {
-    const selected = selectedRows();
+  async function deleteMessages(choice) {
+    const rows = selectedRows();
+    if (!rows.length || busy) return;
 
-    if (!selected.length || actionBusy) return;
-
-    actionBusy = true;
+    busy = true;
     updateToolbar();
 
     try {
-      if (choice === "everyone") {
-        if (selected.length !== 1) {
-          throw new Error(t(
-            "Delete for everyone is available for one message at a time.",
-            "सबैका लागि एकपटकमा एउटा सन्देश मात्र हटाउन मिल्छ।"
-          ));
-        }
+      const messenger = service();
 
-        const result = await api().deleteMessage(
-          rowId(selected[0]),
-          true
+      if (typeof messenger?.deleteMessage !== "function") {
+        throw new Error(t(
+          "Message service unavailable.",
+          "Message सेवा उपलब्ध छैन।"
+        ));
+      }
+
+      if (choice === "everyone" && rows.length !== 1) {
+        throw new Error(t(
+          "Select one message for Delete for everyone.",
+          "सबैका लागि हटाउन एउटा सन्देश मात्र छान्नुहोस्।"
+        ));
+      }
+
+      for (const row of rows) {
+        const result = await messenger.deleteMessage(
+          getId(row),
+          choice === "everyone"
         );
 
         if (!result?.ok) {
@@ -796,29 +750,6 @@
             "सन्देश हटाउन सकिएन।"
           ));
         }
-
-      } else {
-        const client = auth()?.getClient?.();
-
-        if (!client || !userId) {
-          throw new Error(t(
-            "Login information is unavailable.",
-            "लगइन जानकारी उपलब्ध छैन।"
-          ));
-        }
-
-        const records = selected.map(row => ({
-          message_id: rowId(row),
-          user_id: userId
-        }));
-
-        const { error } = await client
-          .from("message_user_deletions")
-          .upsert(records, {
-            onConflict: "user_id,message_id"
-          });
-
-        if (error) throw error;
       }
 
       clearSelection();
@@ -826,233 +757,186 @@
 
     } catch (error) {
       notify(error?.message || t(
-        "Could not delete message.",
-        "सन्देश हटाउन सकिएन।"
+        "Delete failed.",
+        "हटाउन सकिएन।"
       ));
 
     } finally {
-      actionBusy = false;
+      busy = false;
       updateToolbar();
     }
   }
 
-  async function handleToolbarAction(action) {
+  async function handleAction(action) {
     if (action === "cancel") {
       clearSelection();
       return;
     }
 
-    if (actionBusy) return;
+    if (action === "more") {
+      const menu = toolbar?.querySelector(".saino-actions-menu");
+      if (menu) menu.hidden = !menu.hidden;
+      return;
+    }
+
+    if (busy) return;
 
     try {
-      if (action === "reply") {
-        replySelected();
-      } else if (action === "copy") {
-        await copySelected();
-      } else if (action === "forward") {
-        await forwardSelected();
-      } else if (action === "edit") {
-        await editSelected();
-      } else if (action === "delete") {
-        showDeleteChoices();
-      }
+      if (action === "reply") await runReply();
+      else if (action === "copy") await runCopy();
+      else if (action === "edit") await runEdit();
+      else if (action === "forward") await runForward();
+      else if (action === "delete") showDeleteDialog();
     } catch (error) {
       notify(error?.message || t(
         "Action failed.",
-        "कार्य पूरा हुन सकेन।"
+        "कार्य पूरा भएन।"
       ));
     }
   }
 
-  function handleDocumentClick(event) {
+  function handleClick(event) {
     if (!(event.target instanceof Element)) return;
 
-    const actionButton = event.target.closest(
-      "[data-saino-select-action]"
-    );
+    const actionButton = event.target.closest("[data-action]");
 
     if (actionButton && toolbar?.contains(actionButton)) {
       event.preventDefault();
       event.stopPropagation();
 
-      handleToolbarAction(
-        actionButton.dataset.sainoSelectAction
-      );
+      handleAction(actionButton.dataset.action);
       return;
     }
 
-    if (handleRowClick(event)) return;
+    if (onRowClick(event)) return;
 
     if (
-      selectedIds.size &&
+      selected.size &&
       !event.target.closest(".saino-selection-toolbar")
     ) {
       clearSelection();
     }
   }
 
-  function syncConversation(detail = {}) {
-    if (detail.conversation?.id) {
-      conversationId = String(detail.conversation.id);
+  function handleConversation(event) {
+    const conversation = event.detail?.conversation;
+
+    if (conversation?.id) {
+      conversationId = String(conversation.id);
     }
 
-    userId =
-      detail.user?.id ||
-      auth()?.getUser?.()?.id ||
-      userId;
+    const user = auth()?.getUser?.();
+    if (user?.id) userId = user.id;
 
     syncHost();
   }
 
-  function syncHost() {
-    const nextHost = currentHost();
-
-    if (!nextHost) return;
-
-    if (!conversationId) {
-      conversationId = nextHost.dataset.sainoMessages || "";
-    }
-
-    if (nextHost !== host) {
-      cancelLongPress();
-
-      selectedIds.clear();
-      messageMap.clear();
-
-      toolbar?.remove();
-      toolbar = null;
-
-      host = nextHost;
-    }
-
-    injectStyles();
-    ensureToolbar();
-    scheduleRefresh();
-  }
-
-  function observeApp() {
+  function observeRoot() {
     const root = document.getElementById("saino-app");
-
     if (!root) return;
 
-    if (rootObserver) {
-      rootObserver.disconnect();
-    }
+    observer?.disconnect();
 
-    rootObserver = new MutationObserver(() => {
-      const nextHost = currentHost();
+    observer = new MutationObserver(() => {
+      const next = getHost();
 
-      if (nextHost && nextHost !== host) {
+      if (next && next !== host) {
         syncHost();
-        return;
-      }
-
-      if (nextHost && !toolbar?.isConnected) {
-        ensureToolbar();
-      }
-
-      if (nextHost) {
-        const rowsChanged = rows().some(row =>
-          !row.dataset.messageId &&
-          !row.dataset.sainoMessageId
-        );
-
-        if (rowsChanged) scheduleRefresh();
+      } else if (next && !toolbar?.isConnected) {
+        buildToolbar();
       }
     });
 
-    rootObserver.observe(root, {
+    observer.observe(root, {
       childList: true,
       subtree: true
     });
 
-    // app-ready घटना पहिले नै छुटेको भए DOM बाट च्याट पत्ता लगाउने।
     syncHost();
   }
 
-  document.addEventListener(
-    "pointerdown",
-    startLongPress,
-    true
-  );
-
-  document.addEventListener(
-    "pointermove",
-    moveLongPress,
-    { capture: true, passive: true }
-  );
-
-  document.addEventListener(
-    "pointerup",
-    cancelLongPress,
-    true
-  );
-
-  document.addEventListener(
-    "pointercancel",
-    cancelLongPress,
-    true
-  );
-
-  document.addEventListener(
-    "contextmenu",
-    handleContextMenu,
-    true
-  );
-
-  document.addEventListener(
-    "click",
-    handleDocumentClick,
-    true
-  );
-
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && selectedIds.size) {
-      clearSelection();
-    }
-  });
-
-  global.addEventListener(
-    "saino:app-ready",
-    event => syncConversation(event.detail || {})
-  );
-
-  global.addEventListener(
-    "saino:conversation-select",
-    event => syncConversation(event.detail || {})
-  );
-
-  global.addEventListener(
-    "ksk:messages-cloud-change",
-    event => {
-      if ([
-        "message-sent",
-        "message-edited",
-        "message-deleted",
-        "realtime-message"
-      ].includes(event.detail?.action)) {
-        scheduleRefresh();
-      }
-    }
-  );
-
   function start() {
     injectStyles();
-    observeApp();
+
+    document.addEventListener("pointerdown", startPress, true);
+    document.addEventListener("pointermove", movePress, {
+      capture: true,
+      passive: true
+    });
+    document.addEventListener("pointerup", cancelTimer, true);
+    document.addEventListener("pointercancel", cancelTimer, true);
+    document.addEventListener("contextmenu", onContextMenu, true);
+    document.addEventListener("click", handleClick, true);
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && selected.size) {
+        clearSelection();
+      }
+    });
+
+    global.addEventListener(
+      "saino:app-ready",
+      handleConversation
+    );
+
+    global.addEventListener(
+      "saino:conversation-select",
+      handleConversation
+    );
+
+    global.addEventListener(
+      "ksk:messages-cloud-change",
+      event => {
+        if ([
+          "message-sent",
+          "message-edited",
+          "message-deleted",
+          "realtime-message"
+        ].includes(event.detail?.action)) {
+          scheduleRefresh();
+        }
+      }
+    );
+
+    observeRoot();
+  }
+
+  function onRowClick(event) {
+    return handleRowClick(event);
+  }
+
+  function handleRowClick(event) {
+    const row = findRow(event.target);
+    if (!row) return false;
+
+    if (suppressClick) {
+      suppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
+
+    if (
+      selected.size &&
+      !event.target.closest("button,a,video,audio")
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleSelection(getId(row));
+      return true;
+    }
+
+    return false;
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener(
-      "DOMContentLoaded",
-      start,
-      { once: true }
-    );
+    document.addEventListener("DOMContentLoaded", start, { once: true });
   } else {
     start();
   }
 
   global.SainoMessengerActions = Object.freeze({
-    refresh: () => {
+    refresh() {
       syncHost();
       scheduleRefresh();
     },
