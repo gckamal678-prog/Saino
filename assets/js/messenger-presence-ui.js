@@ -1,8 +1,8 @@
 
 /*
  * SAINO — MESSENGER PRESENCE UI
- * Shows online and typing status in the active conversation header.
- * Uses the existing KSKSupabaseMessages presence and typing APIs.
+ * Conversation online status and typing indicators.
+ * Uses KSKSupabaseMessages presence and typing APIs.
  */
 (function (global) {
   "use strict";
@@ -11,18 +11,28 @@
 
   let activeConversationId = "";
   let currentUserId = "";
+
   let conversationMemberIds = new Set();
   let activeIsGroup = false;
+
   let onlineUserIds = new Set();
   let typingUserIds = new Set();
+
   const typingTimers = new Map();
+
   let stopTypingTimer = null;
-  let startToken = 0;
+  let lastTypingSentAt = 0;
+  let localTypingActive = false;
+
+  let activationSequence = 0;
 
   const messenger = () => global.KSKSupabaseMessages;
+
   const isEnglish = () =>
     global.KSKLanguage?.getLanguage?.() === "en";
-  const t = (en, ne) => isEnglish() ? en : ne;
+
+  const t = (en, ne) =>
+    isEnglish() ? en : ne;
 
   function getStatusElement() {
     return document.querySelector(
@@ -30,8 +40,20 @@
     );
   }
 
-  function clearTimers() {
-    typingTimers.forEach(timer => global.clearTimeout(timer));
+  function setStatus(text, mode = "default") {
+    const element = getStatusElement();
+
+    if (!element) return;
+
+    element.textContent = text;
+    element.dataset.status = mode;
+  }
+
+  function clearTypingTimers() {
+    typingTimers.forEach(timer => {
+      global.clearTimeout(timer);
+    });
+
     typingTimers.clear();
 
     if (stopTypingTimer !== null) {
@@ -40,24 +62,33 @@
     }
   }
 
-  function setStatus(text, mode = "default") {
-    const element = getStatusElement();
-    if (!element) return;
+  function clearPresenceState() {
+    onlineUserIds.clear();
+    typingUserIds.clear();
 
-    element.textContent = text;
-    element.dataset.status = mode;
+    clearTypingTimers();
+
+    localTypingActive = false;
+    lastTypingSentAt = 0;
   }
 
   function renderStatus() {
     if (!activeConversationId) return;
 
-    if (typingUserIds.size) {
+    if (typingUserIds.size > 0) {
       setStatus(
         typingUserIds.size > 1
-          ? t("Several people are typing…", "केही साथीहरू लेख्दैछन्…")
-          : t("typing…", "लेख्दैछन्…"),
+          ? t(
+              "Several people are typing…",
+              "केही साथीहरू लेख्दैछन्…"
+            )
+          : t(
+              "typing…",
+              "लेख्दैछन्…"
+            ),
         "typing"
       );
+
       return;
     }
 
@@ -66,31 +97,51 @@
     if (count > 0) {
       setStatus(
         activeIsGroup && count > 1
-          ? t(`${count} online`, `${count} जना अनलाइन`)
-          : t("online", "अनलाइन"),
+          ? t(
+              `${count} online`,
+              `${count} जना अनलाइन`
+            )
+          : t(
+              "online",
+              "अनलाइन"
+            ),
         "online"
       );
+
       return;
     }
 
-    setStatus(t("Messages", "सन्देशहरू"), "offline");
+    setStatus(
+      t("offline", "अफलाइन"),
+      "offline"
+    );
   }
 
   function readPresenceUsers(state) {
     const ids = new Set();
 
-    if (!state || typeof state !== "object") return ids;
+    if (
+      !state ||
+      typeof state !== "object" ||
+      conversationMemberIds.size === 0
+    ) {
+      return ids;
+    }
 
     Object.values(state).forEach(entries => {
-      const list = Array.isArray(entries) ? entries : [entries];
+      const list = Array.isArray(entries)
+        ? entries
+        : [entries];
 
       list.forEach(entry => {
-        const id = String(entry?.userId || "").trim();
+        const id = String(
+          entry?.userId || ""
+        ).trim();
 
         if (
           id &&
           id !== currentUserId &&
-          (!conversationMemberIds.size || conversationMemberIds.has(id))
+          conversationMemberIds.has(id)
         ) {
           ids.add(id);
         }
@@ -102,87 +153,192 @@
 
   async function stopActivePresence() {
     const service = messenger();
+
     const oldConversationId = activeConversationId;
 
+    activationSequence++;
+
     activeConversationId = "";
-    onlineUserIds.clear();
-    typingUserIds.clear();
+
+    clearPresenceState();
+
     conversationMemberIds.clear();
     activeIsGroup = false;
-    clearTimers();
-    startToken++;
 
-    if (service?.sendTyping && oldConversationId) {
+    if (
+      service?.sendTyping &&
+      oldConversationId &&
+      localTypingActive
+    ) {
       try {
-        await service.sendTyping(oldConversationId, false);
+        await service.sendTyping(
+          oldConversationId,
+          false
+        );
       } catch (_) {}
     }
 
     if (service?.stopPresence) {
-      await service.stopPresence();
+      try {
+        await service.stopPresence();
+      } catch (error) {
+        console.warn(
+          "Saino presence cleanup:",
+          error
+        );
+      }
     }
   }
 
   async function activateConversation(conversation, user) {
-    const id = String(conversation?.id || "").trim();
-    currentUserId = String(user?.id || "").trim();
+    const id = String(
+      conversation?.id || ""
+    ).trim();
 
-    if (!id) {
+    const userId = String(
+      user?.id || ""
+    ).trim();
+
+    const sequence = ++activationSequence;
+
+    currentUserId = userId;
+
+    if (!id || !userId) {
       await stopActivePresence();
+
+      if (sequence === activationSequence) {
+        currentUserId = userId;
+      }
+
       return;
     }
 
-    if (id !== activeConversationId) {
+    const changedConversation =
+      id !== activeConversationId;
+
+    if (changedConversation) {
       await stopActivePresence();
+
+      if (sequence !== activationSequence) {
+        return;
+      }
+
       activeConversationId = id;
     }
 
     conversationMemberIds = new Set(
-      (Array.isArray(conversation?.members) ? conversation.members : [])
-        .map(member => String(member?.id || "").trim())
-        .filter(memberId => memberId && memberId !== currentUserId)
+      (
+        Array.isArray(conversation?.members)
+          ? conversation.members
+          : []
+      )
+        .map(member =>
+          String(member?.id || "").trim()
+        )
+        .filter(memberId =>
+          memberId &&
+          memberId !== currentUserId
+        )
     );
 
-    activeIsGroup = conversation?.type === "group";
+    activeIsGroup =
+      conversation?.type === "group";
 
-    const token = ++startToken;
+    if (changedConversation) {
+      clearPresenceState();
+    }
+
+    renderStatus();
+
     const service = messenger();
 
     if (!service?.startPresence) {
-      setStatus(t("Messages", "सन्देशहरू"), "offline");
       return;
     }
 
-    const ready = await service.startPresence(id);
+    try {
+      const ready = await service.startPresence(id);
 
-    if (token !== startToken || id !== activeConversationId) return;
+      if (
+        sequence !== activationSequence ||
+        id !== activeConversationId
+      ) {
+        return;
+      }
 
-    if (!ready) {
+      if (!ready) {
+        onlineUserIds.clear();
+        renderStatus();
+      }
+    } catch (error) {
+      if (
+        sequence !== activationSequence ||
+        id !== activeConversationId
+      ) {
+        return;
+      }
+
       onlineUserIds.clear();
       renderStatus();
+
+      console.warn(
+        "Saino presence activation:",
+        error
+      );
     }
   }
 
   function handlePresenceSync(event) {
-    if (event.detail?.conversationId !== activeConversationId) return;
+    const detail = event.detail || {};
 
-    onlineUserIds = readPresenceUsers(event.detail?.state);
+    if (
+      detail.conversationId !== activeConversationId
+    ) {
+      return;
+    }
+
+    onlineUserIds = readPresenceUsers(
+      detail.state
+    );
+
     renderStatus();
   }
 
   function handleGlobalPresenceSync(event) {
-    onlineUserIds = readPresenceUsers(event.detail?.state);
+    if (
+      !activeConversationId ||
+      conversationMemberIds.size === 0
+    ) {
+      return;
+    }
+
+    onlineUserIds = readPresenceUsers(
+      event.detail?.state
+    );
+
     renderStatus();
   }
 
   function handleTypingChange(event) {
     const detail = event.detail || {};
 
-    if (detail.conversationId !== activeConversationId) return;
+    if (
+      detail.conversationId !== activeConversationId
+    ) {
+      return;
+    }
 
-    const userId = String(detail.userId || "").trim();
+    const userId = String(
+      detail.userId || ""
+    ).trim();
 
-    if (!userId || userId === currentUserId) return;
+    if (
+      !userId ||
+      userId === currentUserId ||
+      !conversationMemberIds.has(userId)
+    ) {
+      return;
+    }
 
     if (detail.typing) {
       typingUserIds.add(userId);
@@ -196,6 +352,7 @@
       const timer = global.setTimeout(() => {
         typingUserIds.delete(userId);
         typingTimers.delete(userId);
+
         renderStatus();
       }, 4500);
 
@@ -215,117 +372,219 @@
     renderStatus();
   }
 
-  function sendTypingState(typing) {
+  async function sendTypingState(typing) {
     const service = messenger();
-    const id = activeConversationId;
+    const conversationId = activeConversationId;
 
-    if (!id || !service?.sendTyping) return;
+    if (
+      !conversationId ||
+      !service?.sendTyping
+    ) {
+      return false;
+    }
 
-    service.sendTyping(id, Boolean(typing)).catch(() => {});
+    try {
+      return await service.sendTyping(
+        conversationId,
+        Boolean(typing)
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function stopLocalTyping() {
+    if (stopTypingTimer !== null) {
+      global.clearTimeout(stopTypingTimer);
+      stopTypingTimer = null;
+    }
+
+    if (!localTypingActive) return;
+
+    localTypingActive = false;
+
+    sendTypingState(false);
   }
 
   function handleComposerInput(event) {
-    const field = event.target.closest(
+    const target = event.target;
+
+    if (!target?.closest) return;
+
+    const field = target.closest(
       '[data-saino-message-form] textarea[name="message"]'
     );
 
-    if (!field || !activeConversationId) return;
-
-    const hasText = Boolean(String(field.value || "").trim());
-
-    if (!hasText) {
-      if (stopTypingTimer !== null) {
-        global.clearTimeout(stopTypingTimer);
-        stopTypingTimer = null;
-      }
-
-      sendTypingState(false);
+    if (
+      !field ||
+      !activeConversationId
+    ) {
       return;
     }
 
-    sendTypingState(true);
+    const hasText = Boolean(
+      String(field.value || "").trim()
+    );
+
+    if (!hasText) {
+      stopLocalTyping();
+      return;
+    }
+
+    const now = Date.now();
+
+    /*
+     * Typing broadcast throttle:
+     * Avoid sending one broadcast per keystroke.
+     */
+    if (
+      !localTypingActive ||
+      now - lastTypingSentAt >= 1200
+    ) {
+      localTypingActive = true;
+      lastTypingSentAt = now;
+
+      sendTypingState(true);
+    }
 
     if (stopTypingTimer !== null) {
       global.clearTimeout(stopTypingTimer);
     }
 
     stopTypingTimer = global.setTimeout(() => {
-      sendTypingState(false);
       stopTypingTimer = null;
+      stopLocalTyping();
     }, 1800);
   }
 
   function handleComposerFocusOut(event) {
-    const field = event.target.closest(
+    const target = event.target;
+
+    if (!target?.closest) return;
+
+    const field = target.closest(
       '[data-saino-message-form] textarea[name="message"]'
     );
 
     if (!field) return;
 
-    if (stopTypingTimer !== null) {
-      global.clearTimeout(stopTypingTimer);
-      stopTypingTimer = null;
-    }
-
-    sendTypingState(false);
+    stopLocalTyping();
   }
 
   function handleMessageChange(event) {
-    if (
-      event.detail?.action === "message-sent" &&
-      event.detail?.conversationId === activeConversationId
-    ) {
-      if (stopTypingTimer !== null) {
-        global.clearTimeout(stopTypingTimer);
-        stopTypingTimer = null;
-      }
+    const detail = event.detail || {};
 
-      sendTypingState(false);
+    if (
+      detail.action === "message-sent" &&
+      detail.conversationId === activeConversationId
+    ) {
+      stopLocalTyping();
+    }
+  }
+
+  function handleAppReady(event) {
+    const detail = event.detail || {};
+
+    activateConversation(
+      detail.conversation || null,
+      detail.user || null
+    );
+  }
+
+  function handleAuthChange(event) {
+    if (!event.detail?.user) {
+      currentUserId = "";
+
+      stopActivePresence();
+    }
+  }
+
+  function handleCloudChange(event) {
+    const detail = event.detail || {};
+
+    switch (detail.action) {
+      case "presence-sync":
+        handlePresenceSync(event);
+        break;
+
+      case "global-presence-sync":
+        handleGlobalPresenceSync(event);
+        break;
+
+      case "typing-change":
+        handleTypingChange(event);
+        break;
+    }
+
+    handleMessageChange(event);
+  }
+
+  function handleOffline() {
+    clearPresenceState();
+
+    renderStatus();
+  }
+
+  function handleOnline() {
+    const service = messenger();
+
+    if (activeConversationId && service?.startPresence) {
+      service.startPresence(
+        activeConversationId
+      ).catch(error => {
+        console.warn(
+          "Saino presence reconnect:",
+          error
+        );
+      });
     }
   }
 
   function start() {
-    global.addEventListener("saino:app-ready", event => {
-      activateConversation(
-        event.detail?.conversation || null,
-        event.detail?.user || null
-      );
-    });
+    global.addEventListener(
+      "saino:app-ready",
+      handleAppReady
+    );
 
-    global.addEventListener("ksk:auth-change", event => {
-      if (!event.detail?.user) {
-        stopActivePresence();
-        currentUserId = "";
-      }
-    });
+    global.addEventListener(
+      "ksk:auth-change",
+      handleAuthChange
+    );
 
-    global.addEventListener("ksk:messages-cloud-change", event => {
-      if (event.detail?.action === "presence-sync") {
-        handlePresenceSync(event);
-      } else if (event.detail?.action === "global-presence-sync") {
-        handleGlobalPresenceSync(event);
-      } else if (event.detail?.action === "typing-change") {
-        handleTypingChange(event);
-      }
+    global.addEventListener(
+      "ksk:messages-cloud-change",
+      handleCloudChange
+    );
 
-      handleMessageChange(event);
-    });
+    global.addEventListener(
+      "offline",
+      handleOffline
+    );
 
-    document.addEventListener("input", handleComposerInput);
-    document.addEventListener("focusout", handleComposerFocusOut);
+    global.addEventListener(
+      "online",
+      handleOnline
+    );
 
-    global.addEventListener("offline", () => {
-      onlineUserIds.clear();
-      typingUserIds.clear();
-      renderStatus();
-    });
+    document.addEventListener(
+      "input",
+      handleComposerInput
+    );
+
+    document.addEventListener(
+      "focusout",
+      handleComposerFocusOut
+    );
   }
 
   start();
 
   global.SainoMessengerPresenceUI = Object.freeze({
     refresh: renderStatus,
-    stop: stopActivePresence
+    stop: stopActivePresence,
+
+    getActiveConversationId: () =>
+      activeConversationId
   });
 
 })(window);
