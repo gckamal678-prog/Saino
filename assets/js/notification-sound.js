@@ -492,8 +492,14 @@
   function handleIncomingMessage(event) {
     const detail = event?.detail || {};
 
-    // Locally sent messages are not incoming alerts.
-    if (detail.action !== "realtime-message") return;
+    // Only a newly inserted message is an incoming message alert.
+    // UPDATE events (edit) and DELETE events must never play a sound.
+    if (
+      detail.action !== "realtime-message" ||
+      detail.eventType !== "INSERT"
+    ) {
+      return;
+    }
 
     const message = detail.message || detail.messageData || {};
     const currentUserId = String(
