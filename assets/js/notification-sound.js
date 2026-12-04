@@ -1,47 +1,77 @@
 
-/* Saino — notification sound, vibration and per-device sound preferences */
+/* Saino — Separate Message and Other Notification Sounds */
 (function (global) {
   "use strict";
 
   if (global.SainoNotificationSound) return;
 
   const MODE_KEY = "saino.notification.mode";
-  const SOUND_KEY = "saino.notification.sound";
   const DB_NAME = "saino-notification-preferences";
   const DB_STORE = "audio";
-  const CUSTOM_SOUND_ID = "custom-sound";
   const MAX_CUSTOM_BYTES = 5 * 1024 * 1024;
   const TABLE = "user_notifications";
 
-  const SOUNDS = Object.freeze({
+  const CATEGORIES = ["message", "other"];
+
+  const SOUND_OPTIONS = Object.freeze({
     "water-drop": {
       label: "Water Drop",
-      url: "assets/sounds/Water%20Drop.mp3"
+      url: "/assets/sounds/Water%20Drop.mp3"
     },
     whistle: {
       label: "Whistle",
-      url: "assets/sounds/Whistle.mp3"
+      url: "/assets/sounds/Whistle.mp3"
     },
     eagle: {
       label: "Eagle",
-      url: "assets/sounds/Eagle.mp3"
+      url: "/assets/sounds/Eagle.mp3"
     },
     "oh-no": {
       label: "Oh No",
-      url: "assets/sounds/Oh%20No.mp3"
+      url: "/assets/sounds/Oh%20No.mp3"
     }
   });
 
   const state = {
     mode: "sound",
-    sound: "water-drop",
+    sounds: {
+      message: "water-drop",
+      other: "water-drop"
+    },
     unlocked: false,
     audio: null,
-    customBlob: null,
-    customUrl: "",
+    audioCategory: "",
+    customBlobs: {
+      message: null,
+      other: null
+    },
+    customUrls: {
+      message: "",
+      other: ""
+    },
     recent: new Map(),
     dbPromise: null
   };
+
+  const soundKey = category =>
+    `saino.notification.sound.${category}`;
+
+  function validCategory(value) {
+    return CATEGORIES.includes(value) ? value : "other";
+  }
+
+  function validMode(value) {
+    return ["sound", "vibration", "silent"].includes(value)
+      ? value
+      : "sound";
+  }
+
+  function validSound(value) {
+    return (
+      Object.prototype.hasOwnProperty.call(SOUND_OPTIONS, value) ||
+      value === "custom"
+    );
+  }
 
   function readStorage(key, fallback) {
     try {
@@ -56,25 +86,9 @@
       global.localStorage.setItem(key, value);
       return true;
     } catch (error) {
-      console.warn(
-        "Saino notification preference could not be saved:",
-        error
-      );
+      console.warn("Saino sound preference could not be saved:", error);
       return false;
     }
-  }
-
-  function validMode(value) {
-    return ["sound", "vibration", "silent"].includes(value)
-      ? value
-      : "sound";
-  }
-
-  function validSound(value) {
-    return (
-      Object.prototype.hasOwnProperty.call(SOUNDS, value) ||
-      value === "custom"
-    );
   }
 
   function openDatabase() {
@@ -82,11 +96,7 @@
 
     state.dbPromise = new Promise((resolve, reject) => {
       if (!global.indexedDB) {
-        reject(
-          new Error(
-            "यो ब्राउजरमा custom sound सुरक्षित गर्ने सुविधा छैन।"
-          )
-        );
+        reject(new Error("यो ब्राउजरमा अडियो सुरक्षित गर्ने सुविधा छैन।"));
         return;
       }
 
@@ -96,17 +106,14 @@
         const db = request.result;
 
         if (!db.objectStoreNames.contains(DB_STORE)) {
-          db.createObjectStore(DB_STORE, {
-            keyPath: "id"
-          });
+          db.createObjectStore(DB_STORE, { keyPath: "id" });
         }
       };
 
       request.onsuccess = () => resolve(request.result);
 
       request.onerror = () => reject(
-        request.error ||
-        new Error("Sound storage खोल्न सकिएन।")
+        request.error || new Error("Sound storage खोल्न सकिएन।")
       );
 
       request.onblocked = () => reject(
@@ -117,65 +124,88 @@
     return state.dbPromise;
   }
 
-  async function readCustomSound() {
-    if (state.customBlob) return state.customBlob;
+  function customId(category) {
+    return `custom-sound-${validCategory(category)}`;
+  }
+
+  async function readCustomSound(category) {
+    category = validCategory(category);
+
+    if (state.customBlobs[category]) {
+      return state.customBlobs[category];
+    }
 
     try {
       const db = await openDatabase();
 
       const record = await new Promise((resolve, reject) => {
         const tx = db.transaction(DB_STORE, "readonly");
-        const request = tx
-          .objectStore(DB_STORE)
-          .get(CUSTOM_SOUND_ID);
+        const request = tx.objectStore(DB_STORE).get(customId(category));
 
-        request.onsuccess = () => resolve(
-          request.result || null
-        );
-
+        request.onsuccess = () => resolve(request.result || null);
         request.onerror = () => reject(request.error);
       });
 
-      state.customBlob = record?.blob || null;
-
-      return state.customBlob;
-
+      state.customBlobs[category] = record?.blob || null;
+      return state.customBlobs[category];
     } catch (error) {
-      console.warn(
-        "Saino custom sound could not be loaded:",
-        error
-      );
-
+      console.warn("Saino custom sound could not be loaded:", error);
       return null;
     }
   }
 
-  async function persistCustomSound(file) {
+  function clearAudio() {
+    if (state.audio) {
+      try {
+        state.audio.pause();
+        state.audio.currentTime = 0;
+      } catch (_) {}
+    }
+
+    state.audio = null;
+    state.audioCategory = "";
+  }
+
+  function clearCustomUrl(category) {
+    category = validCategory(category);
+
+    const url = state.customUrls[category];
+
+    if (url) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (_) {}
+    }
+
+    state.customUrls[category] = "";
+
+    if (state.audioCategory === category) {
+      clearAudio();
+    }
+  }
+
+  async function persistCustomSound(file, category = "other") {
+    category = validCategory(category);
+
     if (!(file instanceof Blob) || !file.size) {
       throw new Error("मान्य अडियो फाइल छान्नुहोस्।");
     }
 
     if (file.size > MAX_CUSTOM_BYTES) {
-      throw new Error(
-        "Custom sound 5 MB भन्दा सानो हुनुपर्छ।"
-      );
+      throw new Error("आफ्नो आवाजको फाइल 5 MB भन्दा सानो हुनुपर्छ।");
     }
 
     const name = String(file.name || "").toLowerCase();
     const type = String(file.type || "").toLowerCase();
 
     const allowedType =
-      /^audio\/(mpeg|mp3|wav|x-wav|ogg|aac|mp4|webm|3gpp|flac)$/i
-        .test(type);
+      /^audio\/(mpeg|mp3|wav|x-wav|ogg|aac|mp4|webm|3gpp|flac)$/i.test(type);
 
     const allowedExt =
-      /\.(mp3|wav|ogg|aac|m4a|webm|3gp|flac)$/i
-        .test(name);
+      /\.(mp3|wav|ogg|aac|m4a|webm|3gp|flac)$/i.test(name);
 
     if (!allowedType && !allowedExt) {
-      throw new Error(
-        "MP3, WAV, OGG, M4A वा AAC अडियो फाइल मात्र राख्न मिल्छ।"
-      );
+      throw new Error("MP3, WAV, OGG, M4A वा AAC अडियो फाइल मात्र राख्न मिल्छ।");
     }
 
     const db = await openDatabase();
@@ -184,7 +214,8 @@
       const tx = db.transaction(DB_STORE, "readwrite");
 
       tx.objectStore(DB_STORE).put({
-        id: CUSTOM_SOUND_ID,
+        id: customId(category),
+        category,
         blob: file,
         name: String(file.name || "My sound").slice(0, 100),
         type: type || "audio/mpeg",
@@ -192,87 +223,44 @@
       });
 
       tx.oncomplete = resolve;
-
       tx.onerror = () => reject(
-        tx.error ||
-        new Error("Custom sound सुरक्षित गर्न सकिएन।")
+        tx.error || new Error("आफ्नो आवाज सुरक्षित गर्न सकिएन।")
       );
-
       tx.onabort = () => reject(
-        tx.error ||
-        new Error("Custom sound सुरक्षित गर्ने काम रद्द भयो।")
+        tx.error || new Error("आवाज सुरक्षित गर्ने काम रद्द भयो।")
       );
     });
 
-    state.customBlob = file;
-    state.sound = "custom";
+    state.customBlobs[category] = file;
+    state.sounds[category] = "custom";
 
-    writeStorage(SOUND_KEY, "custom");
+    writeStorage(soundKey(category), "custom");
+    clearCustomUrl(category);
+    notifyPreferenceChange();
 
-    clearCustomUrl();
-
-    return getSettings();
+    return getSettings(category);
   }
 
-  function clearCustomUrl() {
-    if (state.customUrl) {
-      try {
-        URL.revokeObjectURL(state.customUrl);
-      } catch (_) {}
-    }
+  async function getAudioSource(category) {
+    category = validCategory(category);
 
-    state.customUrl = "";
+    const selected = state.sounds[category];
 
-    if (state.audio) {
-      state.audio.pause();
-      state.audio = null;
-    }
-  }
-
-  function notifyPreferenceChange() {
-    global.dispatchEvent(
-      new CustomEvent(
-        "saino:notification-preferences-change",
-        {
-          detail: getSettings()
-        }
-      )
-    );
-  }
-
-  function getSettings() {
-    return Object.freeze({
-      mode: state.mode,
-      sound: state.sound,
-      customSoundAvailable: Boolean(state.customBlob),
-      soundOptions: Object.keys(SOUNDS).map(id => ({
-        id,
-        label: SOUNDS[id].label
-      }))
-    });
-  }
-
-  async function getAudioSource() {
-    if (state.sound === "custom") {
-      const blob = await readCustomSound();
+    if (selected === "custom") {
+      const blob = await readCustomSound(category);
 
       if (!blob) {
-        throw new Error(
-          "Custom sound भेटिएन। फेरि अपलोड गर्नुहोस्।"
-        );
+        throw new Error("आफ्नो आवाज भेटिएन। फेरि फाइल छान्नुहोस्।");
       }
 
-      if (!state.customUrl) {
-        state.customUrl = URL.createObjectURL(blob);
+      if (!state.customUrls[category]) {
+        state.customUrls[category] = URL.createObjectURL(blob);
       }
 
-      return state.customUrl;
+      return state.customUrls[category];
     }
 
-    const sound =
-      SOUNDS[state.sound] || SOUNDS["water-drop"];
-
-    return sound.url;
+    return (SOUND_OPTIONS[selected] || SOUND_OPTIONS["water-drop"]).url;
   }
 
   async function unlock() {
@@ -280,39 +268,40 @@
     return true;
   }
 
-  async function play() {
+  async function play(category = "other") {
+    category = validCategory(category);
+
     if (state.mode !== "sound" || !state.unlocked) {
       return false;
     }
 
     try {
-      const source = await getAudioSource();
+      const source = await getAudioSource(category);
 
-      if (!state.unlocked || state.mode !== "sound") {
+      if (state.mode !== "sound" || !state.unlocked) {
         return false;
       }
 
-      if (state.audio) {
-        state.audio.pause();
-        state.audio.currentTime = 0;
-      }
+      clearAudio();
 
       const audio = new Audio(source);
 
       state.audio = audio;
+      state.audioCategory = category;
       audio.preload = "auto";
       audio.volume = 0.72;
 
+      audio.addEventListener("ended", () => {
+        if (state.audio === audio) {
+          state.audio = null;
+          state.audioCategory = "";
+        }
+      }, { once: true });
+
       await audio.play();
-
       return true;
-
     } catch (error) {
-      console.warn(
-        "Saino notification sound could not play:",
-        error
-      );
-
+      console.warn("Saino notification sound could not play:", error);
       return false;
     }
   }
@@ -321,24 +310,144 @@
     if (state.mode !== "vibration") return false;
 
     try {
-      if (
-        typeof global.navigator?.vibrate === "function"
-      ) {
-        return global.navigator.vibrate([
-          180, 90, 180
-        ]);
+      if (typeof global.navigator?.vibrate === "function") {
+        return global.navigator.vibrate([180, 90, 180]);
       }
     } catch (error) {
-      console.warn(
-        "Saino notification vibration failed:",
-        error
-      );
+      console.warn("Saino notification vibration failed:", error);
     }
 
     return false;
   }
 
-  function handleNotification(event) {
+  function getSettings(category) {
+    const selectedCategory = validCategory(category);
+
+    const settings = {
+      mode: state.mode,
+      message: {
+        sound: state.sounds.message,
+        customSoundAvailable: Boolean(state.customBlobs.message)
+      },
+      other: {
+        sound: state.sounds.other,
+        customSoundAvailable: Boolean(state.customBlobs.other)
+      },
+      soundOptions: Object.keys(SOUND_OPTIONS).map(id => ({
+        id,
+        label: SOUND_OPTIONS[id].label
+      }))
+    };
+
+    // Backward-compatible fields for older settings UI.
+    settings.sound = state.sounds[selectedCategory];
+    settings.customSoundAvailable =
+      Boolean(state.customBlobs[selectedCategory]);
+
+    return Object.freeze(settings);
+  }
+
+  function notifyPreferenceChange() {
+    global.dispatchEvent(new CustomEvent(
+      "saino:notification-preferences-change",
+      { detail: getSettings() }
+    ));
+  }
+
+  function setMode(mode) {
+    state.mode = validMode(String(mode || ""));
+    writeStorage(MODE_KEY, state.mode);
+
+    if (state.mode !== "sound") {
+      clearAudio();
+    }
+
+    notifyPreferenceChange();
+    return getSettings();
+  }
+
+  function setSound(sound, category = "other") {
+    category = validCategory(category);
+    const value = String(sound || "");
+
+    if (!validSound(value)) {
+      throw new Error("छानिएको आवाज उपलब्ध छैन।");
+    }
+
+    if (value === "custom" && !state.customBlobs[category]) {
+      throw new Error("पहिले यो प्रकारको आफ्नै आवाज अपलोड गर्नुहोस्।");
+    }
+
+    state.sounds[category] = value;
+    writeStorage(soundKey(category), value);
+    clearAudio();
+    notifyPreferenceChange();
+
+    return getSettings(category);
+  }
+
+  async function removeCustomSound(category = "other") {
+    category = validCategory(category);
+
+    try {
+      const db = await openDatabase();
+
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).delete(customId(category));
+
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (error) {
+      console.warn("Saino custom sound could not be removed:", error);
+    }
+
+    state.customBlobs[category] = null;
+
+    if (state.sounds[category] === "custom") {
+      state.sounds[category] = "water-drop";
+    }
+
+    writeStorage(soundKey(category), state.sounds[category]);
+    clearCustomUrl(category);
+    notifyPreferenceChange();
+
+    return getSettings(category);
+  }
+
+  async function preview(category = "other") {
+    category = validCategory(category);
+
+    if (state.mode === "silent") return false;
+
+    await unlock();
+
+    if (state.mode === "vibration") {
+      return vibrate();
+    }
+
+    return play(category);
+  }
+
+  function isMessageType(type) {
+    return /message|chat|messenger/i.test(String(type || ""));
+  }
+
+  function rememberEvent(id) {
+    id = String(id || "");
+    if (!id || state.recent.has(id)) return false;
+
+    state.recent.set(id, Date.now());
+
+    while (state.recent.size > 400) {
+      state.recent.delete(state.recent.keys().next().value);
+    }
+
+    return true;
+  }
+
+  function handleOtherNotification(event) {
     const detail = event?.detail || {};
 
     if (
@@ -349,8 +458,7 @@
     }
 
     const item = detail.item;
-
-    if (!item?.id) return;
+    if (!item?.id || isMessageType(item.type)) return;
 
     const currentUserId = String(
       global.KSKSupabaseAuth?.getUser?.()?.id || ""
@@ -372,129 +480,70 @@
       return;
     }
 
-    const id = String(item.id);
-
-    if (state.recent.has(id)) return;
-
-    state.recent.set(id, Date.now());
-
-    while (state.recent.size > 300) {
-      state.recent.delete(
-        state.recent.keys().next().value
-      );
-    }
+    if (!rememberEvent(`notification:${item.id}`)) return;
 
     if (state.mode === "sound") {
-      play();
+      play("other");
     } else if (state.mode === "vibration") {
       vibrate();
     }
   }
 
-  function setMode(mode) {
-    state.mode = validMode(String(mode || ""));
+  function handleIncomingMessage(event) {
+    const detail = event?.detail || {};
 
-    writeStorage(MODE_KEY, state.mode);
+    // Locally sent messages are not incoming alerts.
+    if (detail.action !== "realtime-message") return;
 
-    if (state.mode !== "sound" && state.audio) {
-      state.audio.pause();
-      state.audio = null;
+    const message = detail.message || detail.messageData || {};
+    const currentUserId = String(
+      global.KSKSupabaseAuth?.getUser?.()?.id || ""
+    );
+
+    const senderId = String(
+      message.senderId ||
+      message.sender_id ||
+      message.userId ||
+      ""
+    );
+
+    if (!currentUserId || !senderId || senderId === currentUserId) {
+      return;
     }
 
-    notifyPreferenceChange();
+    const messageId = message.id;
+    if (!rememberEvent(`message:${messageId}`)) return;
 
-    return getSettings();
-  }
-
-  function setSound(sound) {
-    const value = String(sound || "");
-
-    if (!validSound(value)) {
-      throw new Error("छानिएको sound उपलब्ध छैन।");
+    if (state.mode === "sound") {
+      play("message");
+    } else if (state.mode === "vibration") {
+      vibrate();
     }
-
-    if (value === "custom" && !state.customBlob) {
-      throw new Error(
-        "पहिले आफ्नो sound फाइल अपलोड गर्नुहोस्।"
-      );
-    }
-
-    state.sound = value;
-
-    writeStorage(SOUND_KEY, value);
-
-    clearCustomUrl();
-    notifyPreferenceChange();
-
-    return getSettings();
-  }
-
-  async function removeCustomSound() {
-    try {
-      const db = await openDatabase();
-
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(DB_STORE, "readwrite");
-
-        tx.objectStore(DB_STORE).delete(CUSTOM_SOUND_ID);
-
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
-
-    } catch (error) {
-      console.warn(
-        "Saino custom sound could not be removed:",
-        error
-      );
-    }
-
-    state.customBlob = null;
-
-    if (state.sound === "custom") {
-      state.sound = "water-drop";
-    }
-
-    writeStorage(SOUND_KEY, state.sound);
-
-    clearCustomUrl();
-    notifyPreferenceChange();
-
-    return getSettings();
-  }
-
-  async function test() {
-    if (state.mode === "silent") return false;
-
-    await unlock();
-
-    if (state.mode === "vibration") {
-      return vibrate();
-    }
-
-    return play();
   }
 
   function onFirstInteraction() {
     unlock();
   }
 
-  state.mode = validMode(
-    readStorage(MODE_KEY, "sound")
-  );
+  state.mode = validMode(readStorage(MODE_KEY, "sound"));
 
-  const savedSound = readStorage(
-    SOUND_KEY,
-    "water-drop"
-  );
+  // Migrate the previous single-sound preference to Other Notifications.
+  const oldSound = readStorage("saino.notification.sound", "water-drop");
 
-  state.sound = validSound(savedSound)
-    ? savedSound
-    : "water-drop";
+  for (const category of CATEGORIES) {
+    const saved = readStorage(
+      soundKey(category),
+      category === "other" ? oldSound : "water-drop"
+    );
 
-  if (state.sound === "custom") {
-    readCustomSound();
+    state.sounds[category] = validSound(saved)
+      ? saved
+      : "water-drop";
   }
+
+  // Load each custom file independently.
+  readCustomSound("message");
+  readCustomSound("other");
 
   document.addEventListener(
     "pointerdown",
@@ -510,7 +559,12 @@
 
   global.addEventListener(
     "ksk:notification-cloud-change",
-    handleNotification
+    handleOtherNotification
+  );
+
+  global.addEventListener(
+    "ksk:messages-cloud-change",
+    handleIncomingMessage
   );
 
   global.SainoNotificationSound = Object.freeze({
@@ -520,8 +574,10 @@
     setCustomSound: persistCustomSound,
     removeCustomSound,
     unlock,
-    test,
-    playTest: test
+    preview,
+    play,
+    test: () => preview("other"),
+    playTest: () => preview("other")
   });
 
 })(window);
