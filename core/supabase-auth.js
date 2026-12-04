@@ -1320,62 +1320,107 @@
      INITIALIZE
   ======================================================= */
 
-  function initialize() {
-    if (initializationPromise) {
-      return initializationPromise;
+function initializeClient() {
+  if (client && session !== undefined) {
+    if (clientInitializationPromise === null) {
+      return Promise.resolve(client);
     }
+  }
 
-    ensureStyles();
-    observeSettings();
+  if (clientInitializationPromise) {
+    return clientInitializationPromise;
+  }
 
-    initializationPromise = (async () => {
-      try {
-        await initializeClient();
+  clientInitializationPromise = (async () => {
+    const sdk = await loadSDK();
 
-        renderPanel(false);
-
-        global.dispatchEvent(new CustomEvent(
-          "ksk:auth-ready",
-          {
-            detail: {
-              user: isAuthenticated() ? session.user : null,
-              recoveryMode
-            }
+    if (!client) {
+      client = sdk.createClient(
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY,
+        {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
           }
-        ));
+        }
+      );
 
-        if (recoveryMode) {
-          global.dispatchEvent(new CustomEvent(
-            "ksk:password-recovery"
-          ));
+      // Subscribe immediately after client creation.
+      // This prevents missing PASSWORD_RECOVERY during URL detection.
+      client.auth.onAuthStateChange((event, nextSession) => {
+        session = nextSession || null;
+
+        if (event === "PASSWORD_RECOVERY") {
+          recoveryMode = true;
+
+          global.setTimeout(() => {
+            global.dispatchEvent(new CustomEvent(
+              "ksk:password-recovery"
+            ));
+
+            dispatchAuthChange();
+          }, 0);
+
+          return;
         }
 
-        return true;
+        if (event === "SIGNED_OUT") {
+          recoveryMode = false;
+        }
 
-      } catch (error) {
-        console.error(
-          "Authentication initialization failed:",
-          error
-        );
+        if (session?.user && !isVerified(session.user)) {
+          session = null;
+          recoveryMode = false;
 
-        global.dispatchEvent(new CustomEvent(
-          "ksk:auth-ready",
-          {
-            detail: {
-              user: null,
-              error: getErrorMessage(error)
-            }
-          }
-        ));
+          global.setTimeout(() => {
+            client?.auth.signOut();
+          }, 0);
+        }
 
-        initializationPromise = null;
+        global.setTimeout(() => {
+          renderPanel(true);
+          dispatchAuthChange();
+        }, 0);
+      });
+    }
 
-        return false;
-      }
-    })();
+    // Listener is now active before session initialization is awaited.
+    const result = await client.auth.getSession();
 
-    return initializationPromise;
-  }
+    if (!result || typeof result !== "object") {
+      throw new Error(
+        "Supabase Session बाट मान्य उत्तर आएन। कृपया पेज Reload गर्नुहोस्।"
+      );
+    }
+
+    if (result.error) throw result.error;
+
+    if (!result.data || typeof result.data !== "object") {
+      throw new Error("Supabase Session विवरण उपलब्ध छैन।");
+    }
+
+    session = result.data.session || null;
+
+    if (session?.user && !isVerified(session.user)) {
+      await client.auth.signOut();
+      session = null;
+    }
+
+    return client;
+  })();
+
+  return clientInitializationPromise.catch(error => {
+    clientInitializationPromise = null;
+    client = null;
+    session = null;
+    recoveryMode = false;
+
+    throw error;
+  });
+}
+
 
   /* =======================================================
      PUBLIC API
