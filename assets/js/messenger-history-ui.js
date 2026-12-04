@@ -1,3 +1,4 @@
+
 /* Saino Messenger - Older Message History Pagination */
 (function (global) {
   "use strict";
@@ -230,6 +231,12 @@
 
       if (media) {
         article.appendChild(media);
+
+        /*
+         * messenger-media.js ले पनि message rows observe गर्छ।
+         * यहाँ Media थपिसकेपछि यो row पुनः decorate हुन नदिनु।
+         */
+        article.dataset.mediaDecorated = "true";
       }
     }
 
@@ -266,7 +273,7 @@
 
     button.textContent = t(
       "Load older messages",
-      "पुराना सन्देश लोड गर्नुहोस्"
+      "पुरानो सन्देश लोड गर्नुहोस्"
     );
 
     button.addEventListener("click", () => {
@@ -289,7 +296,7 @@
     state.button.textContent = loading
       ? t(
           "Loading older messages…",
-          "पुराना सन्देश लोड हुँदैछन्…"
+          "पुरानो सन्देश लोड हुँदैछन्…"
         )
       : t(
           "Load older messages",
@@ -668,19 +675,36 @@
   });
 
   global.addEventListener("ksk:messages-cloud-change", event => {
-    const action = event.detail?.action;
+    const detail = event.detail || {};
+    const action = detail.action;
 
-    if ([
+    if (![
       "message-sent",
       "message-edited",
       "message-deleted",
       "realtime-message"
     ].includes(action)) {
-      const host = messageHost();
+      return;
+    }
 
-      if (host) {
-        scheduleInitialize(host);
-      }
+    const changedConversationId = String(
+      detail.conversationId ||
+      detail.message?.conversationId ||
+      detail.message?.conversation_id ||
+      ""
+    );
+
+    if (
+      changedConversationId &&
+      changedConversationId !== activeConversationId
+    ) {
+      return;
+    }
+
+    const host = messageHost();
+
+    if (host) {
+      scheduleInitialize(host);
     }
   });
 
