@@ -13,21 +13,17 @@
 
   const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
-  const ALLOWED_MIME = new Set([
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-    "video/mp4",
-    "video/webm",
-    "application/pdf",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-  ]);
-
-  const ALLOWED_EXTENSIONS = new Set([
-    "jpg", "jpeg", "png", "webp", "gif",
-    "mp4", "webm", "pdf", "doc", "docx"
+  const MIME_BY_EXTENSION = new Map([
+    ["jpg", "image/jpeg"],
+    ["jpeg", "image/jpeg"],
+    ["png", "image/png"],
+    ["webp", "image/webp"],
+    ["gif", "image/gif"],
+    ["mp4", "video/mp4"],
+    ["webm", "video/webm"],
+    ["pdf", "application/pdf"],
+    ["doc", "application/msword"],
+    ["docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
   ]);
 
   let activeConversationId = "";
@@ -35,6 +31,7 @@
   let observer = null;
   let decorateTimer = null;
   let currentHost = null;
+  let decorationVersion = 0;
 
   const messenger = () => global.KSKSupabaseMessages;
 
@@ -42,16 +39,6 @@
     global.KSKLanguage?.getLanguage?.() === "en";
 
   const t = (en, ne) => isEnglish() ? en : ne;
-
-  function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    })[char]);
-  }
 
   function showToast(message, type = "success") {
     let host = document.querySelector(".saino-toast-container");
@@ -111,27 +98,47 @@
       );
     }
 
-    const mime = String(file.type || "").toLowerCase();
     const extension = fileExtension(file);
+    const expectedMime = MIME_BY_EXTENSION.get(extension);
+    const actualMime = String(file.type || "").toLowerCase();
 
-    const validMime =
-      ALLOWED_MIME.has(mime) ||
-      mime === "" ||
-      mime === "application/octet-stream";
+    const genericMime =
+      !actualMime ||
+      actualMime === "application/octet-stream";
 
-    const validExtension =
-      ALLOWED_EXTENSIONS.has(extension);
-
-    if (!validMime || !validExtension) {
+    if (
+      !expectedMime ||
+      (!genericMime && actualMime !== expectedMime)
+    ) {
       throw new Error(
         t(
-          "This file type is not supported. Choose an image, video, PDF or document.",
-          "यो फाइल प्रकार समर्थित छैन। फोटो, भिडियो, PDF वा Document छान्नुहोस्।"
+          "This file type is not supported. Choose a matching image, video, PDF or document file.",
+          "यो फाइल प्रकार समर्थित छैन। मिल्दो फोटो, भिडियो, PDF वा Document छान्नुहोस्।"
         )
       );
     }
 
-    return true;
+    /*
+     * Android file pickers may return an empty or generic MIME type.
+     * Infer the correct type from the validated extension.
+     */
+    if (genericMime) {
+      if (typeof File !== "function") {
+        throw new Error(
+          t(
+            "This device could not identify the file type.",
+            "यो उपकरणले फाइलको प्रकार पहिचान गर्न सकेन।"
+          )
+        );
+      }
+
+      return new File([file], file.name, {
+        type: expectedMime,
+        lastModified: file.lastModified
+      });
+    }
+
+    return file;
   }
 
   function getComposer() {
@@ -178,15 +185,10 @@
     input.tabIndex = -1;
 
     button.addEventListener("click", () => {
-      if (!uploading) {
-        input.click();
-      }
+      if (!uploading) input.click();
     });
 
-    input.addEventListener(
-      "change",
-      handleFileSelection
-    );
+    input.addEventListener("change", handleFileSelection);
 
     form.insertBefore(button, form.firstChild);
     form.appendChild(input);
@@ -194,12 +196,12 @@
 
   async function handleFileSelection(event) {
     const input = event.currentTarget;
-    const file = input.files?.[0];
+    const selectedFile = input.files?.[0];
 
-    if (!file) return;
+    if (!selectedFile) return;
 
     try {
-      validateFile(file);
+      const file = validateFile(selectedFile);
 
       if (!activeConversationId) {
         throw new Error(
@@ -210,6 +212,7 @@
         );
       }
 
+      const conversationId = activeConversationId;
       const service = messenger();
 
       if (typeof service?.uploadMedia !== "function") {
@@ -230,7 +233,7 @@
       );
 
       const result = await service.uploadMedia(
-        activeConversationId,
+        conversationId,
         file
       );
 
@@ -251,7 +254,9 @@
         )
       );
 
-      scheduleDecorate();
+      if (conversationId === activeConversationId) {
+        scheduleDecorate();
+      }
 
     } catch (error) {
       showToast(
@@ -287,9 +292,7 @@
   function formatFileSize(size) {
     const value = Number(size) || 0;
 
-    if (value < 1024) {
-      return `${value} B`;
-    }
+    if (value < 1024) return `${value} B`;
 
     if (value < 1024 * 1024) {
       return `${(value / 1024).toFixed(1)} KB`;
@@ -345,21 +348,10 @@
       return unavailable;
     }
 
-    const type = String(
-      message.type || ""
-    ).toLowerCase();
-
-    const mime = String(
-      message.mediaMime || ""
-    ).toLowerCase();
-
-    const name = String(
-      message.mediaName || "Attachment"
-    );
-
-    const size = formatFileSize(
-      message.mediaSize
-    );
+    const type = String(message.type || "").toLowerCase();
+    const mime = String(message.mediaMime || "").toLowerCase();
+    const name = String(message.mediaName || "Attachment");
+    const size = formatFileSize(message.mediaSize);
 
     if (type === "image" || mime.startsWith("image/")) {
       const link = document.createElement("a");
@@ -379,7 +371,6 @@
       image.referrerPolicy = "no-referrer";
 
       link.appendChild(image);
-
       return link;
     }
 
@@ -426,49 +417,47 @@
   }
 
   async function decorateMessages(host, conversationId) {
-    if (!host || !conversationId || !host.isConnected) {
-      return;
-    }
+    if (!host || !conversationId || !host.isConnected) return;
 
     const service = messenger();
 
-    if (!service?.getMessages || !service?.getMediaUrl) {
-      return;
-    }
+    if (!service?.getMessages || !service?.getMediaUrl) return;
+
+    const version = ++decorationVersion;
 
     const result = await service.getMessages(
       conversationId,
       { limit: 50 }
     );
 
-    if (!result?.ok || !Array.isArray(result.data)) {
-      return;
-    }
-
     if (
+      version !== decorationVersion ||
+      !result?.ok ||
+      !Array.isArray(result.data) ||
       !host.isConnected ||
+      host !== document.querySelector(".saino-messages") ||
       conversationId !== activeConversationId
     ) {
       return;
     }
 
-    const messages = result.data;
+    const messagesById = new Map(
+      result.data.map(message => [String(message.id), message])
+    );
 
     const rows = [
       ...host.querySelectorAll(".saino-message-row")
     ];
 
-    const offset = Math.max(
-      0,
-      messages.length - rows.length
-    );
-
-    for (let index = 0; index < rows.length; index += 1) {
-      const message = messages[offset + index];
-
-      const article = rows[index].querySelector(
-        ".saino-message"
+    for (const row of rows) {
+      const messageId = String(
+        row.dataset.sainoMessageId ||
+        row.dataset.messageId ||
+        ""
       );
+
+      const message = messagesById.get(messageId);
+      const article = row.querySelector(".saino-message");
 
       if (
         !message ||
@@ -478,36 +467,36 @@
         continue;
       }
 
-      article.dataset.mediaDecorated = "true";
-
       if (
         message.deletedAt ||
         message.deletedForEveryone ||
         !message.mediaPath
       ) {
+        article.dataset.mediaDecorated = "true";
         continue;
       }
 
       const content = await createMediaElement(message);
 
-      if (!article.isConnected) {
-        continue;
+      if (
+        version !== decorationVersion ||
+        !article.isConnected ||
+        host !== document.querySelector(".saino-messages") ||
+        conversationId !== activeConversationId
+      ) {
+        return;
       }
+
+      article.dataset.mediaDecorated = "true";
 
       const textNode = article.querySelector(
         ".saino-message-text"
       );
 
       if (textNode) {
-        textNode.insertAdjacentElement(
-          "afterend",
-          content
-        );
+        textNode.insertAdjacentElement("afterend", content);
       } else {
-        article.insertBefore(
-          content,
-          article.firstChild
-        );
+        article.insertBefore(content, article.firstChild);
       }
     }
   }
@@ -520,51 +509,33 @@
     decorateTimer = global.setTimeout(() => {
       decorateTimer = null;
 
-      const host = document.querySelector(
-        ".saino-messages"
-      );
+      const host = document.querySelector(".saino-messages");
+      const conversationId = activeConversationId;
 
-      if (!host || !activeConversationId) {
-        return;
-      }
+      if (!host || !conversationId) return;
 
-      decorateMessages(
-        host,
-        activeConversationId
-      ).catch(error => {
-        console.warn(
-          "Saino media render failed:",
-          error
-        );
+      decorateMessages(host, conversationId).catch(error => {
+        console.warn("Saino media render failed:", error);
       });
-
     }, 180);
   }
 
   function observeMessages() {
-    const host = document.querySelector(
-      ".saino-messages"
-    );
+    const host = document.querySelector(".saino-messages");
 
     if (!host) {
       currentHost = null;
 
-      if (observer) {
-        observer.disconnect();
-      }
+      if (observer) observer.disconnect();
 
       return;
     }
 
-    if (host === currentHost) {
-      return;
-    }
+    if (host === currentHost) return;
 
     currentHost = host;
 
-    if (observer) {
-      observer.disconnect();
-    }
+    if (observer) observer.disconnect();
 
     observer = new MutationObserver(() => {
       scheduleDecorate();
@@ -578,13 +549,32 @@
     scheduleDecorate();
   }
 
-  function onAppReady(event) {
-    activeConversationId = String(
-      event.detail?.conversation?.id || ""
-    );
+  function setActiveConversation(conversation) {
+    const nextId = String(conversation?.id || "");
+
+    if (nextId !== activeConversationId) {
+      activeConversationId = nextId;
+      decorationVersion++;
+
+      if (decorateTimer) {
+        global.clearTimeout(decorateTimer);
+        decorateTimer = null;
+      }
+
+      currentHost = null;
+
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+    }
 
     ensureComposerControls();
     observeMessages();
+  }
+
+  function onAppReady(event) {
+    setActiveConversation(event.detail?.conversation);
   }
 
   function init() {
@@ -594,17 +584,41 @@
     );
 
     global.addEventListener(
+      "saino:conversation-select",
+      event => {
+        setActiveConversation(event.detail?.conversation);
+      }
+    );
+
+    global.addEventListener(
       "ksk:messages-cloud-change",
       event => {
-        const action = event.detail?.action;
+        const detail = event.detail || {};
+        const action = detail.action;
+
+        if (![
+          "message-sent",
+          "realtime-message"
+        ].includes(action)) return;
+
+        const message =
+          detail.message ||
+          detail.messageData ||
+          null;
+
+        const changedConversationId = String(
+          detail.conversationId ||
+          message?.conversationId ||
+          message?.conversation_id ||
+          ""
+        );
 
         if (
-          activeConversationId &&
-          [
-            "message-sent",
-            "realtime-message"
-          ].includes(action)
-        ) {
+          changedConversationId &&
+          changedConversationId !== activeConversationId
+        ) return;
+
+        if (activeConversationId) {
           scheduleDecorate();
         }
       }
