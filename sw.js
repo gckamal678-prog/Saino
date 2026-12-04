@@ -40,69 +40,98 @@ function safeNotificationUrl(value) {
   }
 }
 
+async function hasVisibleAppWindow() {
+  try {
+    const windows = await self.clients.matchAll({
+      type: "window",
+      includeUncontrolled: true
+    });
+
+    return windows.some(client => {
+      try {
+        return (
+          new URL(client.url).origin === self.location.origin &&
+          client.visibilityState === "visible"
+        );
+      } catch (_) {
+        return false;
+      }
+    });
+  } catch (error) {
+    console.warn("Saino: Could not check visible app windows:", error);
+    return false;
+  }
+}
+
 self.addEventListener("push", event => {
-  const payload = parsePushPayload(event);
-
-  const title = String(
-    payload.title ||
-    payload.notification?.title ||
-    APP_NAME
-  ).slice(0, 100);
-
-  const body = String(
-    payload.body ||
-    payload.text ||
-    payload.notification?.body ||
-    "तपाईंलाई नयाँ सूचना आएको छ।"
-  ).slice(0, 240);
-
-  const targetUrl = safeNotificationUrl(
-    payload.url ||
-    payload.data?.url ||
-    payload.notification?.data?.url ||
-    "/"
-  );
-
-  const tag = String(
-    payload.tag ||
-    payload.data?.tag ||
-    payload.notification?.tag ||
-    "saino-notification"
-  ).slice(0, 120);
-
-  const options = {
-    body,
-    icon: payload.icon || DEFAULT_ICON,
-    badge: payload.badge || DEFAULT_BADGE,
-    tag,
-    renotify: false,
-    timestamp: Date.now(),
-    data: {
-      url: targetUrl,
-      notificationId:
-        payload.notificationId ||
-        payload.data?.notificationId ||
-        null
+  event.waitUntil((async () => {
+    // एप खुला र देखिइरहेको छ भने Realtime ले foreground alert सम्हाल्छ।
+    // System notification थप्दा दोहोरो आवाज आउन सक्छ।
+    if (await hasVisibleAppWindow()) {
+      return;
     }
-  };
 
-  if (Array.isArray(payload.vibrate)) {
-    options.vibrate = payload.vibrate
-      .slice(0, 8)
-      .map(value =>
-        Math.max(0, Math.min(1000, Number(value) || 0))
-      );
-  } else {
-    options.vibrate = [180, 80, 180];
-  }
+    const payload = parsePushPayload(event);
 
-  if (payload.requireInteraction === true) {
-    options.requireInteraction = true;
-  }
+    const title = String(
+      payload.title ||
+      payload.notification?.title ||
+      APP_NAME
+    ).slice(0, 100);
 
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  );
+    const body = String(
+      payload.body ||
+      payload.text ||
+      payload.notification?.body ||
+      "तपाईंलाई नयाँ सूचना आएको छ।"
+    ).slice(0, 240);
+
+    const targetUrl = safeNotificationUrl(
+      payload.url ||
+      payload.data?.url ||
+      payload.notification?.data?.url ||
+      "/"
+    );
+
+    const tag = String(
+      payload.tag ||
+      payload.data?.tag ||
+      payload.notification?.tag ||
+      "saino-notification"
+    ).slice(0, 120);
+
+    const options = {
+      body,
+      icon: payload.icon || DEFAULT_ICON,
+      badge: payload.badge || DEFAULT_BADGE,
+      tag,
+      renotify: false,
+      timestamp: Date.now(),
+      data: {
+        url: targetUrl,
+        notificationId:
+          payload.notificationId ||
+          payload.data?.notificationId ||
+          null
+      }
+    };
+
+    if (Array.isArray(payload.vibrate)) {
+      options.vibrate = payload.vibrate
+        .slice(0, 8)
+        .map(value =>
+          Math.max(0, Math.min(1000, Number(value) || 0))
+        );
+    } else {
+      options.vibrate = [180, 80, 180];
+    }
+
+    if (payload.requireInteraction === true) {
+      options.requireInteraction = true;
+    }
+
+    await self.registration.showNotification(title, options);
+  })());
 });
 
 self.addEventListener("notificationclick", event => {
