@@ -819,18 +819,14 @@
   }
 
   function handleConversation(event) {
-    const conversation = event.detail?.conversation;
+  const conversation = event.detail?.conversation;
 
-    if (conversation?.id) {
-      conversationId = String(conversation.id);
-    }
-
-    const user = auth()?.getUser?.();
-    if (user?.id) userId = user.id;
-
-    syncHost();
+  if (conversation?.id) {
+    conversationId = String(conversation.id);
   }
 
+  syncHost();
+}
   function observeRoot() {
     const root = document.getElementById("saino-app");
     if (!root) return;
