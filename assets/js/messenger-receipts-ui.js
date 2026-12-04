@@ -1,8 +1,8 @@
 
 /*
  * SAINO — MESSAGE DELIVERY & READ RECEIPTS
- * Uses existing message_receipts table and messenger APIs.
- * No database migration is required.
+ * Matches visible messages by ID, including paginated history.
+ * Uses the existing message_receipts table and messenger APIs.
  */
 (function (global) {
   "use strict";
@@ -21,8 +21,11 @@
   const t = (en, ne) => isEnglish() ? en : ne;
 
   function getHost() {
+    const id = activeConversation?.id;
+    if (!id) return null;
+
     return document.querySelector(
-      `.saino-conversation [data-saino-messages="${CSS.escape(activeConversation?.id || "")}"]`
+      `.saino-conversation .saino-messages[data-saino-messages="${CSS.escape(id)}"]`
     );
   }
 
@@ -53,11 +56,11 @@
 
   function getReceiptState(rows, messageId, recipients) {
     const relevant = rows.filter(
-      row => row.message_id === messageId
+      row => String(row.message_id) === String(messageId)
     );
 
     const byUser = new Map(
-      relevant.map(row => [row.user_id, row])
+      relevant.map(row => [String(row.user_id), row])
     );
 
     if (!recipients.length) {
@@ -110,32 +113,26 @@
     };
   }
 
-  function applyStatus(row, message, state) {
-    let element = row.querySelector(
-      ":scope .saino-message-status"
-    );
+  function applyStatus(row, messageId, state) {
+    let element = row.querySelector(".saino-message-status");
 
     if (!element) {
+      const meta = row.querySelector(".saino-message-meta");
+      if (!meta) return;
+
       element = document.createElement("span");
       element.className = "saino-message-status";
       element.setAttribute("aria-live", "polite");
-
-      row.querySelector(".saino-message-meta")
-        ?.appendChild(element);
+      meta.appendChild(element);
     }
 
-    if (!element) return;
-
     element.dataset.state = state.state;
-    element.dataset.messageId = message.id;
+    element.dataset.messageId = messageId;
 
     element.textContent =
       state.state === "sent" ? "✓" : "✓✓";
 
-    const label = receiptLabel(
-      state.state,
-      state.total
-    );
+    const label = receiptLabel(state.state, state.total);
 
     const details =
       activeConversation?.type === "group" && state.total
@@ -143,11 +140,7 @@
         : "";
 
     element.title = label + details;
-
-    element.setAttribute(
-      "aria-label",
-      label + details
-    );
+    element.setAttribute("aria-label", label + details);
   }
 
   async function syncReceipts() {
@@ -158,96 +151,75 @@
     if (
       !conversation?.id ||
       !host ||
-      !service?.getMessages
-    ) return;
-
-    const token = ++requestToken;
-
-    const result = await service.getMessages(
-      conversation.id,
-      { limit: 50 }
-    );
-
-    if (
-      token !== requestToken ||
-      !result?.ok ||
-      !Array.isArray(result.data)
-    ) return;
-
-    const rows = Array.from(
-      host.querySelectorAll(".saino-message-row")
-    );
-
-    const messages = result.data;
-
-    if (!rows.length || rows.length !== messages.length) {
+      !service ||
+      !auth()?.getClient
+    ) {
       return;
     }
 
-    const outgoing = [];
+    const token = ++requestToken;
 
-    messages.forEach((message, index) => {
-      const row = rows[index];
+    /*
+     * Use the message IDs actually present in the DOM.
+     * This works with older paginated messages too.
+     */
+    const outgoingRows = Array.from(
+      host.querySelectorAll(
+        '.saino-message-row[data-message-from-me="true"][data-message-id]'
+      )
+    );
 
-      if (!row || !message?.id) return;
-
-      row.dataset.messageId = message.id;
-
-      if (message.fromMe) {
-        outgoing.push(message);
-      } else {
-        row.querySelector(
-          ".saino-message-status"
-        )?.remove();
-      }
-    });
+    const outgoing = outgoingRows
+      .map(row => ({
+        row,
+        id: String(row.dataset.messageId || "")
+      }))
+      .filter(item => item.id);
 
     if (!outgoing.length) return;
 
-    const client = auth()?.getClient?.();
-
+    const client = auth().getClient?.();
     if (!client) return;
 
-    const ids = outgoing.map(message => message.id);
+    const ids = [...new Set(outgoing.map(item => item.id))];
 
     const { data, error } = await client
       .from("message_receipts")
       .select("message_id,user_id,delivered_at,read_at")
       .in("message_id", ids);
 
-    if (token !== requestToken || error) {
-      if (error) {
-        console.warn(
-          "Saino receipt load:",
-          error.message
-        );
-      }
+    if (
+      token !== requestToken ||
+      conversation.id !== activeConversation?.id
+    ) {
+      return;
+    }
 
+    if (error) {
+      console.warn("Saino receipt load:", error.message);
       return;
     }
 
     const receipts = Array.isArray(data) ? data : [];
 
     const recipients = (
-      conversation.members || []
+      Array.isArray(conversation.members)
+        ? conversation.members
+        : []
     )
-      .map(member => String(member?.id || ""))
+      .map(member => String(member?.id || "").trim())
       .filter(id => id && id !== currentUserId);
 
-    outgoing.forEach(message => {
-      const row = rows.find(
-        item => item.dataset.messageId === message.id
-      );
-
-      if (!row) return;
+    outgoing.forEach(({ row, id }) => {
+      if (!row.isConnected) return;
 
       const state = getReceiptState(
         receipts,
-        message.id,
+        id,
         recipients
       );
 
-      applyStatus(row, message, state);
+      applyStatus(row, id, state);
     });
   }
 
@@ -268,14 +240,14 @@
   function observeMessages() {
     if (observer) {
       observer.disconnect();
+      observer = null;
     }
 
     const root = document.getElementById("saino-app");
 
-    if (
-      !root ||
-      typeof MutationObserver === "undefined"
-    ) return;
+    if (!root || typeof MutationObserver === "undefined") {
+      return;
+    }
 
     observer = new MutationObserver(records => {
       const changed = records.some(record => {
@@ -322,7 +294,9 @@
       !row?.conversation_id ||
       !currentUserId ||
       row.sender_id === currentUserId
-    ) return;
+    ) {
+      return;
+    }
 
     const service = messenger();
 
@@ -340,17 +314,60 @@
     }
   }
 
-  function onAppReady(event) {
-    activeConversation =
-      event.detail?.conversation || null;
+  function setConversation(conversation, user) {
+    activeConversation = conversation || null;
 
-    currentUserId = String(
-      event.detail?.user?.id || ""
-    );
+    if (user?.id) {
+      currentUserId = String(user.id);
+    } else {
+      currentUserId = String(
+        auth()?.getUser?.()?.id || ""
+      );
+    }
 
     requestToken++;
+    scheduleSync();
+  }
+
+  function onAppReady(event) {
+    setConversation(
+      event.detail?.conversation || null,
+      event.detail?.user || null
+    );
 
     observeMessages();
+  }
+
+  function onConversationSelect(event) {
+    const conversation = event.detail?.conversation;
+    if (!conversation) return;
+
+    setConversation(conversation, null);
+  }
+
+  function onAuthChange(event) {
+    const user = event.detail?.user || null;
+
+    if (!user?.id) {
+      activeConversation = null;
+      currentUserId = "";
+      requestToken++;
+
+      if (scheduled !== null) {
+        global.clearTimeout(scheduled);
+        scheduled = null;
+      }
+
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+
+      return;
+    }
+
+    currentUserId = String(user.id);
+    requestToken++;
     scheduleSync();
   }
 
@@ -361,31 +378,24 @@
     );
 
     global.addEventListener(
-      "ksk:auth-change",
-      event => {
-        if (!event.detail?.user) {
-          activeConversation = null;
-          currentUserId = "";
-          requestToken++;
+      "saino:conversation-select",
+      onConversationSelect
+    );
 
-          if (observer) {
-            observer.disconnect();
-          }
-        }
-      }
+    global.addEventListener(
+      "ksk:auth-change",
+      onAuthChange
     );
 
     global.addEventListener(
       "ksk:messages-cloud-change",
       event => {
-        const action = event.detail?.action;
+        const detail = event.detail || {};
+        const action = detail.action;
 
         if (action === "realtime-message") {
           handleRealtimeMessage(event).catch(error => {
-            console.warn(
-              "Saino delivery receipt:",
-              error
-            );
+            console.warn("Saino delivery receipt:", error);
           });
         }
 
@@ -401,11 +411,6 @@
           scheduleSync();
         }
       }
-    );
-
-    global.addEventListener(
-      "saino:conversation-select",
-      scheduleSync
     );
   }
 
