@@ -395,89 +395,184 @@
   }
 
   function renderNotifications(node) {
-    const supported = Boolean(
-      pushStatus?.ok &&
-      pushStatus.data &&
-      pushStatus.data.subscribed !== undefined
-    );
+  const soundApi = global.SainoNotificationSound;
+  const soundSettings = soundApi?.getSettings?.() || {
+    mode: "sound",
+    sound: "water-drop",
+    customSoundAvailable: false
+  };
 
-    const subscribed = Boolean(pushStatus?.data?.subscribed);
-    const permission = pushStatus?.data?.permission || "unknown";
+  const soundOptions = [
+    { id: "water-drop", label: "Water Drop" },
+    { id: "whistle", label: "Whistle" },
+    { id: "eagle", label: "Eagle" },
+    { id: "oh-no", label: "Oh No" }
+  ];
 
-    node.innerHTML = `
-      <section class="saino-settings-section">
-        <h3>${tr("Push notifications", "Push सूचनाहरू")}</h3>
+  const showCustom =
+    soundSettings.customSoundAvailable ||
+    soundSettings.sound === "custom";
 
-        <p class="saino-settings-description">
-          ${tr(
-            "Receive notifications from Saino when browser Push is configured.",
-            "ब्राउजर Push सुविधा जडान भएको अवस्थामा Saino का सूचनाहरू प्राप्त गर्नुहोस्।"
-          )}
-        </p>
+  const supported = Boolean(
+    pushStatus?.ok &&
+    pushStatus.data &&
+    pushStatus.data.subscribed !== undefined
+  );
 
-        ${
-          !supported
-            ? `
-              <div class="saino-settings-notice">
-                ${esc(
-                  pushStatus?.message ||
-                  tr(
-                    "Push notifications are not available.",
-                    "Push सूचना अहिले उपलब्ध छैन।"
-                  )
-                )}
-              </div>
-            `
-            : `
-              <div class="saino-settings-row">
-                <div>
-                  <strong>
-                    ${tr("Browser notifications", "ब्राउजर सूचना")}
-                  </strong>
+  const subscribed = Boolean(pushStatus?.data?.subscribed);
+  const permission = pushStatus?.data?.permission || "unknown";
 
-                  <p>
-                    ${
-                      subscribed
-                        ? tr("Enabled", "चालु छ")
-                        : tr("Disabled", "बन्द छ")
-                    }
-                  </p>
-                </div>
+  node.innerHTML = `
+    <section class="saino-settings-section">
+      <h3>${tr("Push notifications", "Push सूचनाहरू")}</h3>
 
-                <button
-                  type="button"
-                  class="saino-settings-primary"
-                  data-settings-action="toggle-push"
-                  ${busy ? "disabled" : ""}
-                >
+      <p class="saino-settings-description">
+        ${tr(
+          "Receive notifications from Saino when browser Push is configured.",
+          "ब्राउजर Push सुविधा जडान भएको अवस्थामा Saino का सूचनाहरू प्राप्त गर्नुहोस्।"
+        )}
+      </p>
+
+      ${
+        !supported
+          ? `
+            <div class="saino-settings-notice">
+              ${esc(
+                pushStatus?.message ||
+                tr(
+                  "Push notifications are not available.",
+                  "Push सूचना अहिले उपलब्ध छैन।"
+                )
+              )}
+            </div>
+          `
+          : `
+            <div class="saino-settings-row">
+              <div>
+                <strong>
+                  ${tr("Browser notifications", "ब्राउजर सूचना")}
+                </strong>
+                <p>
                   ${
                     subscribed
-                      ? tr("Turn off", "बन्द गर्नुहोस्")
-                      : tr("Turn on", "चालु गर्नुहोस्")
+                      ? tr("Enabled", "चालु छ")
+                      : tr("Disabled", "बन्द छ")
                   }
-                </button>
+                </p>
               </div>
 
-              <p class="saino-settings-hint">
-                ${tr("Browser permission:", "ब्राउजर अनुमति:")}
-                ${esc(permission)}
-              </p>
-            `
-        }
-      </section>
+              <button
+                type="button"
+                class="saino-settings-primary"
+                data-settings-action="toggle-push"
+                ${busy ? "disabled" : ""}
+              >
+                ${
+                  subscribed
+                    ? tr("Turn off", "बन्द गर्नुहोस्")
+                    : tr("Turn on", "चालु गर्नुहोस्")
+                }
+              </button>
+            </div>
 
-      <section class="saino-settings-section">
-        <h3>${tr("In-app notifications", "एपभित्रका सूचनाहरू")}</h3>
+            <p class="saino-settings-hint">
+              ${tr("Browser permission:", "ब्राउजर अनुमति:")}
+              ${esc(permission)}
+            </p>
+          `
+      }
+    </section>
 
-        <p class="saino-settings-description">
-          ${tr(
-            "Saino's notification panel remains available inside the app.",
-            "Saino भित्रको सूचना प्यानल एपमा उपलब्ध रहन्छ।"
-          )}
-        </p>
-      </section>
-    `;
-  }
+    <section class="saino-settings-section">
+      <h3>${tr("Notification sound", "सूचनाको आवाज")}</h3>
+
+      <label class="saino-settings-field">
+        <span>${tr("Alert style", "सूचनाको शैली")}</span>
+        <select data-settings-sound-mode ${soundApi ? "" : "disabled"}>
+          <option value="sound" ${soundSettings.mode === "sound" ? "selected" : ""}>
+            ${tr("Sound", "आवाज")}
+          </option>
+          <option value="vibration" ${soundSettings.mode === "vibration" ? "selected" : ""}>
+            ${tr("Vibration", "कम्पन")}
+          </option>
+          <option value="silent" ${soundSettings.mode === "silent" ? "selected" : ""}>
+            ${tr("Silent", "मौन")}
+          </option>
+        </select>
+      </label>
+
+      <label class="saino-settings-field">
+        <span>${tr("Choose sound", "आवाज छान्नुहोस्")}</span>
+        <select
+          data-settings-sound
+          ${soundApi && soundSettings.mode === "sound" ? "" : "disabled"}
+        >
+          ${soundOptions.map(option => `
+            <option
+              value="${option.id}"
+              ${soundSettings.sound === option.id ? "selected" : ""}
+            >
+              ${esc(option.label)}
+            </option>
+          `).join("")}
+
+          ${
+            showCustom
+              ? `
+                <option value="custom" ${soundSettings.sound === "custom" ? "selected" : ""}>
+                  ${tr("My custom sound", "मेरो आफ्नै आवाज")}
+                </option>
+              `
+              : ""
+          }
+        </select>
+      </label>
+
+      <label class="saino-settings-field">
+        <span>${tr("Upload your own sound", "आफ्नो आवाज राख्नुहोस्")}</span>
+        <input
+          type="file"
+          accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm,.flac"
+          data-settings-custom-sound
+          ${soundApi ? "" : "disabled"}
+        >
+      </label>
+
+      <div class="saino-settings-row">
+        <div>
+          <strong>${tr("Test selected sound", "छानिएको आवाज परीक्षण")}</strong>
+          <p>${tr("Plays while Saino is open.", "Saino खुला हुँदा आवाज बज्छ।")}</p>
+        </div>
+
+        <button
+          type="button"
+          class="saino-settings-primary"
+          data-settings-action="test-notification-sound"
+          ${soundApi && soundSettings.mode !== "silent" ? "" : "disabled"}
+        >
+          ${tr("Test", "परीक्षण")}
+        </button>
+      </div>
+
+      <p class="saino-settings-hint">
+        ${tr(
+          "Custom sound is saved on this device. When the app is closed, Android/browser controls the system notification sound.",
+          "आफ्नो आवाज यही डिभाइसमा सुरक्षित हुन्छ। एप बन्द हुँदा सिस्टम सूचनाको आवाज Android/ब्राउजरले नियन्त्रण गर्छ।"
+        )}
+      </p>
+    </section>
+
+    <section class="saino-settings-section">
+      <h3>${tr("In-app notifications", "एपभित्रका सूचनाहरू")}</h3>
+      <p class="saino-settings-description">
+        ${tr(
+          "Saino's notification panel remains available inside the app.",
+          "Saino भित्रको सूचना प्यानल एपमा उपलब्ध रहन्छ।"
+        )}
+      </p>
+    </section>
+  `;
+}
 
   function renderChat(node) {
     const enabled = settings.chat.enterToSend === true;
@@ -1190,6 +1285,114 @@
     }
   }
 
+async function handleSoundSettingsChange(event) {
+  const modeInput = event.target.closest(
+    "[data-settings-sound-mode]"
+  );
+
+  if (modeInput) {
+    try {
+      global.SainoNotificationSound?.setMode(modeInput.value);
+      notify(tr(
+        "Notification preference saved.",
+        "सूचना प्राथमिकता सुरक्षित भयो।"
+      ));
+      render();
+    } catch (error) {
+      notify(error?.message || "Could not save preference.", "error");
+    }
+    return;
+  }
+
+  const soundInput = event.target.closest(
+    "[data-settings-sound]"
+  );
+
+  if (soundInput) {
+    try {
+      global.SainoNotificationSound?.setSound(soundInput.value);
+      notify(tr(
+        "Notification sound saved.",
+        "सूचनाको आवाज सुरक्षित भयो।"
+      ));
+      render();
+    } catch (error) {
+      notify(error?.message || "Could not save sound.", "error");
+      render();
+    }
+    return;
+  }
+
+  const fileInput = event.target.closest(
+    "[data-settings-custom-sound]"
+  );
+
+  if (fileInput) {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+
+    fileInput.disabled = true;
+
+    try {
+      await global.SainoNotificationSound.setCustomSound(file);
+
+      notify(tr(
+        "Your custom sound was saved on this device.",
+        "तपाईंको आफ्नै आवाज यही डिभाइसमा सुरक्षित भयो।"
+      ));
+
+      render();
+    } catch (error) {
+      notify(
+        error?.message || tr(
+          "Could not save custom sound.",
+          "आफ्नो आवाज सुरक्षित भएन।"
+        ),
+        "error"
+      );
+
+      fileInput.disabled = false;
+      fileInput.value = "";
+    }
+  }
+}
+
+function handleSoundTestClick(event) {
+  const button = event.target.closest(
+    '[data-settings-action="test-notification-sound"]'
+  );
+
+  if (!button) return;
+
+  const soundApi = global.SainoNotificationSound;
+
+  if (!soundApi?.test) {
+    notify(tr(
+      "Sound service is unavailable.",
+      "आवाज सेवा उपलब्ध छैन।"
+    ), "error");
+    return;
+  }
+
+  button.disabled = true;
+
+  Promise.resolve(soundApi.test())
+    .then(played => {
+      if (!played) {
+        notify(tr(
+          "Sound could not play. Check your sound mode and file.",
+          "आवाज बजेन। आवाजको शैली र फाइल जाँच्नुहोस्।"
+        ), "error");
+      }
+    })
+    .catch(error => {
+      notify(error?.message || "Sound test failed.", "error");
+    })
+    .finally(() => {
+      if (button.isConnected) button.disabled = false;
+    });
+}
+  
   function handleDocumentClick(event) {
     const overlay = root();
 
