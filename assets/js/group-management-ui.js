@@ -1090,6 +1090,7 @@
     }
   }
 
+
   async function leaveGroup() {
     if (busy || !activeGroup) return;
 
@@ -1126,13 +1127,29 @@
       return;
     }
 
+    const groupId = String(activeGroup.id);
+    const activeConversation =
+      global.SainoApp?.getActiveConversation?.();
+
+    const wasOpenInMainChat =
+      String(activeConversation?.id || "") === groupId;
+
     busy = true;
     render();
 
     try {
-      const result = await messages().leaveGroup(
-        activeGroup.id
-      );
+      const api = messages();
+
+      if (typeof api?.leaveGroup !== "function") {
+        throw new Error(
+          t(
+            "Group leave service is unavailable.",
+            "समूह छोड्ने सेवा उपलब्ध छैन।"
+          )
+        );
+      }
+
+      const result = await api.leaveGroup(groupId);
 
       if (!result?.ok) {
         throw new Error(
@@ -1144,8 +1161,22 @@
         );
       }
 
+      /*
+       * If this group is currently open in the main chat,
+       * return the app to the chat list after successful leave.
+       */
+      if (wasOpenInMainChat) {
+        const backButton = root()?.querySelector(
+          '[data-action="back-to-chats"]'
+        );
+
+        backButton?.click();
+      }
+
       activeGroup = null;
       view = "list";
+      memberMenu = "";
+      ownershipTarget = "";
 
       notice = t(
         "You left the group.",
@@ -1171,6 +1202,7 @@
       render();
     }
   }
+
 
   document.addEventListener("click", async event => {
     if (event.target.closest("[data-saino-groups-tab]")) {
