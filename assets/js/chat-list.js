@@ -589,8 +589,9 @@
     }
   );
 
+
   /* -------------------------------------------------------
-     MESSAGE EVENTS — UNCHANGED
+     MESSAGE & GROUP EVENTS
   ------------------------------------------------------- */
 
   global.addEventListener(
@@ -602,11 +603,12 @@
         "message-deleted",
         "realtime-message",
         "conversation-created",
-        "group-created"
+        "group-created",
+        "group-members-changed"
       ];
 
       if (actions.includes(event.detail?.action)) {
-        refresh();
+        scheduleRefresh();
       }
     }
   );
