@@ -492,7 +492,7 @@
         });
   }
 
-  function renderMessages(messages, conversationId) {
+  function renderMessages(messages, conversationId, scrollState = null) {
     const host = root()?.querySelector(
       `[data-saino-messages="${CSS.escape(conversationId)}"]`
     );
@@ -546,61 +546,143 @@
       `;
     }).join("");
 
-    /* नयाँ मेसेज तल देखाउने; smooth auto-scroll नगर्ने। */
-    host.scrollTop = host.scrollHeight;
+    /*
+     * Initial conversation load starts at the newest message.
+     * On refresh, preserve the reader's position unless they were
+     * already near the bottom and expect to follow new messages.
+     */
+    if (!scrollState?.preserve || scrollState.wasNearBottom) {
+      host.scrollTop = host.scrollHeight;
+    } else {
+      host.scrollTop = scrollState.scrollTop;
+    }
   }
 
   /* LOAD MESSAGE HISTORY */
 
   async function loadMessages(conversationId) {
+    const id = String(conversationId || "");
     const service = messenger();
 
     const host = root()?.querySelector(
-      `[data-saino-messages="${CSS.escape(conversationId)}"]`
+      `[data-saino-messages="${CSS.escape(id)}"]`
     );
 
     if (!host || !service?.getMessages) return;
 
     const token = ++messageLoadToken;
-
-    host.innerHTML = `
-      <div class="saino-empty-state">
-        <p>${escapeHTML(t("loading", "Loading…", "लोड हुँदैछ…"))}</p>
-      </div>
-    `;
-
-    const result = await service.getMessages(
-      conversationId,
-      { limit: 50 }
+    const existingRows = host.querySelectorAll(
+      ":scope > .saino-message-row"
     );
+    const hasExistingMessages = existingRows.length > 0;
 
-    if (token !== messageLoadToken) return;
+    const scrollState = hasExistingMessages
+      ? {
+          preserve: true,
+          scrollTop: host.scrollTop,
+          wasNearBottom:
+            host.scrollHeight - host.scrollTop - host.clientHeight <= 80
+        }
+      : { preserve: false };
 
-    if (!result?.ok) {
+    // Keep current messages visible during background refreshes.
+    if (!hasExistingMessages) {
       host.innerHTML = `
         <div class="saino-empty-state">
-          <p>${escapeHTML(result?.message || t(
-            "genericError",
-            "Could not load messages.",
-            "सन्देश लोड गर्न सकिएन।"
-          ))}</p>
-
-          <button
-            class="saino-button-secondary"
-            type="button"
-            data-action="retry-messages"
-          >
-            ${escapeHTML(t("retry", "Try again", "फेरि प्रयास गर्नुहोस्"))}
-          </button>
+          <p>${escapeHTML(t("loading", "Loading…", "लोड हुँदैछ…"))}</p>
         </div>
       `;
-      return;
     }
 
-    renderMessages(result.data || [], conversationId);
+    try {
+      const result = await service.getMessages(
+        id,
+        { limit: 50 }
+      );
 
-    if (service.markRead) {
-      service.markRead(conversationId).catch(() => {});
+      if (
+        token !== messageLoadToken ||
+        String(activeConversation?.id || "") !== id ||
+        !host.isConnected
+      ) return;
+
+      if (!result?.ok) {
+        if (!hasExistingMessages) {
+          host.innerHTML = `
+            <div class="saino-empty-state">
+              <p>${escapeHTML(result?.message || t(
+                "genericError",
+                "Could not load messages.",
+                "सन्देश लोड गर्न सकिएन।"
+              ))}</p>
+
+              <button
+                class="saino-button-secondary"
+                type="button"
+                data-action="retry-messages"
+              >
+                ${escapeHTML(t("retry", "Try again", "फेरि प्रयास गर्नुहोस्"))}
+              </button>
+            </div>
+          `;
+        } else {
+          showToast(
+            result?.message || t(
+              "genericError",
+              "Could not refresh messages.",
+              "सन्देश अपडेट गर्न सकिएन।"
+            ),
+            "error"
+          );
+        }
+        return;
+      }
+
+      renderMessages(
+        result.data || [],
+        id,
+        scrollState
+      );
+
+      if (service.markRead) {
+        service.markRead(id).catch(() => {});
+      }
+
+    } catch (error) {
+      if (
+        token !== messageLoadToken ||
+        String(activeConversation?.id || "") !== id ||
+        !host.isConnected
+      ) return;
+
+      if (!hasExistingMessages) {
+        host.innerHTML = `
+          <div class="saino-empty-state">
+            <p>${escapeHTML(error?.message || t(
+              "genericError",
+              "Could not load messages.",
+              "सन्देश लोड गर्न सकिएन।"
+            ))}</p>
+
+            <button
+              class="saino-button-secondary"
+              type="button"
+              data-action="retry-messages"
+            >
+              ${escapeHTML(t("retry", "Try again", "फेरि प्रयास गर्नुहोस्"))}
+            </button>
+          </div>
+        `;
+      } else {
+        showToast(
+          error?.message || t(
+            "genericError",
+            "Could not refresh messages.",
+            "सन्देश अपडेट गर्न सकिएन।"
+          ),
+          "error"
+        );
+      }
     }
   }
 
@@ -806,6 +888,7 @@
 
     if (sending || !activeConversation?.id) return;
 
+    const conversationId = String(activeConversation.id);
     const textarea = form.querySelector(
       '[name="message"]'
     );
@@ -836,7 +919,7 @@
 
     try {
       const result = await service.sendMessage(
-        activeConversation.id,
+        conversationId,
         text
       );
 
@@ -852,7 +935,10 @@
       textarea.value = "";
       textarea.focus();
 
-      await loadMessages(activeConversation.id);
+      // Do not refresh a different chat if the user switched while sending.
+      if (String(activeConversation?.id || "") === conversationId) {
+        await loadMessages(conversationId);
+      }
 
     } catch (error) {
       showToast(
@@ -1204,6 +1290,8 @@
   global.addEventListener(
     "ksk:messages-cloud-change",
     event => {
+      const detail = event.detail || {};
+      const action = detail.action;
       const actions = [
         "message-sent",
         "message-edited",
@@ -1212,11 +1300,33 @@
       ];
 
       if (
-        activeConversation?.id &&
-        actions.includes(event.detail?.action)
+        !activeConversation?.id ||
+        !actions.includes(action)
       ) {
-        loadMessages(activeConversation.id);
+        return;
       }
+
+      const changedMessage =
+        detail.message ||
+        detail.messageData ||
+        null;
+
+      const changedConversationId = String(
+        detail.conversationId ||
+        changedMessage?.conversation_id ||
+        changedMessage?.conversationId ||
+        ""
+      );
+
+      // Ignore events belonging to another conversation.
+      if (
+        changedConversationId &&
+        changedConversationId !== String(activeConversation.id)
+      ) {
+        return;
+      }
+
+      loadMessages(activeConversation.id);
     }
   );
 
