@@ -8,17 +8,20 @@
     <meta name="theme-color" content="#0755d9">
     <meta name="description" content="Saino - नेपाली मन, नेपाली संग।">
 
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
+
     <!-- Saino App Icons -->
     <link
         rel="icon"
         type="image/png"
         sizes="192x192"
-        href="assets/images/saino-icon-192.png"
+        href="/assets/images/saino-icon-192.png"
     >
 
     <link
         rel="apple-touch-icon"
-        href="assets/images/saino-icon-192.png"
+        href="/assets/images/saino-icon-192.png"
     >
 
     <title>Saino - नेपाली मन, नेपाली संग</title>
@@ -102,6 +105,7 @@
 
     <!-- Notifications -->
     <script src="assets/js/notifications-ui.js"></script>
+    <script src="assets/js/notification-sound.js"></script>
 
     <!-- Friends -->
     <script src="assets/js/friends.js"></script>
@@ -111,6 +115,41 @@
     <script src="assets/js/feed-interactions.js"></script>
     <script src="assets/js/story-ui.js"></script>
     <script src="assets/js/navigation.js"></script>
+
+    <!-- Saino Service Worker Registration -->
+    <script>
+    (function () {
+        "use strict";
+
+        if (!("serviceWorker" in navigator)) {
+            console.warn("Saino: Service Worker is not supported.");
+            return;
+        }
+
+        if (!window.isSecureContext) {
+            console.warn("Saino: Service Worker requires HTTPS.");
+            return;
+        }
+
+        window.addEventListener("load", function () {
+            navigator.serviceWorker.register("/sw.js", {
+                scope: "/"
+            })
+            .then(function (registration) {
+                console.info(
+                    "Saino Service Worker registered:",
+                    registration.scope
+                );
+            })
+            .catch(function (error) {
+                console.error(
+                    "Saino Service Worker registration failed:",
+                    error
+                );
+            });
+        });
+    })();
+    </script>
 
 </body>
 </html>
