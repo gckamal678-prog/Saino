@@ -1,0 +1,33 @@
+
+{
+  "id": "/",
+  "name": "Saino",
+  "short_name": "Saino",
+  "description": "नेपाली मन, नेपाली संग।",
+  "lang": "ne",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0755d9",
+  "icons": [
+    {
+      "src": "/assets/images/saino-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/images/saino-logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
