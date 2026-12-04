@@ -603,6 +603,85 @@
     }
   }
 
+  async function leaveGroup(conversationId) {
+    try {
+      const { client } = await getContext();
+      const id = String(conversationId || "").trim();
+
+      if (!id) {
+        throw new Error("Group ID उपलब्ध छैन।");
+      }
+
+      const { data, error } = await client.rpc(
+        "leave_group",
+        {
+          p_conversation_id: id
+        }
+      );
+
+      if (error) throw error;
+
+      notify("group-members-changed", {
+        conversationId: id,
+        action: "leave"
+      });
+
+      return result(true, "GROUP_LEFT", data);
+    } catch (error) {
+      return result(
+        false,
+        "GROUP_LEAVE_FAILED",
+        null,
+        errorMessage(error)
+      );
+    }
+  }
+
+  async function transferGroupOwnership(
+    conversationId,
+    newOwnerId
+  ) {
+    try {
+      const { client } = await getContext();
+
+      const groupId = String(conversationId || "").trim();
+      const targetId = String(newOwnerId || "").trim();
+
+      if (!groupId || !targetId) {
+        throw new Error("Group र नयाँ Owner छान्नुहोस्।");
+      }
+
+      const { data, error } = await client.rpc(
+        "transfer_group_ownership",
+        {
+          p_conversation_id: groupId,
+          p_new_owner_id: targetId
+        }
+      );
+
+      if (error) throw error;
+
+      notify("group-members-changed", {
+        conversationId: groupId,
+        action: "ownership-transferred",
+        memberId: targetId
+      });
+
+      return result(
+        true,
+        "GROUP_OWNERSHIP_TRANSFERRED",
+        data
+      );
+    } catch (error) {
+      return result(
+        false,
+        "GROUP_OWNERSHIP_TRANSFER_FAILED",
+        null,
+        errorMessage(error)
+      );
+    }
+  }
+
   /* =========================================
      SEND / EDIT / DELETE / REPLY / FORWARD
   ========================================= */
@@ -1981,6 +2060,8 @@
     createDirectChat,
     createGroup,
     manageGroupMember,
+    leaveGroup,
+    transferGroupOwnership,
 
     sendMessage,
     editMessage,
