@@ -2,8 +2,8 @@
 
 /* =========================================================
    SAINO — SUPABASE AUTHENTICATION
-   Email + Password + Verification + Recovery + Account
-   Signup metadata aligned with handle_new_user() trigger
+   Signup + Login + Email Verification + Password Recovery
+   Signup metadata aligned with public.handle_new_user()
 ========================================================= */
 
 (function (global) {
@@ -26,10 +26,8 @@
   let client = null;
   let session = null;
   let sdkPromise = null;
-
   let clientInitializationPromise = null;
   let initializationPromise = null;
-
   let observer = null;
   let currentMode = "login";
   let recoveryMode = false;
@@ -90,6 +88,27 @@
     return String(new FormData(form).get("password") || "");
   }
 
+  function getSignupProfile(form) {
+    const data = new FormData(form);
+
+    return {
+      first_name: String(data.get("first_name") || "").trim(),
+      last_name: String(data.get("last_name") || "").trim(),
+      birth_date: String(data.get("birth_date") || "").trim(),
+      gender: String(data.get("gender") || "").trim(),
+      location: String(data.get("location") || "").trim()
+    };
+  }
+
+  function getTodayDate() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  }
+
   function setStatus(message, type = "info") {
     const status = document.querySelector(
       `#${PANEL_ID} [data-auth-status]`
@@ -106,7 +125,7 @@
     const panel = document.getElementById(PANEL_ID);
     if (!panel) return;
 
-    panel.querySelectorAll("button,input").forEach(element => {
+    panel.querySelectorAll("button,input,select").forEach(element => {
       element.disabled = Boolean(busy);
     });
   }
@@ -172,7 +191,6 @@
 
   /* =======================================================
      INITIALIZE CLIENT
-     SHARE ONE INITIALIZATION PROMISE
   ======================================================= */
 
   function initializeClient() {
@@ -214,9 +232,7 @@
       if (result.error) throw result.error;
 
       if (!result.data || typeof result.data !== "object") {
-        throw new Error(
-          "Supabase Session विवरण उपलब्ध छैन।"
-        );
+        throw new Error("Supabase Session विवरण उपलब्ध छैन।");
       }
 
       session = result.data.session || null;
@@ -276,7 +292,7 @@
 
   /* =======================================================
      VALIDATE SIGNUP PROFILE
-     Keys match public.handle_new_user()
+     Exact keys required by public.handle_new_user()
   ======================================================= */
 
   function validateSignupProfile(profile) {
@@ -284,25 +300,11 @@
       ? profile
       : {};
 
-    const firstName = String(
-      data.first_name || ""
-    ).trim();
-
-    const lastName = String(
-      data.last_name || ""
-    ).trim();
-
-    const birthDate = String(
-      data.birth_date || ""
-    ).trim();
-
-    const gender = String(
-      data.gender || ""
-    ).trim();
-
-    const location = String(
-      data.location || ""
-    ).trim();
+    const firstName = String(data.first_name || "").trim();
+    const lastName = String(data.last_name || "").trim();
+    const birthDate = String(data.birth_date || "").trim();
+    const gender = String(data.gender || "").trim();
+    const location = String(data.location || "").trim();
 
     if (!firstName || !lastName) {
       throw new Error(t(
@@ -326,6 +328,7 @@
     }
 
     const parts = birthDate.split("-").map(Number);
+
     const parsedDate = new Date(Date.UTC(
       parts[0],
       parts[1] - 1,
@@ -345,6 +348,7 @@
     }
 
     const today = new Date();
+
     const todayUTC = Date.UTC(
       today.getFullYear(),
       today.getMonth(),
@@ -370,7 +374,7 @@
 
     if (location.length > 100) {
       throw new Error(t(
-        "Location बढीमा १०० अक्षरको हुनुपर्छ।",
+        "स्थान बढीमा १०० अक्षरको हुनुपर्छ।",
         "Location must be 100 characters or fewer."
       ));
     }
@@ -386,8 +390,7 @@
 
   /* =======================================================
      SIGN UP
-     Sends profile metadata to Supabase Auth.
-     Database trigger reads the same metadata keys.
+     Sends exact metadata keys to the database trigger.
   ======================================================= */
 
   async function signUp(email, password, profile = {}) {
@@ -485,10 +488,7 @@
 
     dispatchAuthChange();
 
-    return {
-      user,
-      session
-    };
+    return { user, session };
   }
 
   /* =======================================================
@@ -511,10 +511,8 @@
     return true;
   }
 
-
   /* =======================================================
-     FORGOT PASSWORD — SEND RESET EMAIL
-     Always redirect to the production Saino website.
+     FORGOT PASSWORD
   ======================================================= */
 
   async function resetPassword(email) {
@@ -546,9 +544,8 @@
     return true;
   }
 
-
   /* =======================================================
-     CHANGE PASSWORD — REAUTHENTICATE CURRENT USER
+     CHANGE PASSWORD
   ======================================================= */
 
   async function changePassword(currentPassword, newPassword) {
@@ -609,7 +606,7 @@
   }
 
   /* =======================================================
-     UPDATE PASSWORD — AFTER RESET LINK
+     UPDATE PASSWORD AFTER RESET LINK
   ======================================================= */
 
   async function updatePassword(newPassword) {
@@ -617,8 +614,8 @@
 
     if (!recoveryMode) {
       throw new Error(t(
-        "Password Reset प्रक्रिया सुरु भएको छैन। पहिले Reset Link खोल्नुहोस्।",
-        "Password recovery has not started. Open the reset link first."
+        "पहिले Password Reset Link खोल्नुहोस्।",
+        "Open the password recovery link first."
       ));
     }
 
@@ -712,7 +709,8 @@
         font-weight:700;
       }
 
-      #${PANEL_ID} .ksk-auth-field input {
+      #${PANEL_ID} .ksk-auth-field input,
+      #${PANEL_ID} .ksk-auth-field select {
         box-sizing:border-box;
         width:100%;
         min-height:43px;
@@ -792,7 +790,8 @@
       }
 
       #${PANEL_ID} button:disabled,
-      #${PANEL_ID} input:disabled {
+      #${PANEL_ID} input:disabled,
+      #${PANEL_ID} select:disabled {
         opacity:.6;
         cursor:wait;
       }
@@ -802,7 +801,7 @@
   }
 
   /* =======================================================
-     SETTINGS PANEL
+     LOGIN AND SIGNUP PANEL
   ======================================================= */
 
   function renderLoginPanel() {
@@ -825,6 +824,57 @@
         </div>
 
         <form data-auth-form data-auth-mode="${signup ? "signup" : "login"}">
+
+          ${signup ? `
+            <label class="ksk-auth-field">
+              <span>${t("नाम", "First name")}</span>
+              <input
+                type="text"
+                name="first_name"
+                autocomplete="given-name"
+                maxlength="60"
+                required>
+            </label>
+
+            <label class="ksk-auth-field">
+              <span>${t("थर", "Last name")}</span>
+              <input
+                type="text"
+                name="last_name"
+                autocomplete="family-name"
+                maxlength="60"
+                required>
+            </label>
+
+            <label class="ksk-auth-field">
+              <span>${t("जन्ममिति", "Date of birth")}</span>
+              <input
+                type="date"
+                name="birth_date"
+                max="${getTodayDate()}"
+                required>
+            </label>
+
+            <label class="ksk-auth-field">
+              <span>${t("लिङ्ग (वैकल्पिक)", "Gender (optional)")}</span>
+              <select name="gender">
+                <option value="">${t("छान्नुहोस्", "Select")}</option>
+                <option value="पुरुष">${t("पुरुष", "Male")}</option>
+                <option value="महिला">${t("महिला", "Female")}</option>
+                <option value="अन्य">${t("अन्य", "Other")}</option>
+              </select>
+            </label>
+
+            <label class="ksk-auth-field">
+              <span>${t("स्थान (वैकल्पिक)", "Location (optional)")}</span>
+              <input
+                type="text"
+                name="location"
+                autocomplete="address-level2"
+                maxlength="100">
+            </label>
+          ` : ""}
+
           <label class="ksk-auth-field">
             <span>${t("इमेल ठेगाना", "Email address")}</span>
             <input
@@ -884,12 +934,21 @@
     `;
   }
 
+  /* =======================================================
+     SIGNED-IN ACCOUNT PANEL
+  ======================================================= */
+
   function renderSignedInPanel() {
     const user = session?.user || {};
+
     const createdAt = user.created_at
       ? new Date(user.created_at).toLocaleDateString(
           global.KSKLanguage?.getLanguage?.() === "en" ? "en" : "ne",
-          { year: "numeric", month: "long", day: "numeric" }
+          {
+            year: "numeric",
+            month: "long",
+            day: "numeric"
+          }
         )
       : t("उपलब्ध छैन", "Not available");
 
@@ -899,7 +958,10 @@
           <span class="ksk-auth-icon">✓</span>
           <span>
             <strong>${t("तपाईंको खाता", "Your account")}</strong>
-            <small>${t("तपाईं सुरक्षित रूपमा लगइन हुनुहुन्छ।", "You are securely signed in.")}</small>
+            <small>${t(
+              "तपाईं सुरक्षित रूपमा लगइन हुनुहुन्छ।",
+              "You are securely signed in."
+            )}</small>
           </span>
         </div>
 
@@ -924,7 +986,10 @@
           <span class="ksk-auth-icon">🔑</span>
           <span>
             <strong>${t("पासवर्ड परिवर्तन", "Change password")}</strong>
-            <small>${t("पहिचान पुष्टि गर्न हालको पासवर्ड आवश्यक छ।", "Your current password is required to verify your identity.")}</small>
+            <small>${t(
+              "पहिचान पुष्टि गर्न हालको पासवर्ड आवश्यक छ।",
+              "Your current password is required to verify your identity."
+            )}</small>
           </span>
         </div>
 
@@ -962,7 +1027,10 @@
           </label>
 
           <button class="ksk-auth-primary" type="submit">
-            ${t("पासवर्ड सुरक्षित रूपमा परिवर्तन गर्नुहोस्", "Update password securely")}
+            ${t(
+              "पासवर्ड सुरक्षित रूपमा परिवर्तन गर्नुहोस्",
+              "Update password securely"
+            )}
           </button>
         </form>
 
@@ -982,6 +1050,10 @@
       </div>
     `;
   }
+
+  /* =======================================================
+     RENDER PANEL
+  ======================================================= */
 
   function renderPanel(force = false) {
     if (!isAccountOpen()) return false;
@@ -1014,25 +1086,37 @@
   }
 
   /* =======================================================
-     SETTINGS FORM
+     FORM SUBMISSION
   ======================================================= */
 
   async function handleSubmit(event) {
-    const passwordForm = event.target.closest("[data-password-change-form]");
+    const passwordForm = event.target.closest(
+      "[data-password-change-form]"
+    );
 
     if (passwordForm) {
       event.preventDefault();
 
       const formData = new FormData(passwordForm);
-      const currentPassword = String(formData.get("currentPassword") || "");
-      const newPassword = String(formData.get("newPassword") || "");
-      const confirmPassword = String(formData.get("confirmPassword") || "");
+
+      const currentPassword = String(
+        formData.get("currentPassword") || ""
+      );
+
+      const newPassword = String(
+        formData.get("newPassword") || ""
+      );
+
+      const confirmPassword = String(
+        formData.get("confirmPassword") || ""
+      );
 
       if (newPassword.length < 8) {
         setStatus(t(
           "नयाँ पासवर्ड कम्तीमा ८ अक्षरको हुनुपर्छ।",
           "New password must be at least 8 characters."
         ), "error");
+
         return;
       }
 
@@ -1041,10 +1125,12 @@
           "दुवै नयाँ पासवर्ड मिलेनन्।",
           "The new passwords do not match."
         ), "error");
+
         return;
       }
 
       setBusy(true);
+
       setStatus(t(
         "पासवर्ड सुरक्षित रूपमा परिवर्तन हुँदैछ...",
         "Updating your password securely..."
@@ -1092,7 +1178,13 @@
 
     try {
       if (mode === "signup") {
-        const result = await signUp(email, password);
+        const profile = getSignupProfile(form);
+
+        const result = await signUp(
+          email,
+          password,
+          profile
+        );
 
         if (result.confirmationRequired) {
           currentMode = "login";
@@ -1115,7 +1207,10 @@
       await signIn(email, password);
       renderPanel(true);
 
-      notify(t("लगइन सफल भयो।", "Login successful."), "success");
+      notify(
+        t("लगइन सफल भयो।", "Login successful."),
+        "success"
+      );
 
     } catch (error) {
       setStatus(getErrorMessage(error), "error");
@@ -1124,6 +1219,10 @@
       setBusy(false);
     }
   }
+
+  /* =======================================================
+     BUTTON ACTIONS
+  ======================================================= */
 
   async function handleClick(event) {
     const button = event.target.closest("[data-auth-action]");
