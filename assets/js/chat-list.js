@@ -1,8 +1,11 @@
 
 /* =========================================================
    SAINO CHAT LIST
-   WhatsApp-inspired UI replacement
-   Existing API and event logic preserved
+   Complete replacement
+   - Supabase conversation loading
+   - Realtime message and group membership refresh
+   - Safe asynchronous refresh handling
+   - Search, unread count and conversation selection
 ========================================================= */
 
 (function (global) {
@@ -17,6 +20,7 @@
   let searchTerm = "";
   let currentHost = null;
   let refreshQueued = false;
+  let refreshVersion = 0;
 
   const language = () => global.KSKLanguage;
 
@@ -116,7 +120,10 @@
       );
     }
 
-    if (message.deletedAt) {
+    if (
+      message.deletedAt ||
+      message.deletedForEveryone
+    ) {
       return t(
         "messageDeleted",
         "Message deleted",
@@ -130,11 +137,13 @@
         : t("attachment", "Attachment", "फाइल");
     }
 
-    return message.text || t(
-      "noMessages",
-      "No messages yet.",
-      "अहिलेसम्म कुनै सन्देश छैन।"
-    );
+    return message.text ||
+      message.content ||
+      t(
+        "noMessages",
+        "No messages yet.",
+        "अहिलेसम्म कुनै सन्देश छैन।"
+      );
   }
 
   /* -------------------------------------------------------
@@ -403,19 +412,23 @@
   }
 
   /* -------------------------------------------------------
-     EXISTING DATA SERVICE — UNCHANGED
+     DATA SERVICE
   ------------------------------------------------------- */
 
   async function refresh() {
+    const requestVersion = ++refreshVersion;
+
     const auth = global.KSKSupabaseAuth;
     const messenger = global.KSKSupabaseMessages;
 
     if (
       !auth?.isAuthenticated?.() ||
-      !messenger?.getConversations
+      typeof messenger?.getConversations !== "function"
     ) {
       conversations = [];
       loading = false;
+      loadError = "";
+      activeId = "";
       render();
       return;
     }
@@ -425,46 +438,73 @@
 
     render();
 
-    const result = await messenger.getConversations();
+    try {
+      const result = await messenger.getConversations();
 
-    loading = false;
+      /*
+       * पुरानो request पछि पूरा भएर नयाँ data
+       * overwrite गर्न नपाओस्।
+       */
+      if (requestVersion !== refreshVersion) {
+        return;
+      }
 
-    if (!result?.ok) {
-      loadError = result?.message || t(
+      loading = false;
+
+      if (!result?.ok) {
+        loadError = result?.message || t(
+          "genericError",
+          "Something went wrong. Please try again.",
+          "केही समस्या भयो। फेरि प्रयास गर्नुहोस्।"
+        );
+
+        render();
+        return;
+      }
+
+      conversations = Array.isArray(result.data)
+        ? result.data
+        : [];
+
+      if (
+        activeId &&
+        !conversations.some(item => item.id === activeId)
+      ) {
+        activeId = "";
+      }
+
+      render();
+
+      global.dispatchEvent(new CustomEvent(
+        "saino:chat-list-updated",
+        {
+          detail: {
+            conversations: conversations.slice()
+          }
+        }
+      ));
+
+    } catch (error) {
+      if (requestVersion !== refreshVersion) {
+        return;
+      }
+
+      loading = false;
+
+      loadError = error?.message || t(
         "genericError",
         "Something went wrong. Please try again.",
         "केही समस्या भयो। फेरि प्रयास गर्नुहोस्।"
       );
 
+      console.error("Saino chat list refresh:", error);
+
       render();
-      return;
     }
-
-    conversations = Array.isArray(result.data)
-      ? result.data
-      : [];
-
-    if (
-      activeId &&
-      !conversations.some(item => item.id === activeId)
-    ) {
-      activeId = "";
-    }
-
-    render();
-
-    global.dispatchEvent(new CustomEvent(
-      "saino:chat-list-updated",
-      {
-        detail: {
-          conversations: conversations.slice()
-        }
-      }
-    ));
   }
 
   /* -------------------------------------------------------
-     REFRESH QUEUE — UNCHANGED
+     REFRESH QUEUE
   ------------------------------------------------------- */
 
   function scheduleRefresh() {
@@ -474,12 +514,18 @@
 
     Promise.resolve().then(() => {
       refreshQueued = false;
-      refresh();
+
+      refresh().catch(error => {
+        console.error(
+          "Saino scheduled chat refresh:",
+          error
+        );
+      });
     });
   }
 
   /* -------------------------------------------------------
-     CONVERSATION SELECTION — UNCHANGED
+     CONVERSATION SELECTION
   ------------------------------------------------------- */
 
   function selectConversation(id) {
@@ -506,7 +552,11 @@
   ------------------------------------------------------- */
 
   document.addEventListener("click", event => {
-    const retry = event.target.closest(
+    const target = event.target;
+
+    if (!target?.closest) return;
+
+    const retry = target.closest(
       "[data-saino-chat-retry]"
     );
 
@@ -515,7 +565,7 @@
       return;
     }
 
-    const item = event.target.closest(
+    const item = target.closest(
       "[data-conversation-id]"
     );
 
@@ -531,7 +581,11 @@
   ------------------------------------------------------- */
 
   document.addEventListener("keydown", event => {
-    const item = event.target.closest(
+    const target = event.target;
+
+    if (!target?.closest) return;
+
+    const item = target.closest(
       "[data-conversation-id]"
     );
 
@@ -551,12 +605,12 @@
   });
 
   /* -------------------------------------------------------
-     SEARCH — UNCHANGED
+     SEARCH
   ------------------------------------------------------- */
 
   document.addEventListener("input", event => {
     if (
-      event.target.matches(
+      event.target.matches?.(
         "#saino-app .saino-search input"
       )
     ) {
@@ -566,13 +620,15 @@
   });
 
   /* -------------------------------------------------------
-     AUTH EVENTS — UNCHANGED
+     AUTH EVENTS
   ------------------------------------------------------- */
 
   global.addEventListener(
     "ksk:auth-ready",
     event => {
-      if (event.detail?.user) refresh();
+      if (event.detail?.user) {
+        refresh();
+      }
     }
   );
 
@@ -582,39 +638,54 @@
       if (event.detail?.user) {
         refresh();
       } else {
+        /*
+         * पुराना pending refresh अमान्य बनाउने।
+         */
+        refreshVersion++;
+
         conversations = [];
         activeId = "";
+        loading = false;
+        loadError = "";
+
         render();
       }
     }
   );
 
-
   /* -------------------------------------------------------
-     MESSAGE & GROUP EVENTS
+     MESSAGE & GROUP REALTIME EVENTS
   ------------------------------------------------------- */
 
   global.addEventListener(
     "ksk:messages-cloud-change",
     event => {
-      const actions = [
+      const action = event.detail?.action;
+
+      const refreshActions = [
         "message-sent",
         "message-edited",
         "message-deleted",
         "realtime-message",
         "conversation-created",
         "group-created",
-        "group-members-changed"
+        "group-members-changed",
+
+        /*
+         * Supabase Messenger ले अर्को सदस्यको
+         * membership परिवर्तन हुँदा यही action पठाउँछ।
+         */
+        "realtime-members"
       ];
 
-      if (actions.includes(event.detail?.action)) {
+      if (refreshActions.includes(action)) {
         scheduleRefresh();
       }
     }
   );
 
   /* -------------------------------------------------------
-     LANGUAGE EVENTS — UNCHANGED
+     LANGUAGE EVENTS
   ------------------------------------------------------- */
 
   global.addEventListener(
@@ -628,7 +699,7 @@
   );
 
   /* -------------------------------------------------------
-     DOM OBSERVER — UNCHANGED
+     DOM OBSERVER
   ------------------------------------------------------- */
 
   const observer = new MutationObserver(() => {
@@ -655,7 +726,7 @@
   });
 
   /* -------------------------------------------------------
-     PUBLIC API — UNCHANGED
+     PUBLIC API
   ------------------------------------------------------- */
 
   global.SainoChatList = Object.freeze({
