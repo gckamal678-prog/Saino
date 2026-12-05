@@ -5,6 +5,7 @@
   if (global.KSKSupabaseSocialRealtime) return;
 
   const TABLES = [
+    "profiles",
     "friend_requests",
     "friendships",
     "user_follows",
@@ -75,6 +76,7 @@
     };
 
     if (
+      table === "profiles" ||
       table === "friend_requests" ||
       table === "friendships" ||
       table === "user_follows" ||
