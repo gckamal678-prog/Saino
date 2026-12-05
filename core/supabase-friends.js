@@ -3,7 +3,7 @@
 
 /*
  * MERO SANSAR — SUPABASE FRIENDS
- * Version: 2.3.0
+ * Version: 2.4.0
  *
  * Friends, requests, follows, blocks, suggestions
  * and relationship states.
@@ -332,52 +332,34 @@
 
   /* =======================================================
      SUGGESTED USERS
+     Uses privacy-aware Supabase RPC.
   ======================================================= */
 
   async function getSuggestedUsers(limit = 8) {
     const session = await ready();
     if (!session.ok) return session;
 
-    const { client: c, userId } = session.data;
+    const { client: c } = session.data;
     const take = Math.min(12, Math.max(1, Number(limit) || 8));
 
     try {
-      const { data, error } = await c
-        .from(TABLE.profiles)
-        .select("id,name,first_name,last_name,avatar_url")
-        .neq("id", userId)
-        .order("name", { ascending: true })
-        .limit(Math.max(30, take * 4));
+      const { data, error } = await c.rpc("get_suggested_friends", {
+        p_limit: take
+      });
 
       if (error) throw error;
 
-      const candidates = (data || [])
-        .filter(p => normalizeId(p.id) && p.id !== userId)
-        .map(p => ({
-          id: p.id,
-          userId: p.id,
-          name: p.name ||
-            [p.first_name, p.last_name].filter(Boolean).join(" ") ||
-            "Mero Sansar User",
-          avatarUrl: p.avatar_url || null
+      const suggestions = (data || [])
+        .filter(profile => normalizeId(profile.id))
+        .map(profile => ({
+          id: profile.id,
+          userId: profile.id,
+          name: profile.name ||
+            [profile.first_name, profile.last_name].filter(Boolean).join(" ") ||
+            "Saino User",
+          avatarUrl: profile.avatar_url || null,
+          mutualFriendsCount: Number(profile.mutual_friends_count) || 0
         }));
-
-      if (!candidates.length) {
-        return result(true, "SUGGESTIONS_LOADED", []);
-      }
-
-      const statusResponse = await getRelationshipStatuses(
-        candidates.map(user => user.id)
-      );
-
-      if (!statusResponse?.ok) return statusResponse;
-
-      const statuses = statusResponse.data || {};
-
-      const suggestions = candidates.filter(user => {
-        const state = statuses[user.id] || {};
-        return state.state === "none" && !state.blocked;
-      }).slice(0, take);
 
       return result(true, "SUGGESTIONS_LOADED", suggestions);
     } catch (error) {
