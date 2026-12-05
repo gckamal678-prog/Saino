@@ -224,7 +224,7 @@
      AVATAR / TIME
      ------------------------------------------------------- */
 
-  function avatarHTML(user, className = "") {
+\  function avatarHTML(user, className = "") {
     const name = escapeHTML(user.name || "Saino");
     const avatar = user.avatar || "";
 
@@ -427,9 +427,16 @@
           data-story-action="open-group"
           data-user-id="${escapeHTML(group.user.id)}"
         >
-          <span class="saino-story-row-avatar">
-            ${avatarHTML(group.user)}
-          </span>
+          <span
+  class="saino-story-viewer-avatar"
+  data-story-profile="${escapeHTML(group.user.id)}"
+  role="button"
+  tabindex="0"
+  aria-label="Open ${escapeHTML(group.user.name)} profile"
+  style="cursor:pointer"
+>
+  ${avatarHTML(group.user)}
+</span>
           <span class="saino-story-row-info">
             <strong>${own ? T.myStory() : escapeHTML(group.user.name)}</strong>
             <small>${timeAgo(latest.createdAt)} · ${remainingTime(latest)}</small>
