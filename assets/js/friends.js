@@ -78,7 +78,6 @@
 
     app.querySelector(".saino-sidebar")?.classList.remove("saino-hidden");
     app.querySelector(".saino-conversation")?.classList.remove("saino-hidden");
-
   }
 
   async function openFriends() {
@@ -312,6 +311,27 @@
     );
   }
 
+  function openPublicProfile(id) {
+    const userId = String(id || "").trim();
+
+    if (!userId) return;
+
+    const profileUI = global.SainoPublicProfileUI;
+
+    if (typeof profileUI?.open !== "function") {
+      notify(
+        text(
+          "Public profile is not available. Please refresh the app.",
+          "Public Profile उपलब्ध छैन। कृपया एप Refresh गर्नुहोस्।"
+        ),
+        "error"
+      );
+      return;
+    }
+
+    profileUI.open(userId);
+  }
+
   function personCard(person, options = {}) {
     if (!person) return "";
 
@@ -325,11 +345,13 @@
 
     const actions = options.buttons || defaultActions(person, relation);
 
+    const profileEnabled = options.profile !== false && Boolean(id);
+
     const avatarMarkup = avatar
       ? `
         <img
           src="${escapeHTML(avatar)}"
-          alt=""
+          alt="${escapeHTML(name)}"
           loading="lazy"
           referrerpolicy="no-referrer"
         >
@@ -339,11 +361,21 @@
     return `
       <article class="saino-friend-card">
 
-        <div class="saino-avatar">
+        <div
+          class="saino-avatar"
+          ${profileEnabled
+            ? `data-friends-profile="${escapeHTML(id)}" role="button" tabindex="0" aria-label="${escapeHTML(text("Open profile of", "प्रोफाइल खोल्नुहोस्") + " " + name)}" style="cursor:pointer"`
+            : ""}
+        >
           ${avatarMarkup}
         </div>
 
-        <div class="saino-friend-card-info">
+        <div
+          class="saino-friend-card-info"
+          ${profileEnabled
+            ? `data-friends-profile="${escapeHTML(id)}" role="button" tabindex="0" style="cursor:pointer"`
+            : ""}
+        >
           <strong>${escapeHTML(name)}</strong>
 
           ${
@@ -375,10 +407,12 @@
       /*
        * Only people in the current user's own Blocked list
        * receive the Unblock action.
+       * Blocked profiles are not linked from this list.
        */
 
       if (mode === "blocked") {
         return personCard(person, {
+          profile: false,
           buttons: [
             actionButton(
               "unblock",
@@ -522,7 +556,6 @@
     const app = root();
 
     if (!app || view !== "friends") return;
-
 
     app.classList.remove("chat-open", "feed-open");
 
@@ -795,7 +828,31 @@
     }
   }
 
+  function handleProfileClick(event) {
+    const target = event.target instanceof Element
+      ? event.target
+      : null;
+
+    if (!target) return false;
+
+    const profileTarget = target.closest("[data-friends-profile]");
+
+    if (!profileTarget) return false;
+
+    const page = root()?.querySelector(".saino-friends-page");
+
+    if (!page?.contains(profileTarget)) return false;
+
+    event.preventDefault();
+
+    openPublicProfile(profileTarget.dataset.friendsProfile);
+
+    return true;
+  }
+
   document.addEventListener("click", event => {
+
+    if (handleProfileClick(event)) return;
 
     const sectionButton = event.target.closest(
       "[data-friends-section]"
@@ -815,6 +872,19 @@
     if (actionButtonElement) {
       runAction(actionButtonElement);
     }
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+
+    const target = event.target instanceof Element
+      ? event.target.closest("[data-friends-profile]")
+      : null;
+
+    if (!target) return;
+
+    event.preventDefault();
+    openPublicProfile(target.dataset.friendsProfile);
   });
 
   document.addEventListener("input", event => {
