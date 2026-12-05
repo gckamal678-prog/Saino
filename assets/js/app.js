@@ -798,8 +798,11 @@
 
       </aside>
 
-      ${activeView}
+            ${activeView}
     `;
+
+    // Apply the saved wallpaper to newly rendered chat elements.
+    applyChatWallpaper(chatWallpaper);
 
     global.dispatchEvent(new CustomEvent("saino:app-ready", {
       detail: {
