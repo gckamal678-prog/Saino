@@ -950,43 +950,57 @@
           tr("Pause eligible notifications during selected hours.", "छानिएको समयमा लागू हुने सूचनाहरू रोक्ने।"),
           p.quiet_hours_enabled)}
 
-        <label class="saino-settings-field">
-          <span>${tr("Quiet hours start", "शान्त समय सुरु")}</span>
-          <input
-            type="time"
-            data-pref-section="notifications"
-            data-pref-key="quiet_hours_start"
-            value="${esc((p.quiet_hours_start || "22:00").slice(0,5))}"
-          >
-        </label>
+        <div class="saino-settings-quiet-hours">
+          <div class="saino-settings-quiet-hours-heading">
+            <strong>${tr("Quiet hours schedule", "शान्त समय तालिका")}</strong>
+            <span>${p.quiet_hours_enabled
+              ? tr("Enabled", "चालु")
+              : tr("Disabled", "बन्द")}</span>
+          </div>
 
-        <label class="saino-settings-field">
-          <span>${tr("Quiet hours end", "शान्त समय समाप्त")}</span>
-          <input
-            type="time"
-            data-pref-section="notifications"
-            data-pref-key="quiet_hours_end"
-            value="${esc((p.quiet_hours_end || "07:00").slice(0,5))}"
-          >
-        </label>
+          <div class="saino-settings-quiet-hours-times">
+            <label class="saino-settings-field">
+              <span>${tr("Start time", "सुरु हुने समय")}</span>
+              <input
+                type="time"
+                data-pref-section="notifications"
+                data-pref-key="quiet_hours_start"
+                value="${esc((p.quiet_hours_start || "22:00").slice(0,5))}"
+                ${p.quiet_hours_enabled ? "" : "disabled"}
+              >
+            </label>
 
-        <label class="saino-settings-field">
-          <span>${tr("Timezone", "समय क्षेत्र")}</span>
-          <input
-            type="text"
-            maxlength="80"
-            data-pref-section="notifications"
-            data-pref-key="quiet_hours_timezone"
-            value="${esc(p.quiet_hours_timezone || "UTC")}"
-          >
-        </label>
+            <label class="saino-settings-field">
+              <span>${tr("End time", "समाप्त हुने समय")}</span>
+              <input
+                type="time"
+                data-pref-section="notifications"
+                data-pref-key="quiet_hours_end"
+                value="${esc((p.quiet_hours_end || "07:00").slice(0,5))}"
+                ${p.quiet_hours_enabled ? "" : "disabled"}
+              >
+            </label>
+          </div>
 
-        <p class="saino-settings-hint">
-          ${tr(
-            "Quiet hours are saved as your preference. Push delivery suppression requires the server notification worker to apply this setting.",
-            "शान्त समय तपाईंको प्राथमिकताका रूपमा सुरक्षित हुन्छ। Push सूचना रोक्न Server Notification प्रणालीमा पनि यो लागू हुनुपर्छ।"
-          )}
-        </p>
+          <label class="saino-settings-field">
+            <span>${tr("Timezone", "समय क्षेत्र")}</span>
+            <input
+              type="text"
+              maxlength="80"
+              data-pref-section="notifications"
+              data-pref-key="quiet_hours_timezone"
+              value="${esc(p.quiet_hours_timezone || "UTC")}"
+              ${p.quiet_hours_enabled ? "" : "disabled"}
+            >
+          </label>
+
+          <p class="saino-settings-hint">
+            ${tr(
+              "This schedule is saved as a preference. The server notification worker must enforce it to pause push delivery.",
+              "यो तालिका सुरक्षित हुन्छ। Push सूचना रोक्न Server Notification प्रणालीले पनि यसलाई लागू गर्नुपर्छ।"
+            )}
+          </p>
+        </div>
       </section>
 
       <section class="saino-settings-section">
