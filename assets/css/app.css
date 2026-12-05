@@ -1429,3 +1429,83 @@ html[data-theme] select {
 html[data-theme] .saino-message-text {
   font-size: var(--saino-chat-font-size, 15px);
 }
+
+
+/* =========================================================
+   SAINO CHAT WALLPAPERS
+   User-selected wallpaper from Supabase chat preferences
+========================================================= */
+
+.saino-messages[data-wallpaper="default"] {
+  background-color: var(--saino-bg);
+  background-image: radial-gradient(
+    var(--saino-border) .7px,
+    transparent .7px
+  );
+  background-size: 15px 15px;
+}
+
+.saino-messages[data-wallpaper="soft"] {
+  background-color: #edf2f0;
+  background-image:
+    radial-gradient(
+      rgba(85, 125, 110, .10) .8px,
+      transparent .8px
+    );
+  background-size: 20px 20px;
+}
+
+.saino-messages[data-wallpaper="nature"] {
+  background-color: #e7eee3;
+  background-image:
+    radial-gradient(
+      ellipse at 15% 20%,
+      rgba(105, 145, 105, .16),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse at 85% 80%,
+      rgba(130, 160, 115, .14),
+      transparent 45%
+    );
+  background-size: auto;
+}
+
+.saino-messages[data-wallpaper="dusk"] {
+  background-color: #e9e4ed;
+  background-image:
+    radial-gradient(
+      ellipse at 15% 15%,
+      rgba(130, 105, 160, .16),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse at 85% 85%,
+      rgba(190, 135, 150, .16),
+      transparent 48%
+    );
+  background-size: auto;
+}
+
+/* Keep wallpaper readable in dark theme */
+html[data-theme="dark"] .saino-messages[data-wallpaper="soft"] {
+  background-color: #202c29;
+  background-image: radial-gradient(
+    rgba(160, 190, 175, .09) .8px,
+    transparent .8px
+  );
+}
+
+html[data-theme="dark"] .saino-messages[data-wallpaper="nature"] {
+  background-color: #202c24;
+  background-image:
+    radial-gradient(ellipse at 15% 20%, rgba(90, 135, 95, .20), transparent 50%),
+    radial-gradient(ellipse at 85% 80%, rgba(120, 150, 95, .16), transparent 48%);
+}
+
+html[data-theme="dark"] .saino-messages[data-wallpaper="dusk"] {
+  background-color: #292331;
+  background-image:
+    radial-gradient(ellipse at 15% 15%, rgba(135, 100, 170, .22), transparent 50%),
+    radial-gradient(ellipse at 85% 85%, rgba(170, 110, 135, .18), transparent 48%);
+}
