@@ -8,7 +8,7 @@
 "use strict";
 
 /* नयाँ एप संस्करण सार्वजनिक गर्दा मात्र यो नम्बर बढाउनुहोस्। */
-const SAINO_APP_VERSION = "2026.12.05.9";
+const SAINO_APP_VERSION = "2026.12.05.10";
 
 const APP_NAME = "Saino";
 const CACHE_PREFIX = "saino-app-shell-";
