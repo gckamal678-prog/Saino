@@ -550,6 +550,64 @@ img {
   justify-content: flex-start;
 }
 
+
+/* MESSAGE SENDER / RECEIVER AVATARS */
+
+.saino-message-row {
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.saino-message-avatar {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--saino-border);
+  border-radius: 50%;
+  background: var(--saino-surface-muted);
+  color: var(--saino-primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.saino-message-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.saino-message-avatar:focus-visible {
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 2px;
+}
+
+.saino-message {
+  max-width: min(68%, 520px);
+}
+
+@media (max-width: 480px) {
+  .saino-message-avatar {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+  }
+
+  .saino-message {
+    max-width: min(72%, 520px);
+  }
+}
+
+
 /* MESSAGE BUBBLES */
 
 .saino-message {
