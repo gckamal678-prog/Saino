@@ -441,12 +441,31 @@
         }
       }
 
-      const messages = visibleRows
-        .slice(0, limit)
-        .map(row => normalizeMessage(row, user.id))
+      
+      const selectedRows = visibleRows.slice(0, limit);
+
+      // Load sender profiles in one query for the selected message batch.
+      // This includes both the current user and other conversation members.
+      const senderProfiles = await getProfiles(
+        client,
+        selectedRows.map(row => row.sender_id)
+      );
+
+      const messages = selectedRows
+        .map(row => {
+          const message = normalizeMessage(row, user.id);
+          const senderProfile =
+            senderProfiles[String(row.sender_id)] || null;
+
+          return {
+            ...message,
+            senderProfile
+          };
+        })
         .reverse();
 
       return result(true, "MESSAGES_LOADED", messages);
+
     } catch (error) {
       return result(
         false,
