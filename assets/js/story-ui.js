@@ -2,7 +2,7 @@
    SAINO — INDEPENDENT STORY PAGE
    Separate page • Upload • Viewer • Edit caption • Delete
    24-hour stories
-========================================================= */
+   ========================================================= */
 
 (function (global) {
   "use strict";
@@ -108,13 +108,12 @@
     const list = Array.isArray(data?.groups)
       ? data.groups
       : Array.isArray(data?.stories)
-        ? groupStories(data.stories)
-        : Array.isArray(data)
-          ? groupStories(data)
-          : [];
+      ? groupStories(data.stories)
+      : Array.isArray(data)
+      ? groupStories(data)
+      : [];
 
-    return list.map(normalizeGroup)
-      .filter(group => group.user.id && group.stories.length);
+    return list.map(normalizeGroup).filter(group => group.user.id && group.stories.length);
   }
 
   function groupStories(stories) {
@@ -123,7 +122,6 @@
     (stories || []).forEach(story => {
       const id = story.userId || story.user_id || story.user?.id;
       if (!id) return;
-
       if (!map.has(id)) {
         map.set(id, {
           user: story.user || {
@@ -134,7 +132,6 @@
           stories: []
         });
       }
-
       map.get(id).stories.push(story);
     });
 
@@ -143,25 +140,14 @@
 
   function normalizeGroup(group) {
     const source = group.user || group.profile || {};
-    const id = source.id || source.userId ||
-      group.userId || group.user_id || "";
+    const id = source.id || source.userId || group.userId || group.user_id || "";
 
-    const rawStories = Array.isArray(group.stories)
-      ? group.stories
-      : group.story ? [group.story] : [];
-
+    const rawStories = Array.isArray(group.stories) ? group.stories : group.story ? [group.story] : [];
     return {
       user: {
         id,
-        name: source.name ||
-          source.full_name ||
-          [source.first_name, source.last_name].filter(Boolean).join(" ") ||
-          tr("प्रयोगकर्ता", "User"),
-        avatar: source.avatar ||
-          source.avatarUrl ||
-          source.avatar_url ||
-          source.avatarURL ||
-          ""
+        name: source.name || source.full_name || [source.first_name, source.last_name].filter(Boolean).join(" ") || tr("प्रयोगकर्ता", "User"),
+        avatar: source.avatar || source.avatarUrl || source.avatar_url || source.avatarURL || ""
       },
       stories: rawStories.map(story => ({
         ...story,
@@ -180,8 +166,7 @@
   }
 
   function getAllGroups() {
-    return groups.map(normalizeGroup)
-      .filter(group => group.stories.length);
+    return groups.map(normalizeGroup).filter(group => group.stories.length);
   }
 
   function currentPage() {
@@ -190,7 +175,7 @@
 
   /* -------------------------------------------------------
      PAGE OPEN / CLOSE
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
 
   function createPage() {
     const host = app();
@@ -205,12 +190,9 @@
     page = document.createElement("main");
     page.className = PAGE_CLASS;
     page.setAttribute("aria-label", T.title());
-
     host.appendChild(page);
-
     host.classList.add("story-open");
     host.classList.remove("chat-open", "feed-open");
-
     return page;
   }
 
@@ -220,7 +202,6 @@
 
     createPage();
     global.SainoNavigation?.setActive?.("story");
-
     loadStories();
   }
 
@@ -229,23 +210,19 @@
 
     const host = app();
     currentPage()?.remove();
-
     host?.classList.remove("story-open");
-
     clearPreview();
     clearMusic();
     clearStoryAdvanceTimer();
-
     page = null;
     activeGroup = 0;
     activeStory = 0;
-
     global.SainoNavigation?.setActive?.("chats");
   }
 
   /* -------------------------------------------------------
      AVATAR / TIME
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
 
   function avatarHTML(user, className = "") {
     const name = escapeHTML(user.name || "Saino");
@@ -262,7 +239,6 @@
         >
       `;
     }
-
     return `
       <span class="${className} saino-story-avatar-fallback">
         ${name.charAt(0).toUpperCase()}
@@ -277,13 +253,10 @@
       0,
       Math.floor((Date.now() - new Date(value).getTime()) / 60000)
     );
-
     if (minutes < 1) return T.justNow();
     if (minutes < 60) return `${minutes} ${tr("मिनेटअघि", "min ago")}`;
-
     const hours = Math.floor(minutes / 60);
     if (hours < 24) return `${hours} ${tr("घण्टाअघि", "hours ago")}`;
-
     return `${Math.floor(hours / 24)} ${tr("दिनअघि", "days ago")}`;
   }
 
@@ -292,9 +265,7 @@
 
     const remaining = new Date(story.expiresAt).getTime() - Date.now();
     if (remaining <= 0) return tr("समाप्त", "Expired");
-
     const hours = Math.floor(remaining / 3600000);
-
     return hours < 1
       ? tr("१ घण्टाभन्दा कम बाँकी", "Less than 1 hour left")
       : `${hours} ${tr("घण्टा बाँकी", "hours left")}`;
@@ -302,7 +273,7 @@
 
   /* -------------------------------------------------------
      PAGE RENDER
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
 
   function renderLoading() {
     const panel = createPage();
@@ -327,7 +298,6 @@
         </button>
         <h1>${T.title()}</h1>
       </header>
-
       <section class="saino-story-empty">
         <p>${escapeHTML(message || T.failed())}</p>
         <button type="button" class="saino-story-primary" data-story-action="refresh">
@@ -347,7 +317,6 @@
 
     panel.innerHTML = `
       <div class="saino-story-shell">
-
         <header class="saino-story-header">
           <button
             type="button"
@@ -355,12 +324,10 @@
             data-story-action="close"
             aria-label="${T.back()}"
           >← <span>${T.back()}</span></button>
-
-         <div class="saino-story-heading">
+          <div class="saino-story-heading">
             <h1>${T.title()}</h1>
             <p>${T.subtitle()}</p>
           </div>
-
           <button
             type="button"
             class="saino-story-refresh"
@@ -368,9 +335,7 @@
             aria-label="${tr("रिफ्रेस", "Refresh")}"
           >↻</button>
         </header>
-
         <section class="saino-story-content">
-
           <div class="saino-story-add-section">
             <button
               type="button"
@@ -385,31 +350,25 @@
               <small>${own ? tr("नयाँ स्टोरी राख्नुहोस्", "Add another story") : T.add()}</small>
             </button>
           </div>
-
           ${
             friends.length
               ? `
                 <h2 class="saino-story-section-title">
                   ${tr("साथीहरूका Story", "Friends' stories")}
                 </h2>
-
                 <div class="saino-story-grid">
                   ${friends.map(renderStoryCard).join("")}
                 </div>
               `
               : ""
           }
-
           ${
             own || friends.length
               ? `
                 <section class="saino-story-recent">
                   <h2>${tr("हालका स्टोरी", "Recent stories")}</h2>
                   <div class="saino-story-list">
-                    ${[
-                      ...(own ? [own] : []),
-                      ...friends
-                    ].map(renderStoryRow).join("")}
+                    ${[...(own ? [own] : []), ...friends].map(renderStoryRow).join("")}
                   </div>
                 </section>
               `
@@ -425,9 +384,7 @@
                 </section>
               `
           }
-
         </section>
-
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
@@ -473,15 +430,12 @@
           <span class="saino-story-row-avatar">
             ${avatarHTML(group.user)}
           </span>
-
           <span class="saino-story-row-info">
             <strong>${own ? T.myStory() : escapeHTML(group.user.name)}</strong>
             <small>${timeAgo(latest.createdAt)} · ${remainingTime(latest)}</small>
           </span>
-
           <span class="saino-story-row-count">${group.stories.length}</span>
         </button>
-
         ${
           own
             ? `
@@ -500,14 +454,13 @@
 
   /* -------------------------------------------------------
      LOAD STORIES
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
 
   async function loadStories() {
     if (loading) return;
 
     const token = ++requestToken;
     const service = api();
-
     if (!service?.getStories) {
       renderError(tr("Story सेवा उपलब्ध छैन।", "Story service is unavailable."));
       return;
@@ -518,7 +471,6 @@
 
     try {
       await auth()?.initialize?.();
-
       if (!auth()?.isAuthenticated?.()) {
         renderError(T.login());
         return;
@@ -526,15 +478,12 @@
 
       const result = await service.getStories({ limit: 100 });
       const data = resultData(result);
-
       if (token !== requestToken || !currentPage()) return;
 
       groups = getGroups(data);
       render();
-
     } catch (error) {
       console.error("Saino Story load:", error);
-
       if (token === requestToken) {
         renderError(error.message || T.failed());
       }
@@ -545,7 +494,7 @@
 
   /* -------------------------------------------------------
      STORY VIEWER
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
 
   function findGroup(id) {
     return getAllGroups().find(group => group.user.id === id);
@@ -561,7 +510,6 @@
 
     activeGroup = index;
     activeStory = 0;
-
     await showStory();
   }
 
@@ -579,7 +527,6 @@
     if (!panel) return;
 
     const viewerToken = ++requestToken;
-
     let mediaUrl = story.mediaUrl;
 
     try {
@@ -599,39 +546,50 @@
     }
 
     const own = group.user.id === userId();
-    const isVideo = story.mediaType === "video" ||
+    const isVideo =
+      story.mediaType === "video" ||
       /\.(mp4|webm)(\?|$)/i.test(story.mediaPath || mediaUrl);
 
     clearStoryAdvanceTimer();
 
-    const progress = group.stories.map((item, index) => `
-      <span class="saino-story-progress-track">
-        <i class="${index < activeStory ? "is-done" : index === activeStory ? "is-active is-timed" : ""}"></i>
-      </span>
-    `).join("");
+    const progress = group.stories
+      .map(
+        (item, index) => `
+          <span class="saino-story-progress-track">
+            <i class="${
+              index < activeStory
+                ? "is-done"
+                : index === activeStory
+                ? "is-active is-timed"
+                : ""
+            }"></i>
+          </span>
+        `
+      )
+      .join("");
 
     const viewer = document.createElement("section");
     viewer.className = "saino-story-viewer";
     viewer.setAttribute("role", "dialog");
     viewer.setAttribute("aria-modal", "true");
-
     viewer.innerHTML = `
       <div class="saino-story-viewer-backdrop"></div>
-
       <div class="saino-story-viewer-panel">
-
         <div class="saino-story-progress">${progress}</div>
-
         <header class="saino-story-viewer-header">
           <span class="saino-story-viewer-avatar">
             ${avatarHTML(group.user)}
           </span>
-
-          <span class="saino-story-viewer-user">
+          <span
+            class="saino-story-viewer-user"
+            data-story-profile="${escapeHTML(group.user.id)}"
+            role="button"
+            tabindex="0"
+            style="cursor:pointer"
+          >
             <strong>${escapeHTML(group.user.name)}</strong>
             <small>${timeAgo(story.createdAt)}</small>
           </span>
-
           ${
             own
               ? `
@@ -640,7 +598,6 @@
                   data-story-action="edit"
                   data-story-id="${escapeHTML(story.id)}"
                 >${T.edit()}</button>
-
                 <button
                   type="button"
                   data-story-action="delete"
@@ -649,17 +606,18 @@
               `
               : ""
           }
-
-          <button type="button" data-story-action="close-viewer" aria-label="${T.close()}">×</button>
+          <button
+            type="button"
+            data-story-action="close-viewer"
+            aria-label="${T.close()}"
+          >×</button>
         </header>
-
         <button
           type="button"
           class="saino-story-viewer-prev"
           data-story-action="previous"
           aria-label="${T.previous()}"
         >‹</button>
-
         <div class="saino-story-media-wrap">
           ${
             isVideo
@@ -667,17 +625,14 @@
               : `<img class="saino-story-viewer-media" src="${escapeHTML(mediaUrl)}" alt="${escapeHTML(group.user.name)}">`
           }
         </div>
-
         <button
           type="button"
           class="saino-story-viewer-next"
           data-story-action="next"
           aria-label="${T.next()}"
         >›</button>
-
         <footer class="saino-story-viewer-footer">
           ${story.caption ? `<p>${escapeHTML(story.caption)}</p>` : ""}
-
           ${
             own
               ? `
@@ -691,7 +646,6 @@
               : ""
           }
         </footer>
-
       </div>
     `;
 
@@ -700,17 +654,19 @@
 
     if (isVideo) {
       const video = viewer.querySelector("video");
-
-      video?.addEventListener("error", () => {
-        if (viewer.isConnected) {
-          notify(T.failed(), "error");
-        }
-      }, { once: true });
+      video?.addEventListener(
+        "error",
+        () => {
+          if (viewer.isConnected) {
+            notify(T.failed(), "error");
+          }
+        },
+        { once: true }
+      );
     }
 
     storyAdvanceTimer = global.setTimeout(() => {
       storyAdvanceTimer = null;
-
       if (viewer.isConnected) {
         nextStory();
       }
@@ -750,20 +706,17 @@
     const group = list[activeGroup];
 
     if (!group) return;
-
     if (activeStory < group.stories.length - 1) {
       activeStory++;
       showStory();
       return;
     }
-
     if (activeGroup < list.length - 1) {
       activeGroup++;
       activeStory = 0;
       showStory();
       return;
     }
-
     closeViewer();
     loadStories();
   }
@@ -785,7 +738,7 @@
 
   /* -------------------------------------------------------
      UPLOAD
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
 
   function openUpload() {
     if (!userId()) {
@@ -794,22 +747,18 @@
     }
 
     closeUpload();
-
     const panel = currentPage();
     if (!panel) return;
 
     const modal = document.createElement("div");
     modal.className = "saino-story-upload-modal";
-
     modal.innerHTML = `
       <div class="saino-story-modal-backdrop" data-story-action="close-upload"></div>
-
       <form class="saino-story-upload-form" data-story-upload-form>
         <header>
           <h2>${T.add()}</h2>
           <button type="button" data-story-action="close-upload" aria-label="${T.close()}">×</button>
         </header>
-
         <label class="saino-story-file-label">
           <span class="saino-story-file-icon">＋</span>
           <strong>${T.choose()}</strong>
@@ -821,7 +770,6 @@
             required
           >
         </label>
-
         <section class="saino-story-music-box" data-story-music-box>
           <strong>${T.musicTitle()}</strong>
           <small>${T.musicHelp()}</small>
@@ -837,16 +785,13 @@
           <button type="button" data-story-action="preview-music" disabled>${T.previewMusic()}</button>
           <small data-story-music-status role="status"></small>
         </section>
-
         <div class="saino-story-upload-preview" data-story-preview hidden></div>
-
         <textarea
           name="caption"
           maxlength="500"
           rows="3"
           placeholder="${T.caption()}"
         ></textarea>
-
         <div class="saino-story-upload-actions">
           <button type="button" class="saino-story-secondary" data-story-action="close-upload">
             ${T.cancel()}
@@ -855,11 +800,9 @@
             ${T.upload()}
           </button>
         </div>
-
         <p class="saino-story-upload-status" data-story-upload-status role="status"></p>
       </form>
     `;
-
     panel.appendChild(modal);
   }
 
@@ -868,21 +811,17 @@
     if (!preview) return;
 
     clearPreview();
-
     if (!file) {
       preview.hidden = true;
       preview.innerHTML = "";
       return;
     }
-
     if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
       notify(T.invalid(), "error");
       return;
     }
-
     previewUrl = URL.createObjectURL(file);
     preview.hidden = false;
-
     preview.innerHTML = file.type.startsWith("video/")
       ? `<video src="${previewUrl}" controls playsinline></video>`
       : `<img src="${previewUrl}" alt="Story preview">`;
@@ -956,33 +895,48 @@
     musicAudio = new Audio();
     musicAudio.preload = "metadata";
     musicAudio.src = musicUrl;
-
     musicStatus(modal, tr("गीतको अवधि जाँच हुँदैछ...", "Checking audio duration..."));
-    musicAudio.addEventListener("loadedmetadata", () => {
-      if (!musicAudio || !Number.isFinite(musicAudio.duration)) {
-        musicFile = null;
-        musicStatus(modal, T.error(), true);
-        return;
-      }
-      musicDuration = musicAudio.duration;
-      if (musicDuration < 15) {
-        musicFile = null;
-        musicStatus(modal, T.audioShort(), true);
-        return;
-      }
-      slider.max = String(Math.max(0, musicDuration - 15));
-      slider.value = "0";
-      modal.querySelector("[data-story-music-time]").textContent = "0:00";
-      startWrap.hidden = false;
-      previewButton.disabled = false;
-      musicStatus(modal, T.audioReady());
-    }, { once: true });
 
-    musicAudio.addEventListener("error", () => {
-      musicFile = null;
-      previewButton.disabled = true;
-      musicStatus(modal, tr("यो गीत फाइल खोल्न सकिएन। अर्को फाइल छान्नुहोस्।", "Could not open this audio file. Choose another."), true);
-    }, { once: true });
+    musicAudio.addEventListener(
+      "loadedmetadata",
+      () => {
+        if (!musicAudio || !Number.isFinite(musicAudio.duration)) {
+          musicFile = null;
+          musicStatus(modal, T.error(), true);
+          return;
+        }
+        musicDuration = musicAudio.duration;
+        if (musicDuration < 15) {
+          musicFile = null;
+          musicStatus(modal, T.audioShort(), true);
+          return;
+        }
+        slider.max = String(Math.max(0, musicDuration - 15));
+        slider.value = "0";
+        modal.querySelector("[data-story-music-time]").textContent = "0:00";
+        startWrap.hidden = false;
+        previewButton.disabled = false;
+        musicStatus(modal, T.audioReady());
+      },
+      { once: true }
+    );
+
+    musicAudio.addEventListener(
+      "error",
+      () => {
+        musicFile = null;
+        previewButton.disabled = true;
+        musicStatus(
+          modal,
+          tr(
+            "यो गीत फाइल खोल्न सकिएन। अर्को फाइल छान्नुहोस्।",
+            "Could not open this audio file. Choose another."
+          ),
+          true
+        );
+      },
+      { once: true }
+    );
   }
 
   async function previewMusic(modal) {
@@ -999,14 +953,21 @@
     musicAudio.currentTime = Number(modal.querySelector('[name="music-start"]')?.value || 0);
     try {
       await musicAudio.play();
-      musicStatus(modal, tr("१५ सेकेन्ड Preview चलिरहेको छ...", "Playing 15-second preview..."));
+      musicStatus(
+        modal,
+        tr("१५ सेकेन्ड Preview चलिरहेको छ...", "Playing 15-second preview...")
+      );
       musicPreviewTimer = global.setTimeout(() => {
         musicAudio?.pause();
         musicPreviewTimer = null;
         musicStatus(modal, tr("Preview सकियो।", "Preview finished."));
       }, 15000);
     } catch (error) {
-      musicStatus(modal, tr("गीत चलाउन सकिएन। फेरि Preview थिच्नुहोस्।", "Could not play audio. Tap preview again."), true);
+      musicStatus(
+        modal,
+        tr("गीत चलाउन सकिएन। फेरि Preview थिच्नुहोस्।", "Could not play audio. Tap preview again."),
+        true
+      );
     }
   }
 
@@ -1037,7 +998,13 @@
     const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
     const drawWidth = bitmap.width * scale;
     const drawHeight = bitmap.height * scale;
-    context.drawImage(bitmap, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+    context.drawImage(
+      bitmap,
+      (canvas.width - drawWidth) / 2,
+      (canvas.height - drawHeight) / 2,
+      drawWidth,
+      drawHeight
+    );
     bitmap.close?.();
 
     const videoStream = canvas.captureStream(24);
@@ -1052,8 +1019,8 @@
     const stream = new MediaStream([...videoStream.getVideoTracks(), ...audioTracks]);
     const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
       .find(type => MediaRecorder.isTypeSupported(type));
-    let recorder;
 
+    let recorder;
     try {
       recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     } catch (error) {
@@ -1085,7 +1052,9 @@
       await stopped;
     } catch (error) {
       if (recorder.state !== "inactive") recorder.stop();
-      try { await stopped; } catch (_) {}
+      try {
+        await stopped;
+      } catch (_) {}
       throw error;
     } finally {
       global.clearInterval(redrawTimer);
@@ -1116,12 +1085,10 @@
       notify(tr("गीत फोटो स्टोरीमा मात्र थप्न सकिन्छ।", "Music can only be added to photo stories."), "error");
       return;
     }
-
     if (!originalIsVideo && !isImage) {
       notify(T.invalid(), "error");
       return;
     }
-
     if (file.size > (originalIsVideo ? 50 : 15) * 1024 * 1024) {
       notify(tr("फाइलको आकार धेरै ठूलो छ।", "File is too large."), "error");
       return;
@@ -1129,7 +1096,6 @@
 
     const button = form.querySelector('[type="submit"]');
     const status = form.querySelector("[data-story-upload-status]");
-
     button.disabled = true;
     button.textContent = T.uploading();
     if (status) status.textContent = tr("कृपया पर्खनुहोस्...", "Please wait...");
@@ -1138,26 +1104,18 @@
       if (musicFile && isImage) {
         file = await makeMusicStory(file, form.closest(".saino-story-upload-modal"));
       }
-
       if (file.size > 50 * 1024 * 1024) {
         throw new Error(tr("तयार भएको भिडियो ५० MB भन्दा ठूलो भयो।", "The generated video exceeds 50 MB."));
       }
 
-      const result = await api().createStory({
-        file,
-        caption: caption.trim()
-      });
-
+      const result = await api().createStory({ file, caption: caption.trim() });
       resultData(result);
-
       closeUpload();
       notify(T.uploaded(), "success");
       await loadStories();
-
     } catch (error) {
       console.error("Story upload:", error);
       notify(error.message || T.error(), "error");
-
       if (status) status.textContent = error.message || T.error();
       button.disabled = false;
       button.textContent = T.upload();
@@ -1166,7 +1124,7 @@
 
   /* -------------------------------------------------------
      EDIT CAPTION / DELETE
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
 
   async function editStory(storyId) {
     const group = getAllGroups().find(item =>
@@ -1180,20 +1138,14 @@
       tr("नयाँ Caption लेख्नुहोस्:", "Enter a new caption:"),
       story.caption || ""
     );
-
     if (caption === null) return;
 
     try {
-      const result = await api().updateStory(storyId, {
-        caption: caption.trim()
-      });
-
+      const result = await api().updateStory(storyId, { caption: caption.trim() });
       resultData(result);
-
       story.caption = caption.trim();
       notify(T.edited(), "success");
       await showStory();
-
     } catch (error) {
       notify(error.message || T.error(), "error");
     }
@@ -1205,11 +1157,9 @@
     try {
       const result = await api().deleteStory(storyId);
       resultData(result);
-
       closeViewer();
       notify(T.deleted(), "success");
       await loadStories();
-
     } catch (error) {
       console.error("Story delete:", error);
       notify(error.message || T.error(), "error");
@@ -1218,7 +1168,7 @@
 
   /* -------------------------------------------------------
      VIEWERS
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
 
   async function showViewers(storyId) {
     try {
@@ -1229,53 +1179,45 @@
         : data?.viewers || [];
 
       closeViewers();
-
       const panel = currentPage();
       if (!panel) return;
 
       const modal = document.createElement("div");
       modal.className = "saino-story-viewers-modal";
-
       modal.innerHTML = `
         <div class="saino-story-modal-backdrop" data-story-action="close-viewers"></div>
-
         <section class="saino-story-viewers-panel" role="dialog" aria-modal="true">
           <header>
             <h2>${T.viewers()} (${viewers.length})</h2>
             <button type="button" data-story-action="close-viewers">×</button>
           </header>
-
           <div class="saino-story-viewers-list">
             ${
               viewers.length
-                ? viewers.map(viewer => {
-                    const person = viewer.user || viewer.profile || viewer;
-                    const name = person.name ||
-                      person.full_name ||
-                      person.first_name ||
-                      tr("प्रयोगकर्ता", "User");
-
-                    const avatar = person.avatar ||
-                      person.avatarUrl ||
-                      person.avatar_url ||
-                      "";
-
-                    return `
-                      <div class="saino-story-viewer-row">
-                        ${avatarHTML({ name, avatar })}
-                        <strong>${escapeHTML(name)}</strong>
-                        <small>${timeAgo(viewer.viewedAt || viewer.viewed_at)}</small>
-                      </div>
-                    `;
-                  }).join("")
+                ? viewers
+                    .map(viewer => {
+                      const person = viewer.user || viewer.profile || viewer;
+                      const name =
+                        person.name ||
+                        person.full_name ||
+                        person.first_name ||
+                        tr("प्रयोगकर्ता", "User");
+                      const avatar = person.avatar || person.avatarUrl || person.avatar_url || "";
+                      return `
+                        <div class="saino-story-viewer-row">
+                          ${avatarHTML({ name, avatar })}
+                          <strong>${escapeHTML(name)}</strong>
+                          <small>${timeAgo(viewer.viewedAt || viewer.viewed_at)}</small>
+                        </div>
+                      `;
+                    })
+                    .join("")
                 : `<p class="saino-story-no-viewers">${T.noViewers()}</p>`
             }
           </div>
         </section>
       `;
-
       panel.appendChild(modal);
-
     } catch (error) {
       notify(error.message || T.error(), "error");
     }
@@ -1287,10 +1229,45 @@
 
   /* -------------------------------------------------------
      EVENTS
-  ------------------------------------------------------- */
+     ------------------------------------------------------- */
+
+  function openStoryProfile(userId) {
+    const id = String(userId || "").trim();
+
+    if (!id) return;
+
+    const profileUI = global.SainoPublicProfileUI;
+
+    if (typeof profileUI?.open !== "function") {
+      notify(
+        "Public Profile उपलब्ध छैन। कृपया एप Refresh गर्नुहोस्।",
+        "error"
+      );
+      return;
+    }
+
+    closeViewer();
+    profileUI.open(id);
+  }
 
   function onClick(event) {
-    const button = event.target.closest("[data-story-action]");
+    const target = event.target instanceof Element
+      ? event.target
+      : null;
+
+    if (!target) return;
+
+    const profileTarget = target.closest("[data-story-profile]");
+
+    if (
+      profileTarget &&
+      currentPage()?.contains(profileTarget)
+    ) {
+      openStoryProfile(profileTarget.dataset.storyProfile);
+      return;
+    }
+
+    const button = target.closest("[data-story-action]");
     if (!button || !currentPage()?.contains(button)) return;
 
     const action = button.dataset.storyAction;
@@ -1336,7 +1313,10 @@
       if (input.files?.[0]?.type.startsWith("video/")) {
         clearMusic();
         modal.querySelector("[data-story-music-name]").textContent = "";
-        musicStatus(modal, tr("भिडियो स्टोरीमा संगीत थप्न मिल्दैन।", "Music is only available for photo stories."));
+        musicStatus(
+          modal,
+          tr("भिडियो स्टोरीमा संगीत थप्न मिल्दैन।", "Music is only available for photo stories.")
+        );
       }
     } else if (input.matches('input[name="music"]')) {
       selectMusic(input.files?.[0], modal);
@@ -1361,6 +1341,21 @@
 
   function onKeydown(event) {
     if (!currentPage()) return;
+
+    const target = event.target instanceof Element
+      ? event.target
+      : null;
+
+    const profileTarget = target?.closest("[data-story-profile]");
+
+    if (
+      profileTarget &&
+      (event.key === "Enter" || event.key === " ")
+    ) {
+      event.preventDefault();
+      openStoryProfile(profileTarget.dataset.storyProfile);
+      return;
+    }
 
     if (event.key === "Escape") {
       if (currentPage().querySelector(".saino-story-viewers-modal")) {
@@ -1390,16 +1385,9 @@
 
     global.addEventListener("ksk:stories-cloud-change", event => {
       if (!currentPage()) return;
-
-      // अरूको Story हेरिरहेको बेला view record ले
-      // खुलिरहेको Viewer पुनःलोड गर्नु हुँदैन।
-      if (
-        event.detail?.action === "view" &&
-        currentPage()?.querySelector(".saino-story-viewer")
-      ) {
+      if (event.detail?.action === "view" && currentPage()?.querySelector(".saino-story-viewer")) {
         return;
       }
-
       loadStories();
     });
 
@@ -1443,5 +1431,4 @@
     add: openUpload,
     openGroup
   });
-
 })(window);
