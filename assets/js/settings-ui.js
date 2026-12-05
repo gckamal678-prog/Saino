@@ -494,6 +494,12 @@
       if (currentUserId() !== expectedUserId) return;
 
       notify(tr("Setting saved.", "सेटिङ सुरक्षित भयो।"));
+      if (
+        section === "notifications" &&
+        key === "quiet_hours_enabled"
+      ) {
+        render();
+      }
     } catch (error) {
       if (currentUserId() === expectedUserId) {
         preferences[section][key] = previous;
@@ -858,15 +864,6 @@
               </button>
             ` : ""}
           </div>
-
-          <button
-            type="button"
-            data-settings-action="preview-sound"
-            data-sound-category="${category}"
-            ${soundApi ? "" : "disabled"}
-          >
-            ${tr("Preview", "सुन्नुहोस्")}
-          </button>
         </section>
       `;
     };
@@ -1048,9 +1045,31 @@
           </select>
         </label>
 
+        <label class="saino-settings-field">
+          <span>${tr("Chat wallpaper", "च्याट पृष्ठभूमि")}</span>
+
+          <select
+            data-pref-section="chat"
+            data-pref-key="wallpaper"
+          >
+            <option value="default" ${p.wallpaper === "default" ? "selected" : ""}>
+              ${tr("Default", "पूर्वनिर्धारित")}
+            </option>
+            <option value="soft" ${p.wallpaper === "soft" ? "selected" : ""}>
+              ${tr("Soft", "हल्का")}
+            </option>
+            <option value="nature" ${p.wallpaper === "nature" ? "selected" : ""}>
+              ${tr("Nature", "प्रकृति")}
+            </option>
+            <option value="dusk" ${p.wallpaper === "dusk" ? "selected" : ""}>
+              ${tr("Dusk", "साँझ")}
+            </option>
+          </select>
+        </label>
+
         ${toggleField("legacy-chat", "enterToSend",
           tr("Enter to send", "Enter थिचेर पठाउने"),
-          tr("Shift + Enter starts a new line.", "Shift + Enter ले नयाँ लाइन बनाउँछ।"),
+          "",
           old.enterToSend)}
       </section>
 
