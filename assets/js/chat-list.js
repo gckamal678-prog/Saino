@@ -6,6 +6,7 @@
    - Realtime message and group membership refresh
    - Safe asynchronous refresh handling
    - Search, unread count and conversation selection
+   - Open a conversation from a public profile
 ========================================================= */
 
 (function (global) {
@@ -441,10 +442,6 @@
     try {
       const result = await messenger.getConversations();
 
-      /*
-       * पुरानो request पछि पूरा भएर नयाँ data
-       * overwrite गर्न नपाओस्।
-       */
       if (requestVersion !== refreshVersion) {
         return;
       }
@@ -529,13 +526,15 @@
   ------------------------------------------------------- */
 
   function selectConversation(id) {
+    const targetId = String(id || "").trim();
+
     const conversation = conversations.find(
-      item => item.id === id
+      item => String(item.id) === targetId
     );
 
-    if (!conversation) return;
+    if (!conversation) return false;
 
-    activeId = id;
+    activeId = targetId;
 
     render();
 
@@ -545,6 +544,61 @@
         detail: { conversation }
       }
     ));
+
+    return true;
+  }
+
+  /*
+   * Open a conversation created from a public profile.
+   * Fetches the latest conversation list directly so a
+   * queued realtime refresh cannot race with this selection.
+   */
+  async function openConversation(conversationId) {
+    const targetId = String(conversationId || "").trim();
+
+    if (!targetId) return false;
+
+    const messenger = global.KSKSupabaseMessages;
+
+    if (typeof messenger?.getConversations !== "function") {
+      return false;
+    }
+
+    try {
+      const result = await messenger.getConversations();
+
+      if (!result?.ok || !Array.isArray(result.data)) {
+        console.warn(
+          "Saino could not load conversations for direct navigation:",
+          result?.message || "Conversation list unavailable."
+        );
+        return false;
+      }
+
+      conversations = result.data;
+      loading = false;
+      loadError = "";
+
+      render();
+
+      global.dispatchEvent(new CustomEvent(
+        "saino:chat-list-updated",
+        {
+          detail: {
+            conversations: conversations.slice()
+          }
+        }
+      ));
+
+      return selectConversation(targetId);
+
+    } catch (error) {
+      console.error(
+        "Saino could not open the requested conversation:",
+        error
+      );
+      return false;
+    }
   }
 
   /* -------------------------------------------------------
@@ -638,9 +692,6 @@
       if (event.detail?.user) {
         refresh();
       } else {
-        /*
-         * पुराना pending refresh अमान्य बनाउने।
-         */
         refreshVersion++;
 
         conversations = [];
@@ -670,11 +721,6 @@
         "conversation-created",
         "group-created",
         "group-members-changed",
-
-        /*
-         * Supabase Messenger ले अर्को सदस्यको
-         * membership परिवर्तन हुँदा यही action पठाउँछ।
-         */
         "realtime-members"
       ];
 
@@ -731,6 +777,7 @@
 
   global.SainoChatList = Object.freeze({
     refresh,
+    openConversation,
 
     getConversations: () =>
       conversations.slice(),
