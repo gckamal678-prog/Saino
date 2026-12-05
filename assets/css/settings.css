@@ -550,3 +550,43 @@ body.saino-settings-open {
 .saino-settings-field select {
   color-scheme: inherit;
 }
+
+/* Password input with visibility toggle */
+
+.saino-password-input {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--saino-border);
+  border-radius: 12px;
+  background: var(--saino-surface);
+  overflow: hidden;
+}
+
+.saino-password-input:focus-within {
+  border-color: var(--saino-primary);
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
+}
+
+.saino-password-input input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--saino-text);
+  font: inherit;
+}
+
+.saino-password-input button {
+  flex: 0 0 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--saino-text-muted);
+  cursor: pointer;
+  font-size: 18px;
+}
