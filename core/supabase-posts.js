@@ -7,6 +7,7 @@
  * Responsibilities:
  * - Authenticated feed and own posts
  * - Saved posts from Supabase
+ * - Public profile posts (RLS protected)
  * - Create, update and delete posts
  * - Post visibility: public, friends, only_me
  * - Private Storage image upload
@@ -25,7 +26,6 @@
   const MAX_CONTENT_LENGTH = 10000;
   const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-  // Shorter lifetime limits exposure after privacy changes.
   const SIGNED_URL_SECONDS = 300;
   const SIGNED_URL_REFRESH_MARGIN = 15000;
 
@@ -801,6 +801,70 @@
     }
   }
 
+  /*
+   * READ ANOTHER USER'S VISIBLE POSTS
+   *
+   * RLS enforces:
+   * - public visibility;
+   * - accepted friendship for friends-only posts;
+   * - owner-only visibility for private posts;
+   * - block restrictions in either direction.
+   *
+   * This function does not bypass database permissions.
+   */
+
+  async function getUserPosts(userId, options = {}) {
+    try {
+      const id = String(userId || "").trim();
+
+      if (!id) {
+        throw new Error("प्रयोगकर्ताको ID उपलब्ध छैन।");
+      }
+
+      const { client } = await getContext();
+
+      const requestedLimit = Number(options.limit || 50);
+
+      const limit = Math.min(
+        100,
+        Math.max(
+          1,
+          Number.isFinite(requestedLimit) ? requestedLimit : 50
+        )
+      );
+
+      let query = client
+        .from(TABLE)
+        .select(SELECT_COLUMNS)
+        .eq("user_id", id)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit);
+
+      if (options.before) {
+        query = query.lt("created_at", options.before);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      const posts = await normalizeRows(data, client);
+
+      return makeResult(true, "USER_POSTS_LOADED", posts);
+
+    } catch (error) {
+      console.error("User Posts Load Failed:", error);
+
+      return makeResult(
+        false,
+        "USER_POSTS_LOAD_FAILED",
+        null,
+        getErrorMessage(error)
+      );
+    }
+  }
+
   /* CREATE POST */
 
   async function createPost(input = {}) {
@@ -952,7 +1016,6 @@
         );
       }
 
-      // Do not reuse a cached media URL after changing post settings.
       if (data.media_path) {
         SIGNED_URL_CACHE.delete(data.media_path);
       }
@@ -1097,6 +1160,7 @@
     getFeed,
     getSavedPosts,
     getMyPosts,
+    getUserPosts,
 
     createPost,
     updatePost,
