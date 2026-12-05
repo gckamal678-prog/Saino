@@ -1,22 +1,31 @@
+
 /* =========================================================
-   SAINO — PWA INSTALL + USER-CONTROLLED UPDATE MANAGER
-   - Install prompt
-   - Waiting worker detection
-   - Update popup
-   - Activate only after Update Now
+   SAINO — PWA INSTALL + UPDATE MANAGER
+   Version: 2.0.0 compatible
+
+   - PWA install support
+   - Reliable waiting worker detection
+   - Saino logo in update popup
+   - Animated update dialog
+   - User-controlled activation
+   - Preserve existing app language support
 ========================================================= */
 (function (global) {
   "use strict";
 
   if (global.SainoPWA) return;
 
+  const APP_LOGO = "/assets/images/saino-icon-192.png";
+
   let installPrompt = null;
   let installButton = null;
   let updatePanel = null;
   let registration = null;
+  let observedRegistration = null;
+
   let updateAvailable = false;
   let applyingUpdate = false;
-  let observedRegistration = null;
+  let updateVersion = "";
 
   const isEnglish = () =>
     global.KSKLanguage?.getLanguage?.() === "en";
@@ -30,6 +39,9 @@
     );
   }
 
+  /* =====================================================
+     STYLES
+  ===================================================== */
   function addStyles() {
     if (document.getElementById("saino-pwa-styles")) return;
 
@@ -66,65 +78,148 @@
         position: fixed;
         z-index: 9000;
         inset: 0;
-        display: none;
+        display: flex;
         align-items: center;
         justify-content: center;
         padding: 20px;
-        background: rgba(0,0,0,.48);
+        background: rgba(0,0,0,.58);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition:
+          opacity .28s ease,
+          visibility .28s ease;
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
       }
 
       .saino-pwa-update-backdrop.is-visible {
-        display: flex;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
       }
 
       .saino-pwa-update-card {
-        width: min(100%, 360px);
-        padding: 24px;
+        position: relative;
+        overflow: hidden;
+        width: min(100%, 370px);
+        padding: 27px 23px 22px;
         border: 1px solid var(--saino-border, #dce5de);
-        border-radius: 20px;
+        border-radius: 24px;
         background: var(--saino-surface, #fff);
         color: var(--saino-text, #24332e);
-        box-shadow: 0 16px 50px rgba(0,0,0,.24);
+        box-shadow: 0 22px 70px rgba(0,0,0,.30);
         text-align: center;
+        transform: translateY(25px) scale(.92);
+        opacity: 0;
+        transition:
+          transform .38s cubic-bezier(.2,.8,.2,1),
+          opacity .30s ease;
       }
 
-      .saino-pwa-update-icon {
+      .saino-pwa-update-backdrop.is-visible
+      .saino-pwa-update-card {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+      }
+
+      .saino-pwa-update-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: var(--saino-primary, #008f72);
+      }
+
+      .saino-pwa-logo-wrap {
+        position: relative;
         display: grid;
-        width: 58px;
-        height: 58px;
-        margin: 0 auto 15px;
+        width: 94px;
+        height: 94px;
+        margin: 0 auto 18px;
         place-items: center;
-        border-radius: 18px;
+        border-radius: 28px;
         background: var(--saino-primary-soft, #e5f5ef);
-        color: var(--saino-primary, #008f72);
-        font-size: 27px;
-        font-weight: 800;
+        animation: saino-logo-float 3s ease-in-out infinite;
+      }
+
+      .saino-pwa-logo-wrap::before {
+        content: "";
+        position: absolute;
+        inset: -7px;
+        border: 2px solid var(--saino-primary, #008f72);
+        border-radius: 33px;
+        opacity: .18;
+        animation: saino-logo-pulse 2.2s ease-out infinite;
+      }
+
+      .saino-pwa-update-logo {
+        display: block;
+        width: 76px;
+        height: 76px;
+        object-fit: contain;
+        border-radius: 20px;
       }
 
       .saino-pwa-update-card h2 {
-        margin: 0 0 9px;
-        font-size: 20px;
+        margin: 0 0 10px;
+        font-size: 21px;
+        font-weight: 750;
+        line-height: 1.35;
       }
 
       .saino-pwa-update-card p {
         margin: 0 0 20px;
         color: var(--saino-text-muted, #687770);
-        line-height: 1.65;
+        font-size: 14px;
+        line-height: 1.7;
+      }
+
+      .saino-pwa-version {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 auto 20px;
+        padding: 6px 12px;
+        border-radius: 20px;
+        background: var(--saino-primary-soft, #e5f5ef);
+        color: var(--saino-primary, #008f72);
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .saino-pwa-version-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        animation: saino-dot-blink 1.5s ease-in-out infinite;
       }
 
       .saino-pwa-update-actions {
         display: flex;
-        gap: 9px;
+        gap: 10px;
       }
 
       .saino-pwa-update-actions button {
-        min-height: 44px;
+        min-height: 46px;
         flex: 1;
         border: 0;
         border-radius: 24px;
         font: inherit;
+        font-size: 14px;
         font-weight: 700;
         cursor: pointer;
+        transition:
+          transform .18s ease,
+          opacity .18s ease,
+          box-shadow .18s ease;
+      }
+
+      .saino-pwa-update-actions button:active {
+        transform: scale(.96);
       }
 
       .saino-pwa-update-later {
@@ -134,12 +229,45 @@
 
       .saino-pwa-update-now {
         background: var(--saino-primary, #008f72);
-        color: white;
+        color: #fff;
+        box-shadow: 0 5px 15px rgba(0,143,114,.22);
       }
 
       .saino-pwa-update-now:disabled {
         opacity: .65;
         cursor: wait;
+      }
+
+      @keyframes saino-logo-float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-5px); }
+      }
+
+      @keyframes saino-logo-pulse {
+        0% {
+          transform: scale(.92);
+          opacity: .28;
+        }
+        100% {
+          transform: scale(1.18);
+          opacity: 0;
+        }
+      }
+
+      @keyframes saino-dot-blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: .35; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .saino-pwa-update-backdrop,
+        .saino-pwa-update-card,
+        .saino-pwa-logo-wrap,
+        .saino-pwa-logo-wrap::before,
+        .saino-pwa-version-dot {
+          animation: none !important;
+          transition: none !important;
+        }
       }
 
       @media (display-mode: standalone) {
@@ -152,7 +280,9 @@
     document.head.appendChild(style);
   }
 
-  /* INSTALL BUTTON */
+  /* =====================================================
+     INSTALL BUTTON
+  ===================================================== */
   function createInstallButton() {
     if (installButton) return;
 
@@ -173,8 +303,8 @@
     `;
 
     installButton.addEventListener("click", handleInstallClick);
-    document.body.appendChild(installButton);
 
+    document.body.appendChild(installButton);
     refreshInstallButton();
   }
 
@@ -227,12 +357,15 @@
     }
   }
 
-  /* UPDATE POPUP */
+  /* =====================================================
+     UPDATE POPUP
+  ===================================================== */
   function createUpdatePopup() {
     if (updatePanel) return;
 
     updatePanel = document.createElement("div");
     updatePanel.className = "saino-pwa-update-backdrop";
+
     updatePanel.setAttribute("role", "presentation");
 
     updatePanel.innerHTML = `
@@ -241,19 +374,33 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="saino-pwa-update-title"
+        aria-describedby="saino-pwa-update-description"
       >
-        <div class="saino-pwa-update-icon" aria-hidden="true">S</div>
+        <div class="saino-pwa-logo-wrap">
+          <img
+            class="saino-pwa-update-logo"
+            src="${APP_LOGO}"
+            alt="Saino"
+            width="76"
+            height="76"
+          >
+        </div>
 
         <h2 id="saino-pwa-update-title">
           ${text("Saino अपडेट उपलब्ध छ", "Saino update available")}
         </h2>
 
-        <p>
+        <p id="saino-pwa-update-description">
           ${text(
-            "Saino को नयाँ संस्करण तयार छ। तपाईंले अहिले अपडेट नगरे पनि पुरानै संस्करण चलिरहनेछ।",
-            "A new version of Saino is ready. Your current version will keep working until you choose to update."
+            "Saino को नयाँ संस्करण तयार छ। नयाँ सुविधा र सुधार प्राप्त गर्न अहिले अपडेट गर्नुहोस्। तपाईंले पछि पनि अपडेट गर्न सक्नुहुन्छ।",
+            "A new version of Saino is ready. Update now to receive the latest improvements and features. You can also update later."
           )}
         </p>
+
+        <div class="saino-pwa-version" data-pwa-version hidden>
+          <span class="saino-pwa-version-dot"></span>
+          <span data-pwa-version-label></span>
+        </div>
 
         <div class="saino-pwa-update-actions">
           <button
@@ -276,25 +423,49 @@
     `;
 
     updatePanel.querySelector("[data-pwa-later]")
-      .addEventListener("click", () => {
-        updatePanel.classList.remove("is-visible");
-      });
+      .addEventListener("click", hideUpdatePopup);
 
     updatePanel.querySelector("[data-pwa-reload]")
       .addEventListener("click", applyUpdate);
 
+    updatePanel.addEventListener("click", event => {
+      if (event.target === updatePanel) {
+        hideUpdatePopup();
+      }
+    });
+
     document.body.appendChild(updatePanel);
   }
 
-  function showUpdatePopup() {
-    if (updateAvailable || applyingUpdate) return;
+  function showUpdatePopup(version) {
+    if (applyingUpdate) return;
 
-    // पहिलो पटक Service Worker install हुँदा update popup नदेखाउने।
+    // पुरानो Worker नियन्त्रणमा नभएसम्म Update Popup नदेखाउने।
     if (!navigator.serviceWorker?.controller) return;
 
     updateAvailable = true;
+
+    if (version) {
+      updateVersion = String(version).slice(0, 30);
+    }
+
     createUpdatePopup();
+
+    const versionWrap = updatePanel.querySelector("[data-pwa-version]");
+    const versionLabel = updatePanel.querySelector("[data-pwa-version-label]");
+
+    if (updateVersion) {
+      versionLabel.textContent = "Version " + updateVersion;
+      versionWrap.hidden = false;
+    }
+
     updatePanel.classList.add("is-visible");
+  }
+
+  function hideUpdatePopup() {
+    if (!updatePanel || applyingUpdate) return;
+
+    updatePanel.classList.remove("is-visible");
   }
 
   function setUpdateButtonBusy(busy, label) {
@@ -310,7 +481,9 @@
     );
   }
 
-  /* Registration मा update event जोड्ने */
+  /* =====================================================
+     SERVICE WORKER REGISTRATION
+  ===================================================== */
   function attachRegistration(nextRegistration) {
     if (!nextRegistration) return;
 
@@ -334,7 +507,7 @@
           registration.active &&
           navigator.serviceWorker.controller
         ) {
-          showUpdatePopup();
+          checkWaitingWorker();
         }
       });
     });
@@ -351,7 +524,34 @@
     }
   }
 
-  /* Waiting worker उपलब्ध नभएसम्म पर्खने */
+  async function discoverRegistration() {
+    if (!("serviceWorker" in navigator)) return null;
+
+    try {
+      const existing = await navigator.serviceWorker.getRegistration("/");
+
+      if (existing) {
+        attachRegistration(existing);
+        return existing;
+      }
+
+      // Registration सुरु हुन बाँकी भए active registration को प्रतीक्षा।
+      const ready = await navigator.serviceWorker.ready;
+
+      if (ready) {
+        attachRegistration(ready);
+        return ready;
+      }
+    } catch (error) {
+      console.warn("Saino: Registration discovery failed:", error);
+    }
+
+    return null;
+  }
+
+  /* =====================================================
+     WAIT FOR WAITING WORKER
+  ===================================================== */
   function waitForWaitingWorker(reg) {
     return new Promise(resolve => {
       if (reg?.waiting) {
@@ -360,16 +560,22 @@
       }
 
       let finished = false;
-      let timeoutId;
+      let timeoutId = null;
 
       const complete = worker => {
         if (finished) return;
 
         finished = true;
-        global.clearTimeout(timeoutId);
+
+        if (timeoutId !== null) {
+          global.clearTimeout(timeoutId);
+        }
 
         if (reg?.installing) {
-          reg.installing.removeEventListener("statechange", onStateChange);
+          reg.installing.removeEventListener(
+            "statechange",
+            onStateChange
+          );
         }
 
         resolve(worker || null);
@@ -387,16 +593,21 @@
       };
 
       if (reg?.installing) {
-        reg.installing.addEventListener("statechange", onStateChange);
+        reg.installing.addEventListener(
+          "statechange",
+          onStateChange
+        );
       }
 
       timeoutId = global.setTimeout(() => {
         complete(reg?.waiting || null);
-      }, 20000);
+      }, 30000);
     });
   }
 
-  /* Update Now — प्रयोगकर्ताले थिचेपछि मात्र सक्रिय */
+  /* =====================================================
+     APPLY UPDATE
+  ===================================================== */
   async function applyUpdate() {
     if (applyingUpdate) return;
 
@@ -409,7 +620,7 @@
 
     try {
       if (!registration) {
-        registration = await navigator.serviceWorker.getRegistration("/");
+        registration = await discoverRegistration();
       }
 
       if (!registration) {
@@ -428,14 +639,18 @@
 
       setUpdateButtonBusy(
         true,
-        text("नयाँ संस्करण सक्रिय हुँदैछ…", "Activating update…")
+        text(
+          "नयाँ संस्करण सक्रिय हुँदैछ…",
+          "Activating update…"
+        )
       );
 
       waitingWorker.postMessage({
         type: "SAINO_SKIP_WAITING"
       });
 
-      // controllerchange event आएपछि मात्र reload हुन्छ।
+      // नयाँ Worker controller बनेपछि controllerchange ले reload गर्छ।
+
     } catch (error) {
       console.error("Saino update activation failed:", error);
 
@@ -457,7 +672,9 @@
     }
   }
 
-  /* SERVICE WORKER EVENTS */
+  /* =====================================================
+     SERVICE WORKER EVENTS
+  ===================================================== */
   function listenForServiceWorkerUpdates() {
     if (!("serviceWorker" in navigator)) return;
 
@@ -465,8 +682,28 @@
       const message = event.data || {};
 
       if (message.type === "SAINO_UPDATE_READY") {
-        attachRegistration(registration);
-        showUpdatePopup();
+        const source = event.source;
+
+        discoverRegistration().then(reg => {
+          if (!reg) return;
+
+          attachRegistration(reg);
+
+          // Worker install सन्देश आएको क्षणमा waiting नहुन सक्छ।
+          // त्यसैले Registration बाट वास्तविक waiting अवस्था जाँच्ने।
+          if (reg.waiting) {
+            showUpdatePopup(message.version);
+            return;
+          }
+
+          if (source && reg.installing) {
+            reg.installing.addEventListener("statechange", () => {
+              if (reg.waiting) {
+                showUpdatePopup(message.version);
+              }
+            });
+          }
+        });
       }
     });
 
@@ -479,27 +716,23 @@
       }
     );
 
-    navigator.serviceWorker.getRegistration("/")
-      .then(reg => {
-        if (!reg) return;
+    discoverRegistration();
 
-        attachRegistration(reg);
-        checkWaitingWorker();
-      })
-      .catch(error => {
-        console.warn(
-          "Saino: Could not inspect Service Worker registration:",
-          error
-        );
-      });
-
-    // पेज फेरि foreground मा आउँदा waiting update जाँच।
+    // एप फेरि foreground मा आउँदा waiting update जाँच।
     global.addEventListener("pageshow", () => {
-      checkWaitingWorker();
+      discoverRegistration().then(checkWaitingWorker);
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        discoverRegistration().then(checkWaitingWorker);
+      }
     });
   }
 
-  /* INSTALL EVENTS */
+  /* =====================================================
+     INSTALL EVENTS
+  ===================================================== */
   function listenForInstallEvents() {
     global.addEventListener("beforeinstallprompt", event => {
       event.preventDefault();
@@ -515,6 +748,9 @@
     global.addEventListener("pageshow", refreshInstallButton);
   }
 
+  /* =====================================================
+     INITIALIZE
+  ===================================================== */
   function initialize() {
     if (!document.body) return;
 
