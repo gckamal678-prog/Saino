@@ -571,6 +571,35 @@
         ? `<span>${escapeHTML(t("edited", "edited", "सम्पादन गरिएको"))}</span>`
         : "";
 
+      const profile = message.senderProfile || {};
+      const senderId = String(message.senderId || profile.id || "");
+      const senderName = String(profile.name || "Saino User");
+      const avatarUrl = String(profile.avatar || "").trim();
+      const initial = escapeHTML(
+        senderName.trim().charAt(0).toUpperCase() || "S"
+      );
+
+      const avatarContent = avatarUrl
+        ? `<img src="${escapeHTML(avatarUrl)}" alt="${escapeHTML(senderName)}" loading="lazy">`
+        : `<span>${initial}</span>`;
+
+      const avatar = senderId
+        ? `
+          <button
+            type="button"
+            class="saino-message-avatar"
+            data-message-profile
+            data-user-id="${escapeHTML(senderId)}"
+            aria-label="${escapeHTML(senderName)}"
+            title="${escapeHTML(senderName)}"
+          >${avatarContent}</button>
+        `
+        : `
+          <span class="saino-message-avatar" aria-hidden="true">
+            ${avatarContent}
+          </span>
+        `;
+
       return `
         <div
           class="saino-message-row ${outgoing ? "outgoing" : "incoming"}"
@@ -579,6 +608,8 @@
           data-message-from-me="${String(outgoing)}"
           data-message-type="${escapeHTML(message.type || "text")}"
         >
+          ${outgoing ? "" : avatar}
+
           <article class="saino-message">
             <div class="saino-message-text">${escapeHTML(content)}</div>
 
@@ -587,6 +618,8 @@
               <time>${escapeHTML(formatMessageTime(message.createdAt))}</time>
             </div>
           </article>
+
+          ${outgoing ? avatar : ""}
         </div>
       `;
     }).join("");
@@ -1011,8 +1044,36 @@
 
   /* BUTTON ACTIONS */
 
+
   async function handleClick(event) {
+    const profileButton = event.target.closest("[data-message-profile]");
+
+    if (profileButton && root()?.contains(profileButton)) {
+      const userId = String(
+        profileButton.dataset.userId || ""
+      ).trim();
+
+      if (!userId) return;
+
+      const profileUI = global.SainoPublicProfileUI;
+
+      if (typeof profileUI?.open === "function") {
+        await profileUI.open(userId);
+      } else {
+        showToast(
+          isEnglish()
+            ? "Profile service is not ready. Please try again."
+            : "प्रोफाइल सेवा तयार छैन। फेरि प्रयास गर्नुहोस्।",
+          "error"
+        );
+      }
+
+      return;
+    }
+
     const button = event.target.closest("[data-action]");
+    if (!button) return;
+
     if (!button) return;
 
     const action = button.dataset.action;
