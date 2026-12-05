@@ -109,6 +109,9 @@
     <script src="assets/js/story-ui.js"></script>
     <script src="assets/js/navigation.js"></script>
 
+    <!-- PWA: Install + Update Popup -->
+    <script src="assets/js/pwa-manager.js"></script>
+
     <!-- Service Worker -->
     <script>
     (function () {
@@ -133,6 +136,13 @@
                     "Saino Service Worker registered:",
                     registration.scope
                 );
+
+                registration.update().catch(function (error) {
+                    console.warn(
+                        "Saino: Background update check failed:",
+                        error
+                    );
+                });
             })
             .catch(function (error) {
                 console.error(
