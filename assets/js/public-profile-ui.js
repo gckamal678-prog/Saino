@@ -3,6 +3,7 @@
    SAINO — PUBLIC PROFILE UI
    Public profile • Visible posts • Friend requests
    Permitted birthday • Work / Study
+   Friend-only direct messaging
    Uses existing Supabase adapters and database RLS.
 ========================================================= */
 
@@ -454,6 +455,13 @@
         <button class="saino-public-action"
           type="button" disabled>
           ${tr("Friends", "साथी हुनुहुन्छ")}
+        </button>
+
+        <button class="saino-public-action primary"
+          type="button"
+          data-public-action="message"
+          ${busy ? "disabled" : ""}>
+          ${tr("Message", "मेसेज")}
         </button>`;
     }
 
@@ -750,6 +758,96 @@
     }
   }
 
+  /* -------------------------------------------------------
+     OPEN DIRECT MESSAGE — ACCEPTED FRIENDS ONLY
+  ------------------------------------------------------- */
+
+  async function openFriendMessage() {
+    if (busy || !activeUserId) return false;
+
+    if (relationship?.state !== "friend") {
+      showMessage(
+        tr(
+          "Messaging is available after becoming friends.",
+          "साथी बनेपछि मात्र मेसेज गर्न मिल्छ।"
+        ),
+        "error"
+      );
+      return false;
+    }
+
+    const messenger = global.KSKSupabaseMessages;
+    const chatList = global.SainoChatList;
+
+    if (
+      typeof messenger?.createDirectChat !== "function" ||
+      typeof chatList?.openConversation !== "function"
+    ) {
+      showMessage(
+        tr(
+          "Messaging service is not ready. Please try again.",
+          "मेसेज सेवा तयार छैन। फेरि प्रयास गर्नुहोस्।"
+        ),
+        "error"
+      );
+      return false;
+    }
+
+    busy = true;
+    render();
+
+    try {
+      const result = await messenger.createDirectChat(activeUserId);
+      const conversationId = unwrap(result);
+
+      if (!conversationId) {
+        throw new Error(
+          tr(
+            "Could not create the conversation.",
+            "कुराकानी सुरु गर्न सकिएन।"
+          )
+        );
+      }
+
+      /*
+       * Supabase RPC checks friendship and returns
+       * the existing or newly created direct conversation.
+       */
+      global.SainoNavigation?.go?.("chats");
+
+      const opened = await chatList.openConversation(
+        String(conversationId)
+      );
+
+      if (!opened) {
+        throw new Error(
+          tr(
+            "Conversation was created but could not be opened. Please refresh your chats.",
+            "कुराकानी बनेको छ तर खोल्न सकिएन। Chat सूची Refresh गर्नुहोस्।"
+          )
+        );
+      }
+
+      return true;
+
+    } catch (error) {
+      showMessage(
+        error?.message ||
+          tr(
+            "Could not open the conversation.",
+            "मेसेज खोल्न सकिएन।"
+          ),
+        "error"
+      );
+
+      return false;
+
+    } finally {
+      busy = false;
+      if (activeUserId && profile) render();
+    }
+  }
+
   async function handleClick(event) {
     const button = event.target.closest("[data-public-action]");
     if (!button || !overlay?.contains(button)) return;
@@ -765,6 +863,11 @@
 
     if (action === "refresh") {
       await refresh();
+      return;
+    }
+
+    if (action === "message") {
+      await openFriendMessage();
       return;
     }
 
