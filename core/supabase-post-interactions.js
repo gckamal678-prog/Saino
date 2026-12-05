@@ -1,4 +1,5 @@
-/* Saino Post Interactions — likes, comments and saved posts. */
+
+/* Saino Post Interactions — reactions, comments and saved posts. */
 (function (global) {
   "use strict";
 
@@ -7,6 +8,11 @@
   const REACTIONS = "post_reactions";
   const COMMENTS = "post_comments";
   const SAVED = "saved_posts";
+
+  const REACTION_EMOJIS = Object.freeze([
+    "🌹", "😘", "😢", "😠", "🤓"
+  ]);
+
   const LIKE_EMOJI = "🌹";
   const MAX_COMMENT_LENGTH = 5000;
   const COMMENT_PAGE_SIZE = 20;
@@ -28,17 +34,20 @@
 
   async function getContext() {
     const auth = global.KSKSupabaseAuth;
+
     if (!auth?.initialize || !auth?.getClient || !auth?.getUser) {
       throw new Error("Supabase Authentication सेवा उपलब्ध छैन।");
     }
 
     const initialized = await auth.initialize();
+
     if (!initialized || !auth.isAuthenticated?.()) {
       throw new Error("पहिले आफ्नो खातामा लगइन गर्नुहोस्।");
     }
 
     const client = auth.getClient();
     const user = auth.getUser();
+
     if (!client || !user?.id) {
       throw new Error("लगइन Session प्राप्त भएन। फेरि प्रयास गर्नुहोस्।");
     }
@@ -60,8 +69,15 @@
     return ids;
   }
 
+  function emptyReactionCounts() {
+    return Object.fromEntries(
+      REACTION_EMOJIS.map(emoji => [emoji, 0])
+    );
+  }
+
   function normalizeComment(row) {
     if (!row) return null;
+
     return {
       id: String(row.id || ""),
       postId: String(row.post_id || ""),
@@ -77,14 +93,22 @@
   async function getPostStates(postIds) {
     try {
       const ids = cleanPostIds(postIds);
-      if (!ids.length) return result(true, "POST_STATES_LOADED", {});
+
+      if (!ids.length) {
+        return result(true, "POST_STATES_LOADED", {});
+      }
 
       const { client, user } = await getContext();
-      const states = Object.fromEntries(ids.map(id => [id, {
-        likes: 0,
-        liked: false,
-        saved: false
-      }]));
+
+      const states = Object.fromEntries(
+        ids.map(id => [id, {
+          likes: 0,
+          liked: false,
+          myReaction: null,
+          reactionCounts: emptyReactionCounts(),
+          saved: false
+        }])
+      );
 
       let offset = 0;
       const pageSize = 1000;
@@ -102,16 +126,23 @@
 
         rows.forEach(row => {
           const id = String(row.post_id || "");
-          if (!states[id]) return;
+          const emoji = String(row.emoji || "");
+
+          if (!states[id] || !REACTION_EMOJIS.includes(emoji)) {
+            return;
+          }
 
           states[id].likes += 1;
+          states[id].reactionCounts[emoji] += 1;
 
           if (String(row.user_id || "") === user.id) {
+            states[id].myReaction = emoji;
             states[id].liked = true;
           }
         });
 
         if (rows.length < pageSize) break;
+
         offset += pageSize;
       }
 
@@ -125,37 +156,66 @@
 
       (savedRows || []).forEach(row => {
         const id = String(row.post_id || "");
-        if (states[id]) states[id].saved = true;
+
+        if (states[id]) {
+          states[id].saved = true;
+        }
       });
 
       return result(true, "POST_STATES_LOADED", states);
 
     } catch (error) {
       console.error("Post interaction state load failed:", error);
-      return result(false, "POST_STATES_FAILED", null, errorMessage(error));
+
+      return result(
+        false,
+        "POST_STATES_FAILED",
+        null,
+        errorMessage(error)
+      );
     }
   }
 
-  async function toggleLike(postId) {
+  async function toggleReaction(postId, emoji) {
     try {
       const id = String(postId || "").trim();
-      if (!id) throw new Error("पोस्ट ID उपलब्ध छैन।");
+      const selectedEmoji = String(emoji || "").trim();
+
+      if (!id) {
+        throw new Error("पोस्ट ID उपलब्ध छैन।");
+      }
+
+      if (!REACTION_EMOJIS.includes(selectedEmoji)) {
+        throw new Error("छानिएको Reaction मान्य छैन।");
+      }
 
       const { client, user } = await getContext();
 
       const { data: existing, error: readError } = await client
         .from(REACTIONS)
-        .select("id")
+        .select("id,emoji")
         .eq("post_id", id)
         .eq("user_id", user.id)
         .maybeSingle();
 
       if (readError) throw readError;
 
-      if (existing) {
+      if (existing && existing.emoji === selectedEmoji) {
         const { error } = await client
           .from(REACTIONS)
           .delete()
+          .eq("post_id", id)
+          .eq("user_id", user.id);
+
+        if (error) throw error;
+
+      } else if (existing) {
+        const { error } = await client
+          .from(REACTIONS)
+          .update({
+            emoji: selectedEmoji,
+            updated_at: new Date().toISOString()
+          })
           .eq("post_id", id)
           .eq("user_id", user.id);
 
@@ -167,27 +227,47 @@
           .insert({
             post_id: id,
             user_id: user.id,
-            emoji: LIKE_EMOJI
+            emoji: selectedEmoji
           });
 
         if (error) throw error;
       }
 
       const refreshed = await getPostStates([id]);
-      if (!refreshed.ok) throw new Error(refreshed.message);
 
-      return result(true, "LIKE_UPDATED", refreshed.data[id]);
+      if (!refreshed.ok) {
+        throw new Error(refreshed.message);
+      }
+
+      return result(
+        true,
+        "REACTION_UPDATED",
+        refreshed.data[id]
+      );
 
     } catch (error) {
-      console.error("Post like update failed:", error);
-      return result(false, "LIKE_UPDATE_FAILED", null, errorMessage(error));
+      console.error("Post reaction update failed:", error);
+
+      return result(
+        false,
+        "REACTION_UPDATE_FAILED",
+        null,
+        errorMessage(error)
+      );
     }
+  }
+
+  async function toggleLike(postId) {
+    return toggleReaction(postId, LIKE_EMOJI);
   }
 
   async function toggleSave(postId) {
     try {
       const id = String(postId || "").trim();
-      if (!id) throw new Error("पोस्ट ID उपलब्ध छैन।");
+
+      if (!id) {
+        throw new Error("पोस्ट ID उपलब्ध छैन।");
+      }
 
       const { client, user } = await getContext();
 
@@ -225,21 +305,36 @@
 
     } catch (error) {
       console.error("Post save update failed:", error);
-      return result(false, "POST_SAVE_FAILED", null, errorMessage(error));
+
+      return result(
+        false,
+        "POST_SAVE_FAILED",
+        null,
+        errorMessage(error)
+      );
     }
   }
 
   async function getComments(postId, options = {}) {
     try {
       const id = String(postId || "").trim();
-      if (!id) throw new Error("पोस्ट ID उपलब्ध छैन।");
+
+      if (!id) {
+        throw new Error("पोस्ट ID उपलब्ध छैन।");
+      }
 
       const { client } = await getContext();
 
       const requested = Number(options.limit || COMMENT_PAGE_SIZE);
-      const limit = Math.min(50, Math.max(1,
-        Number.isFinite(requested) ? requested : COMMENT_PAGE_SIZE
-      ));
+      const limit = Math.min(
+        50,
+        Math.max(
+          1,
+          Number.isFinite(requested)
+            ? requested
+            : COMMENT_PAGE_SIZE
+        )
+      );
 
       const { data, error } = await client
         .from(COMMENTS)
@@ -261,7 +356,13 @@
 
     } catch (error) {
       console.error("Post comments load failed:", error);
-      return result(false, "COMMENTS_LOAD_FAILED", null, errorMessage(error));
+
+      return result(
+        false,
+        "COMMENTS_LOAD_FAILED",
+        null,
+        errorMessage(error)
+      );
     }
   }
 
@@ -270,8 +371,13 @@
       const id = String(postId || "").trim();
       const content = String(value ?? "").trim();
 
-      if (!id) throw new Error("पोस्ट ID उपलब्ध छैन।");
-      if (!content) throw new Error("टिप्पणी लेख्नुहोस्।");
+      if (!id) {
+        throw new Error("पोस्ट ID उपलब्ध छैन।");
+      }
+
+      if (!content) {
+        throw new Error("टिप्पणी लेख्नुहोस्।");
+      }
 
       if (content.length > MAX_COMMENT_LENGTH) {
         throw new Error(
@@ -309,18 +415,31 @@
 
       if (error) throw error;
 
-      return result(true, "COMMENT_CREATED", normalizeComment(data));
+      return result(
+        true,
+        "COMMENT_CREATED",
+        normalizeComment(data)
+      );
 
     } catch (error) {
       console.error("Post comment create failed:", error);
-      return result(false, "COMMENT_CREATE_FAILED", null, errorMessage(error));
+
+      return result(
+        false,
+        "COMMENT_CREATE_FAILED",
+        null,
+        errorMessage(error)
+      );
     }
   }
 
   async function deleteComment(commentId) {
     try {
       const id = String(commentId || "").trim();
-      if (!id) throw new Error("टिप्पणी ID उपलब्ध छैन।");
+
+      if (!id) {
+        throw new Error("टिप्पणी ID उपलब्ध छैन।");
+      }
 
       const { client, user } = await getContext();
 
@@ -335,14 +454,22 @@
       if (error) throw error;
 
       if (!data) {
-        throw new Error("टिप्पणी भेटिएन वा हटाउने अनुमति छैन।");
+        throw new Error(
+          "टिप्पणी भेटिएन वा हटाउने अनुमति छैन।"
+        );
       }
 
       return result(true, "COMMENT_DELETED", { id });
 
     } catch (error) {
       console.error("Post comment delete failed:", error);
-      return result(false, "COMMENT_DELETE_FAILED", null, errorMessage(error));
+
+      return result(
+        false,
+        "COMMENT_DELETE_FAILED",
+        null,
+        errorMessage(error)
+      );
     }
   }
 
@@ -357,7 +484,10 @@
       try {
         await client.removeChannel(old);
       } catch (error) {
-        console.warn("Post interaction realtime cleanup failed:", error);
+        console.warn(
+          "Post interaction realtime cleanup failed:",
+          error
+        );
       }
     }
 
@@ -422,14 +552,20 @@
           status === "CHANNEL_ERROR" ||
           status === "TIMED_OUT"
         ) {
-          console.warn("Post interaction realtime status:", status);
+          console.warn(
+            "Post interaction realtime status:",
+            status
+          );
         }
       });
 
       return true;
 
     } catch (error) {
-      console.warn("Post interaction realtime could not start:", error);
+      console.warn(
+        "Post interaction realtime could not start:",
+        error
+      );
 
       realtimeChannel = null;
       realtimeUserId = "";
@@ -442,13 +578,19 @@
   }
 
   global.addEventListener("ksk:auth-change", event => {
-    if (event.detail?.user?.id) startRealtime();
-    else stopRealtime();
+    if (event.detail?.user?.id) {
+      startRealtime();
+    } else {
+      stopRealtime();
+    }
   });
 
   global.addEventListener("ksk:auth-ready", event => {
-    if (event.detail?.user?.id) startRealtime();
-    else stopRealtime();
+    if (event.detail?.user?.id) {
+      startRealtime();
+    } else {
+      stopRealtime();
+    }
   });
 
   global.KSKSupabasePostInteractions = Object.freeze({
@@ -462,8 +604,10 @@
       return true;
     },
 
+    reactionEmojis: REACTION_EMOJIS,
     getPostStates,
     toggleLike,
+    toggleReaction,
     toggleSave,
     getComments,
     addComment,
