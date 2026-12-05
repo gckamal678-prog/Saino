@@ -410,6 +410,35 @@
     return true;
   }
 
+         /* =======================================================
+     SIGN OUT FROM ALL DEVICES
+  ======================================================= */
+
+  async function signOutEverywhere() {
+    const api = await initializeClient();
+
+    if (!isAuthenticated()) {
+      throw new Error(t(
+        "पहिले लगइन गर्नुहोस्।",
+        "Please sign in first."
+      ));
+    }
+
+    const result = await api.auth.signOut({
+      scope: "global"
+    });
+
+    if (result.error) throw result.error;
+
+    session = null;
+    recoveryMode = false;
+
+    renderPanel(true);
+    dispatchAuthChange();
+
+    return true;
+  }
+   
   /* =======================================================
      FORGOT PASSWORD
   ======================================================= */
