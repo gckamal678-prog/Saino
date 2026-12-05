@@ -1,5 +1,9 @@
 
-/* Saino — single owner for the five permanent primary navigation items. */
+/* =========================================================
+   SAINO — CENTRAL NAVIGATION
+   Main tabs + shared Public Profile navigation
+   ========================================================= */
+
 (function (global) {
   "use strict";
 
@@ -14,16 +18,35 @@
   const english = () => global.KSKLanguage?.getLanguage?.() === "en";
   const tr = (en, ne) => english() ? en : ne;
 
-  // Keep profile data in memory across Chat re-renders.
   let cachedProfile = null;
   let avatarRequestStarted = false;
 
   const ITEMS = [
-    { id: "chats", label: () => tr("Chat", "च्याट"), icon: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-5.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 10h8M8 14h5"/>' },
-    { id: "friends", label: () => tr("Friend", "साथी"), icon: '<circle cx="9" cy="8" r="3.2"/><path d="M2.8 20v-1.3a6.2 6.2 0 0 1 12.4 0V20M16 5.2a3.2 3.2 0 0 1 0 6.2M17 14a5.2 5.2 0 0 1 4.2 5.1V20"/>' },
-    { id: "feed", label: () => tr("Feed", "फिड"), icon: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 7h10M7 11h10M7 15h6"/>' },
-    { id: "story", label: () => tr("Story", "स्टोरी"), icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>' },
-    { id: "profile", label: () => tr("Profile", "प्रोफाइल"), icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' }
+    {
+      id: "chats",
+      label: () => tr("Chat", "च्याट"),
+      icon: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-5.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 10h8M8 14h5"/>'
+    },
+    {
+      id: "friends",
+      label: () => tr("Friend", "साथी"),
+      icon: '<circle cx="9" cy="8" r="3.2"/><path d="M2.8 20v-1.3a6.2 6.2 0 0 1 12.4 0V20M16 5.2a3.2 3.2 0 0 1 0 6.2M17 14a5.2 5.2 0 0 1 4.2 5.1V20"/>'
+    },
+    {
+      id: "feed",
+      label: () => tr("Feed", "फिड"),
+      icon: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 7h10M7 11h10M7 15h6"/>'
+    },
+    {
+      id: "story",
+      label: () => tr("Story", "स्टोरी"),
+      icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>'
+    },
+    {
+      id: "profile",
+      label: () => tr("Profile", "प्रोफाइल"),
+      icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+    }
   ];
 
   function ensureNavigation() {
@@ -101,7 +124,6 @@
       ".saino-tab:not([data-saino-nav])"
     ).forEach(node => node.remove());
 
-    // Restore the cached avatar without another Supabase request.
     if (cachedProfile) {
       updateAvatar(cachedProfile);
     }
@@ -157,9 +179,59 @@
     return "chats";
   }
 
+  /* -------------------------------------------------------
+     PUBLIC PROFILE ROUTING
+     Public Profile UI is added in the next implementation step.
+  ------------------------------------------------------- */
+
+  function openPublicProfile(userId, options = {}) {
+    const id = String(userId || "").trim();
+
+    if (!id) {
+      console.warn("Saino navigation: missing profile user ID.");
+      return false;
+    }
+
+    const profileUI = global.SainoPublicProfileUI;
+
+    if (typeof profileUI?.open !== "function") {
+      console.warn(
+        "Saino Public Profile UI is not loaded yet."
+      );
+      return false;
+    }
+
+    return profileUI.open(id, options);
+  }
+
+  function back() {
+    const profileUI = global.SainoPublicProfileUI;
+
+    if (typeof profileUI?.back === "function") {
+      return profileUI.back();
+    }
+
+    if (typeof profileUI?.close === "function") {
+      profileUI.close();
+      return true;
+    }
+
+    return false;
+  }
+
+  function closePublicProfile() {
+    global.SainoPublicProfileUI?.close?.();
+  }
+
+  /* -------------------------------------------------------
+     MAIN TAB NAVIGATION
+  ------------------------------------------------------- */
+
   function go(id) {
     const host = app();
     if (!host) return;
+
+    closePublicProfile();
 
     if (id === "chats") {
       global.SainoFriends?.close?.();
@@ -204,14 +276,51 @@
     }
   }
 
+  /* -------------------------------------------------------
+     CLICK ROUTING
+  ------------------------------------------------------- */
+
   function click(event) {
-    const button = event.target.closest("[data-saino-nav]");
+    const target = event.target;
+
+    if (!(target instanceof Element)) return;
+
+    const profileButton = target.closest(
+      "[data-saino-open-profile]"
+    );
+
+    if (profileButton) {
+      const id = profileButton.dataset.sainoOpenProfile;
+
+      if (id) {
+        event.preventDefault();
+        openPublicProfile(id);
+      }
+
+      return;
+    }
+
+    const backButton = target.closest(
+      "[data-saino-navigation-back]"
+    );
+
+    if (backButton) {
+      event.preventDefault();
+      back();
+      return;
+    }
+
+    const button = target.closest("[data-saino-nav]");
 
     if (!button || !nav()?.contains(button)) return;
 
     event.preventDefault();
     go(button.dataset.sainoNav);
   }
+
+  /* -------------------------------------------------------
+     AVATAR
+  ------------------------------------------------------- */
 
   function updateAvatar(profile = {}) {
     if (profile && Object.keys(profile).length) {
@@ -279,7 +388,6 @@
       icon.appendChild(image);
     }
 
-    // Never reset src when the URL is already the same.
     if (image.getAttribute("src") !== url) {
       image.src = url;
     }
@@ -302,13 +410,16 @@
     }
   }
 
+  /* -------------------------------------------------------
+     INITIALIZATION
+  ------------------------------------------------------- */
+
   function start() {
     if (!app()?.querySelector(".saino-sidebar")) return;
 
     ensureNavigation();
     active(current());
 
-    // Fetch the profile photo only once.
     if (!avatarRequestStarted) {
       avatarRequestStarted = true;
       loadAvatar();
@@ -318,6 +429,15 @@
   document.addEventListener("click", click);
 
   global.addEventListener("saino:app-ready", start);
+
+  global.addEventListener("saino:open-public-profile", event => {
+    const id = event.detail?.userId || event.detail?.id;
+    if (id) {
+      openPublicProfile(id, event.detail?.options || {});
+    }
+  });
+
+  global.addEventListener("saino:navigation-back", back);
 
   global.addEventListener("saino:language-change", () => {
     ensureNavigation();
@@ -336,9 +456,13 @@
   global.SainoNavigation = Object.freeze({
     refresh: start,
     go,
+    current,
     setActive: active,
     updateAvatar,
-    refreshAvatar: loadAvatar
+    refreshAvatar: loadAvatar,
+    openProfile: openPublicProfile,
+    openPublicProfile,
+    back
   });
 
   if (document.readyState === "loading") {
