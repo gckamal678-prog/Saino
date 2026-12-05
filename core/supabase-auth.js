@@ -1653,6 +1653,11 @@ function initializeClient() {
 
     signUp,
     signIn,
+    getMFAStatus,
+    enrollMFA,
+    verifyMFAEnrollment,
+    verifyMFAChallenge,
+    disableMFA,
     signOut,
     signOutEverywhere,
     resetPassword,
