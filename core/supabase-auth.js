@@ -1438,9 +1438,8 @@ function initializeClient() {
     signUp,
     signIn,
     signOut,
+    signOutEverywhere,
     resetPassword,
-    changePassword,
-    updatePassword,
 
     render() {
       return renderPanel(true);
