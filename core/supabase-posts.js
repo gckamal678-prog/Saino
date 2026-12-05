@@ -2,26 +2,16 @@
 "use strict";
 
 /*
- * MERO SANSAR — SUPABASE POSTS ADAPTER
+ * SAINO — SUPABASE POSTS ADAPTER
  *
  * Responsibilities:
  * - Authenticated feed and own posts
  * - Saved posts from Supabase
  * - Create, update and delete posts
+ * - Post visibility: public, friends, only_me
  * - Private Storage image upload
- * - Signed media URLs with expiry cache
+ * - Short-lived signed media URLs
  * - Realtime post and comment changes
- *
- * Dependencies:
- * - core/supabase-auth.js
- * - core/supabase-profile.js
- *
- * Tables / Storage:
- * - public.posts
- * - public.profiles
- * - public.post_comments
- * - public.saved_posts
- * - posts-media
  */
 
 (function (global) {
@@ -34,9 +24,18 @@
 
   const MAX_CONTENT_LENGTH = 10000;
   const MAX_FILE_SIZE = 10 * 1024 * 1024;
-  const SIGNED_URL_SECONDS = 3600;
-  const SIGNED_URL_REFRESH_MARGIN = 30000;
+
+  // Shorter lifetime limits exposure after privacy changes.
+  const SIGNED_URL_SECONDS = 300;
+  const SIGNED_URL_REFRESH_MARGIN = 15000;
+
   const COMMENT_COUNT_PAGE_SIZE = 1000;
+
+  const ALLOWED_VISIBILITY = [
+    "public",
+    "friends",
+    "only_me"
+  ];
 
   const ALLOWED_TYPES = [
     "image/jpeg",
@@ -53,6 +52,7 @@
     "media_mime_type",
     "author_name",
     "author_avatar_url",
+    "visibility",
     "created_at",
     "updated_at"
   ].join(",");
@@ -139,6 +139,18 @@
     return content;
   }
 
+  function cleanVisibility(value) {
+    const visibility = String(value || "public")
+      .trim()
+      .toLowerCase();
+
+    if (!ALLOWED_VISIBILITY.includes(visibility)) {
+      throw new Error("पोस्टको Privacy विकल्प मान्य छैन।");
+    }
+
+    return visibility;
+  }
+
   function getFileExtension(file) {
     const extensions = {
       "image/jpeg": "jpg",
@@ -170,7 +182,9 @@
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      throw new Error("फोटोको आकार 10 MB भन्दा बढी हुनुहुँदैन।");
+      throw new Error(
+        "फोटोको आकार 10 MB भन्दा बढी हुनुहुँदैन।"
+      );
     }
 
     return true;
@@ -226,7 +240,7 @@
       .storage
       .from(BUCKET)
       .upload(path, file, {
-        cacheControl: "3600",
+        cacheControl: "300",
         contentType: file.type,
         upsert: false
       });
@@ -373,6 +387,10 @@
       mediaType: row.media_mime_type || "",
       mediaUrl,
 
+      visibility: ALLOWED_VISIBILITY.includes(row.visibility)
+        ? row.visibility
+        : "public",
+
       createdAt: row.created_at || "",
       updatedAt: row.updated_at || "",
 
@@ -391,8 +409,6 @@
 
   /*
    * LOAD COMMENT COUNTS IN BATCH
-   *
-   * A failed count query must be visible to the caller.
    */
 
   async function getCommentCountMap(rows, client) {
@@ -797,6 +813,7 @@
       uploadClient = client;
 
       const content = cleanContent(input.text);
+      const visibility = cleanVisibility(input.visibility);
       const file = input.media || null;
 
       validateMedia(file);
@@ -828,7 +845,8 @@
         media_path: media?.path || null,
         media_mime_type: media?.mimeType || null,
         author_name: profile.name,
-        author_avatar_url: profile.avatar || null
+        author_avatar_url: profile.avatar || null,
+        visibility
       };
 
       const { data, error } = await client
@@ -906,6 +924,12 @@
         payload.content = cleanContent(changes.text);
       }
 
+      if (
+        Object.prototype.hasOwnProperty.call(changes, "visibility")
+      ) {
+        payload.visibility = cleanVisibility(changes.visibility);
+      }
+
       if (!Object.keys(payload).length) {
         throw new Error("अपडेट गर्न कुनै विवरण प्राप्त भएन।");
       }
@@ -926,6 +950,11 @@
         throw new Error(
           "पोस्ट भेटिएन वा सम्पादन गर्ने अनुमति छैन।"
         );
+      }
+
+      // Do not reuse a cached media URL after changing post settings.
+      if (data.media_path) {
+        SIGNED_URL_CACHE.delete(data.media_path);
       }
 
       const post = await normalizePost(data, client);
@@ -1080,6 +1109,6 @@
     stopRealtime
   });
 
-  console.info("KSK Supabase Posts Adapter loaded.");
+  console.info("Saino Supabase Posts Adapter loaded.");
 
 })(window);
