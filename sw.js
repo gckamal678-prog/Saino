@@ -1,18 +1,14 @@
-
 /* =========================================================
    SAINO — VERSION CONTROLLED PWA SERVICE WORKER
-   - Keeps app files frozen per version
-   - Activates only when app version changes
-   - Shows update through PWA manager after activation
+   - New version waits for user's approval
+   - Old version remains active until Update Now
+   - Old cache is removed only after activation
    - Preserves push notifications
 ========================================================= */
 "use strict";
 
-/*
- * RELEASE VERSION
- * नयाँ एप सार्वजनिक गर्दा मात्र यो नम्बर बढाउनुहोस्।
- */
-const SAINO_APP_VERSION = "2026.12.05.2";
+/* नयाँ एप संस्करण सार्वजनिक गर्दा मात्र यो नम्बर बढाउनुहोस्। */
+const SAINO_APP_VERSION = "2026.12.05.3";
 
 const APP_NAME = "Saino";
 const CACHE_PREFIX = "saino-app-shell-";
@@ -35,7 +31,7 @@ function isInsideAppScope(url) {
   );
 }
 
-/* Collect local app files referenced by index.html */
+/* index.html मा जोडिएका स्थानीय CSS, JS र अन्य फाइल खोज्ने */
 function getShellUrls(html) {
   const urls = new Set([
     APP_SCOPE_URL.href,
@@ -69,18 +65,18 @@ function getShellUrls(html) {
         urls.add(url.href);
       }
     } catch (_) {
-      // Ignore invalid optional references.
+      // Invalid optional URL छोड्ने।
     }
   }
 
   return [...urls];
 }
 
-/* Download and freeze the app shell for this version */
+/* यस संस्करणको App Shell cache तयार गर्ने */
 async function cacheShellForThisVersion() {
   const cache = await caches.open(CACHE_NAME);
 
-  // Never overwrite an already installed version's app shell.
+  // एउटै संस्करणको cache फेरि overwrite नगर्ने।
   if (await cache.match(APP_INDEX_URL)) {
     return;
   }
@@ -98,7 +94,6 @@ async function cacheShellForThisVersion() {
   const html = await indexResponse.clone().text();
   const urls = getShellUrls(html);
 
-  // Store index only after successful download.
   for (const url of urls) {
     if (url === APP_INDEX_URL || url === APP_SCOPE_URL.href) {
       continue;
@@ -128,35 +123,42 @@ async function cacheShellForThisVersion() {
     await cache.put(url, response);
   }
 
+  // सबै आवश्यक फाइल सफल भएपछि मात्र index राख्ने।
   await cache.put(APP_INDEX_URL, indexResponse.clone());
   await cache.put(APP_SCOPE_URL.href, indexResponse.clone());
 }
 
-/* INSTALL */
+/* नयाँ संस्करण उपलब्ध भएको जानकारी खुला एपलाई दिने */
+async function notifyClientsUpdateReady() {
+  const windows = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true
+  });
+
+  for (const client of windows) {
+    client.postMessage({
+      type: "SAINO_UPDATE_READY",
+      version: SAINO_APP_VERSION
+    });
+  }
+}
+
+/* INSTALL — यहाँ skipWaiting() हुँदैन */
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
-    const existingCaches = await caches.keys();
-
-    const previousVersions = existingCaches.filter(name =>
-      name.startsWith(CACHE_PREFIX) &&
-      name !== CACHE_NAME
-    );
-
     await cacheShellForThisVersion();
-
-    /*
-     * First installation: no old version exists.
-     * Same version SW code change: do not force activation.
-     * New app version: activate new worker so the page can
-     * display the update popup and let the user reload.
-     */
-    if (previousVersions.length > 0) {
-      await self.skipWaiting();
-    }
+    await notifyClientsUpdateReady();
   })());
 });
 
-/* ACTIVATE */
+/* प्रयोगकर्ताले Update Now थिचेपछि मात्र नयाँ Worker सक्रिय */
+self.addEventListener("message", event => {
+  if (event.data?.type === "SAINO_SKIP_WAITING") {
+    event.waitUntil(self.skipWaiting());
+  }
+});
+
+/* ACTIVATE — नयाँ Worker सक्रिय भएपछि पुरानो cache हटाउने */
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
@@ -186,7 +188,6 @@ self.addEventListener("fetch", event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-
     const cached = await cache.match(request);
 
     if (cached) return cached;
@@ -231,7 +232,7 @@ function parsePushPayload(event) {
   }
 }
 
-/* SAFE INTERNAL URL */
+/* सुरक्षित आन्तरिक URL */
 function safeNotificationUrl(value) {
   try {
     const url = new URL(
@@ -247,7 +248,7 @@ function safeNotificationUrl(value) {
   }
 }
 
-/* SAFE INTERNAL IMAGE */
+/* सुरक्षित आन्तरिक image */
 function safeNotificationAsset(value, fallback) {
   try {
     const url = new URL(value || fallback, APP_SCOPE_URL.origin);
@@ -260,7 +261,7 @@ function safeNotificationAsset(value, fallback) {
   }
 }
 
-/* VISIBLE APP CHECK */
+/* खुला र देखिइरहेको एप जाँच */
 async function hasVisibleAppWindow() {
   try {
     const windows = await self.clients.matchAll({
@@ -279,11 +280,7 @@ async function hasVisibleAppWindow() {
       }
     });
   } catch (error) {
-    console.warn(
-      "Saino visibility check failed:",
-      error
-    );
-
+    console.warn("Saino visibility check failed:", error);
     return false;
   }
 }
@@ -341,7 +338,6 @@ self.addEventListener("push", event => {
 
       data: {
         url: targetUrl,
-
         notificationId:
           payload.notificationId ||
           payload.data?.notificationId ||
@@ -361,10 +357,7 @@ self.addEventListener("push", event => {
       options.requireInteraction = true;
     }
 
-    await self.registration.showNotification(
-      title,
-      options
-    );
+    await self.registration.showNotification(title, options);
   })());
 });
 
@@ -401,16 +394,14 @@ self.addEventListener("notificationclick", event => {
 
         client.postMessage({
           type: "SAINO_NOTIFICATION_CLICK",
-
           notificationId:
             event.notification.data?.notificationId || null,
-
           url: targetUrl
         });
 
         return;
       } catch (_) {
-        // Try another open window.
+        // अर्को खुला window प्रयास गर्ने।
       }
     }
 
@@ -422,5 +413,5 @@ self.addEventListener("notificationclick", event => {
 
 /* NOTIFICATION CLOSE */
 self.addEventListener("notificationclose", () => {
-  // Reserved for future notification analytics.
+  // भविष्यको notification analytics का लागि सुरक्षित।
 });
