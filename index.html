@@ -24,12 +24,14 @@
 
     <title>Saino - नेपाली मन, नेपाली संग</title>
 
+    <!-- Main Styles -->
     <link rel="stylesheet" href="assets/css/app.css">
     <link rel="stylesheet" href="assets/css/welcome.css">
     <link rel="stylesheet" href="assets/css/friends.css">
     <link rel="stylesheet" href="assets/css/feed.css">
     <link rel="stylesheet" href="assets/css/feed-interactions.css">
 
+    <!-- Messenger Styles -->
     <link rel="stylesheet" href="assets/css/messenger-media.css">
     <link rel="stylesheet" href="assets/css/messenger-presence.css">
     <link rel="stylesheet" href="assets/css/messenger-receipts.css">
@@ -38,12 +40,14 @@
     <link rel="stylesheet" href="assets/css/messenger-actions.css">
     <link rel="stylesheet" href="assets/css/messenger-history.css">
 
+    <!-- Profile, Settings, Groups, Navigation, Story -->
     <link rel="stylesheet" href="assets/css/profile.css">
     <link rel="stylesheet" href="assets/css/settings.css">
     <link rel="stylesheet" href="assets/css/group-management.css">
     <link rel="stylesheet" href="assets/css/navigation.css">
     <link rel="stylesheet" href="assets/css/story.css">
 
+    <!-- Supabase Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 
@@ -55,6 +59,7 @@
         aria-live="polite">
     </main>
 
+    <!-- Language -->
     <script src="assets/js/i18n.js"></script>
 
     <!-- Supabase Core -->
@@ -72,7 +77,7 @@
     <!-- Social Realtime -->
     <script src="core/supabase-social-realtime.js"></script>
 
-    <!-- Frontend -->
+    <!-- Main App -->
     <script src="assets/js/chat-list.js"></script>
     <script src="assets/js/app.js"></script>
 
@@ -103,11 +108,16 @@
     <!-- Friends -->
     <script src="assets/js/friends.js"></script>
 
-    <!-- Feed -->
+    <!-- Feed and Stories -->
     <script src="assets/js/feed-ui.js"></script>
     <script src="assets/js/feed-interactions.js"></script>
     <script src="assets/js/story-ui.js"></script>
+
+    <!-- Navigation -->
     <script src="assets/js/navigation.js"></script>
+
+    <!-- Public Profile: must load after Navigation and Supabase -->
+    <script src="assets/js/public-profile-ui.js?v=20261205-1"></script>
 
     <!-- PWA: Install + Update Popup -->
     <script src="assets/js/pwa-manager.js"></script>
