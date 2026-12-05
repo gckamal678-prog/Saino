@@ -1,4 +1,3 @@
-
 /* Saino Application Shell + Messaging */
 (function (global) {
   "use strict";
@@ -23,6 +22,52 @@
   const language = () => global.KSKLanguage;
   const auth = () => global.KSKSupabaseAuth;
   const messenger = () => global.KSKSupabaseMessages;
+  let chatWallpaper = "default";
+  let wallpaperLoadUserId = "";
+
+  function applyChatWallpaper(value) {
+    const allowed = ["default", "soft", "nature", "dusk"];
+    chatWallpaper = allowed.includes(value) ? value : "default";
+
+    document.querySelectorAll(".saino-messages").forEach(node => {
+      node.dataset.wallpaper = chatWallpaper;
+    });
+
+    document.querySelectorAll(".saino-conversation").forEach(node => {
+      node.dataset.wallpaper = chatWallpaper;
+    });
+  }
+
+  async function loadChatWallpaper(user) {
+    const userId = String(user?.id || "");
+    if (!userId || wallpaperLoadUserId === userId) return;
+
+    wallpaperLoadUserId = userId;
+    applyChatWallpaper("default");
+
+    try {
+      const service = global.KSKSupabaseSettings;
+
+      if (typeof service?.loadChatSettings !== "function") {
+        throw new Error("Chat settings service unavailable.");
+      }
+
+      const result = await service.loadChatSettings();
+
+      if (
+        wallpaperLoadUserId !== userId ||
+        String(auth()?.getUser?.()?.id || "") !== userId
+      ) return;
+
+      applyChatWallpaper(result?.data?.wallpaper || "default");
+    } catch (error) {
+      console.warn("Saino chat wallpaper could not be loaded:", error);
+
+      if (wallpaperLoadUserId === userId) {
+        applyChatWallpaper("default");
+      }
+    }
+  }
 
   const isEnglish = () =>
     language()?.getLanguage?.() === "en";
@@ -701,6 +746,7 @@
     }
 
     global.SainoWelcome?.dismiss?.();
+    loadChatWallpaper(user);
 
     const english = isEnglish();
     const email = escapeHTML(user?.email || "");
@@ -1197,6 +1243,9 @@
   });
 
   document.addEventListener("click", handleClick);
+  global.addEventListener("saino:chat-wallpaper-change", event => {
+    applyChatWallpaper(event.detail?.wallpaper || "default");
+  });
 
   global.addEventListener(
     "saino:conversation-select",
