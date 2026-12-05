@@ -606,7 +606,7 @@
 
     const progress = group.stories.map((item, index) => `
       <span class="saino-story-progress-track">
-        <i class="${index < activeStory ? "is-done" : index === activeStory ? (isVideo ? "is-active" : "is-active is-timed") : ""}"></i>
+        <i class="${index < activeStory ? "is-done" : index === activeStory ? "is-active is-timed" : ""}"></i>
       </span>
     `).join("");
 
@@ -700,18 +700,21 @@
 
     if (isVideo) {
       const video = viewer.querySelector("video");
-      video?.addEventListener("ended", () => {
-        if (viewer.isConnected) nextStory();
-      }, { once: true });
+
       video?.addEventListener("error", () => {
-        if (viewer.isConnected) notify(T.failed(), "error");
+        if (viewer.isConnected) {
+          notify(T.failed(), "error");
+        }
       }, { once: true });
-    } else {
-      storyAdvanceTimer = global.setTimeout(() => {
-        storyAdvanceTimer = null;
-        if (viewer.isConnected) nextStory();
-      }, 15000);
     }
+
+    storyAdvanceTimer = global.setTimeout(() => {
+      storyAdvanceTimer = null;
+
+      if (viewer.isConnected) {
+        nextStory();
+      }
+    }, 15000);
 
     if (!own && api()?.recordView) {
       try {
@@ -1385,8 +1388,19 @@
     host.addEventListener("submit", onSubmit);
     document.addEventListener("keydown", onKeydown);
 
-    global.addEventListener("ksk:stories-cloud-change", () => {
-      if (currentPage()) loadStories();
+    global.addEventListener("ksk:stories-cloud-change", event => {
+      if (!currentPage()) return;
+
+      // अरूको Story हेरिरहेको बेला view record ले
+      // खुलिरहेको Viewer पुनःलोड गर्नु हुँदैन।
+      if (
+        event.detail?.action === "view" &&
+        currentPage()?.querySelector(".saino-story-viewer")
+      ) {
+        return;
+      }
+
+      loadStories();
     });
 
     global.addEventListener("saino:language-change", () => {
