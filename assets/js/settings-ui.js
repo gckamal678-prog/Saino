@@ -651,68 +651,75 @@
             "तपाईंको खाता Saino को सुरक्षित प्रमाणीकरण प्रणालीबाट व्यवस्थापन हुन्छ।"
           )}
         </p>
-
-        <button
-          type="button"
-          class="saino-settings-primary"
-          data-settings-action="open-profile"
-        >
-          ${tr("Edit profile", "प्रोफाइल परिवर्तन")}
-        </button>
       </section>
 
       <form data-settings-password-form>
-        <div class="saino-settings-section">
-          <h3>Change password</h3>
+        <section class="saino-settings-section">
+          <h3>${tr("Change password", "पासवर्ड परिवर्तन")}</h3>
 
           <div class="saino-settings-field">
             <label for="settings-current-password">
-              Current password
+              ${tr("Current password", "हालको पासवर्ड")}
             </label>
-            <input
-              id="settings-current-password"
-              name="currentPassword"
-              type="password"
-              autocomplete="current-password"
-              required
-            />
+            <div class="saino-password-input">
+              <input
+                id="settings-current-password"
+                name="currentPassword"
+                type="password"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button"
+                data-password-toggle="settings-current-password"
+                aria-label="Show password">👁</button>
+            </div>
           </div>
 
           <div class="saino-settings-field">
             <label for="settings-new-password">
-              New password
+              ${tr("New password", "नयाँ पासवर्ड")}
             </label>
-            <input
-              id="settings-new-password"
-              name="newPassword"
-              type="password"
-              autocomplete="new-password"
-              minlength="8"
-              required
-            />
+            <div class="saino-password-input">
+              <input
+                id="settings-new-password"
+                name="newPassword"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                required
+              />
+              <button type="button"
+                data-password-toggle="settings-new-password"
+                aria-label="Show password">👁</button>
+            </div>
           </div>
 
           <div class="saino-settings-field">
             <label for="settings-confirm-password">
-              Confirm new password
+              ${tr("Confirm new password", "नयाँ पासवर्ड पुनः लेख्नुहोस्")}
             </label>
-            <input
-              id="settings-confirm-password"
-              name="confirmPassword"
-              type="password"
-              autocomplete="new-password"
-              minlength="8"
-              required
-            />
+            <div class="saino-password-input">
+              <input
+                id="settings-confirm-password"
+                name="confirmPassword"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                required
+              />
+              <button type="button"
+                data-password-toggle="settings-confirm-password"
+                aria-label="Show password">👁</button>
+            </div>
           </div>
 
           <button
             type="submit"
             class="saino-settings-primary"
           >
-            Update password
+            ${tr("Update password", "पासवर्ड परिवर्तन गर्नुहोस्")}
           </button>
-        </div>
+        </section>
       </form>
 
       <section class="saino-settings-section saino-settings-logout-section">
@@ -1861,6 +1868,28 @@
   }
 
   async function handleClick(event) {
+    const passwordToggle = event.target.closest(
+      "[data-password-toggle]"
+    );
+
+    if (passwordToggle) {
+      const inputId = passwordToggle.dataset.passwordToggle;
+      const input = document.getElementById(inputId);
+
+      if (input) {
+        const show = input.type === "password";
+
+        input.type = show ? "text" : "password";
+
+        passwordToggle.setAttribute(
+          "aria-label",
+          show ? "Hide password" : "Show password"
+        );
+      }
+
+      return;
+    }
+
     const tabButton = event.target.closest("[data-settings-tab]");
 
     if (tabButton) {
