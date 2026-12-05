@@ -1320,6 +1320,67 @@ function initializeClient() {
   });
 }
 
+     /* =======================================================
+     INITIALIZE AUTH SERVICE
+  ======================================================= */
+
+  function initialize() {
+    if (initializationPromise) {
+      return initializationPromise;
+    }
+
+    ensureStyles();
+    observeSettings();
+
+    initializationPromise = (async () => {
+      try {
+        await initializeClient();
+
+        renderPanel(false);
+
+        global.dispatchEvent(new CustomEvent(
+          "ksk:auth-ready",
+          {
+            detail: {
+              user: isAuthenticated() ? session.user : null,
+              recoveryMode
+            }
+          }
+        ));
+
+        if (recoveryMode) {
+          global.dispatchEvent(new CustomEvent(
+            "ksk:password-recovery"
+          ));
+        }
+
+        return true;
+
+      } catch (error) {
+        console.error(
+          "Authentication initialization failed:",
+          error
+        );
+
+        global.dispatchEvent(new CustomEvent(
+          "ksk:auth-ready",
+          {
+            detail: {
+              user: null,
+              error: getErrorMessage(error)
+            }
+          }
+        ));
+
+        initializationPromise = null;
+
+        return false;
+      }
+    })();
+
+    return initializationPromise;
+  }
+
   /* =======================================================
      PUBLIC API
   ======================================================= */
