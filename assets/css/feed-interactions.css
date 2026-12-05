@@ -1,7 +1,7 @@
 
 /* =========================================================
    SAINO — FEED INTERACTIONS
-   WhatsApp-inspired Like / Comment / Save UI
+   Reactions / Comments / Save
    ========================================================= */
 
 .saino-feed-interactions {
@@ -38,6 +38,9 @@
     color .18s ease,
     transform .15s ease;
   -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .saino-feed-interactions button:active {
@@ -65,6 +68,88 @@
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------
+   REACTION PICKER
+   ------------------------- */
+
+.saino-reaction-picker {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: calc(100% - 20px);
+  margin: 9px 0 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--saino-border, #e1e7e8);
+  border-radius: 24px;
+  background: var(--saino-surface, #fff);
+  box-shadow:
+    0 5px 22px rgba(0, 0, 0, .13),
+    0 1px 4px rgba(0, 0, 0, .06);
+  animation: sainoReactionPickerIn .16s ease-out;
+}
+
+.saino-reaction-picker[hidden] {
+  display: none !important;
+}
+
+.saino-reaction-picker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform .16s ease,
+    background .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.saino-reaction-picker button:hover {
+  transform: scale(1.2);
+  background: var(--saino-surface-soft, #f0f5f4);
+}
+
+.saino-reaction-picker button:active {
+  transform: scale(1.12);
+}
+
+.saino-reaction-picker button.is-selected {
+  background: rgba(18, 140, 126, .14);
+  box-shadow: inset 0 0 0 2px #128c7e;
+  transform: scale(1.08);
+}
+
+.saino-reaction-picker button:focus-visible {
+  outline: 2px solid #128c7e;
+  outline-offset: 2px;
+}
+
+@keyframes sainoReactionPickerIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* -------------------------
@@ -260,6 +345,18 @@
     font-size: 12px;
   }
 
+  .saino-reaction-picker {
+    gap: 5px;
+    padding: 7px 8px;
+  }
+
+  .saino-reaction-picker button {
+    flex-basis: 37px;
+    width: 37px;
+    height: 37px;
+    font-size: 23px;
+  }
+
   .saino-feed-comment {
     gap: 7px;
     padding: 9px;
@@ -289,6 +386,20 @@
 [data-theme="dark"] .saino-feed-interactions button.is-active {
   background: rgba(18, 140, 126, .18);
   color: #64c8ba;
+}
+
+[data-theme="dark"] .saino-reaction-picker {
+  border-color: var(--saino-border, #3a454b);
+  background: var(--saino-surface, #202a30);
+  box-shadow: 0 5px 22px rgba(0, 0, 0, .35);
+}
+
+[data-theme="dark"] .saino-reaction-picker button:hover {
+  background: var(--saino-surface-soft, #303b40);
+}
+
+[data-theme="dark"] .saino-reaction-picker button.is-selected {
+  background: rgba(18, 140, 126, .24);
 }
 
 [data-theme="dark"] .saino-feed-comment {
