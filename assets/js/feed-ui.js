@@ -1,5 +1,5 @@
 
-/* Saino Feed UI — uses the existing Supabase Posts adapter. */
+/* Saino Feed UI — Supabase Posts + Public Profile navigation. */
 (function (global) {
   "use strict";
 
@@ -9,18 +9,9 @@
   const PAGE_SIZE = 20;
 
   const VISIBILITY = {
-    public: {
-      en: "Public",
-      ne: "सबैले"
-    },
-    friends: {
-      en: "Friends",
-      ne: "साथीहरू"
-    },
-    only_me: {
-      en: "Only me",
-      ne: "मात्र म"
-    }
+    public: { en: "Public", ne: "सबैले" },
+    friends: { en: "Friends", ne: "साथीहरू" },
+    only_me: { en: "Only me", ne: "मात्र म" }
   };
 
   let currentView = "chats";
@@ -48,6 +39,12 @@
       '"': "&quot;",
       "'": "&#39;"
     })[c]);
+
+  function getCurrentUserId() {
+    const id = auth()?.getUser?.()?.id;
+    if (id) currentUserId = String(id);
+    return currentUserId;
+  }
 
   function visibilityLabel(value) {
     const key = Object.prototype.hasOwnProperty.call(
@@ -93,7 +90,6 @@
 
   function showToast(message, type = "success") {
     const value = String(message || "").trim();
-
     if (!value) return;
 
     let host = document.querySelector(
@@ -124,11 +120,63 @@
     }, 3200);
   }
 
+  /*
+   * PUBLIC PROFILE NAVIGATION
+   *
+   * Profile खोल्ने जिम्मेवारी navigation.js को हो।
+   * यहाँ Profile को अर्को implementation बनाइएको छैन।
+   */
+  function openAuthorProfile(userId) {
+    const id = String(userId || "").trim();
+
+    if (!id) {
+      showToast(
+        text(
+          "Profile is unavailable.",
+          "प्रोफाइल उपलब्ध छैन।"
+        ),
+        "error"
+      );
+      return false;
+    }
+
+    const navigation = global.SainoNavigation;
+
+    if (
+      typeof navigation?.openPublicProfile === "function"
+    ) {
+      const opened = navigation.openPublicProfile(id);
+
+      if (opened !== false) return true;
+    }
+
+    /*
+     * Navigation API उपलब्ध नभएमा Public Profile UI
+     * को वास्तविक open method प्रयोग गर्ने fallback।
+     */
+    const profileUI = global.SainoPublicProfileUI;
+
+    if (typeof profileUI?.open === "function") {
+      return profileUI.open(id) !== false;
+    }
+
+    showToast(
+      text(
+        "Profile service is not ready. Please try again.",
+        "प्रोफाइल सेवा तयार छैन। फेरि प्रयास गर्नुहोस्।"
+      ),
+      "error"
+    );
+
+    return false;
+  }
+
   function renderPost(post) {
     const author = escapeHTML(
       post.author || text("Saino member", "Saino सदस्य")
     );
 
+    const authorId = String(post.authorId || "").trim();
     const avatar = safeMediaURL(post.authorAvatar);
     const media = safeMediaURL(post.mediaUrl);
 
@@ -141,7 +189,12 @@
     ).startsWith("image/");
 
     const ownPost =
-      String(post.authorId || "") === currentUserId;
+      Boolean(currentUserId) &&
+      authorId === currentUserId;
+
+    const profileButtonStyle =
+      "border:0;background:transparent;padding:0;" +
+      "font:inherit;text-align:left;color:inherit;";
 
     return `
       <article
@@ -150,7 +203,18 @@
       >
         <header class="saino-feed-post-header">
 
-          <div class="saino-feed-avatar">
+          <button
+            type="button"
+            class="saino-feed-avatar"
+            data-feed-profile
+            data-user-id="${escapeHTML(authorId)}"
+            aria-label="${text(
+              "Open " + author + "'s profile",
+              author + " को प्रोफाइल खोल्नुहोस्"
+            )}"
+            ${authorId ? "" : "disabled"}
+            style="${profileButtonStyle}cursor:pointer;"
+          >
             ${
               avatar
                 ? `<img
@@ -161,9 +225,20 @@
                   >`
                 : initial
             }
-          </div>
+          </button>
 
-          <div class="saino-feed-author">
+          <button
+            type="button"
+            class="saino-feed-author"
+            data-feed-profile
+            data-user-id="${escapeHTML(authorId)}"
+            aria-label="${text(
+              "Open " + author + "'s profile",
+              author + " को प्रोफाइल खोल्नुहोस्"
+            )}"
+            ${authorId ? "" : "disabled"}
+            style="${profileButtonStyle}cursor:pointer;min-width:0;"
+          >
             <strong>${author}</strong>
 
             <time datetime="${escapeHTML(
@@ -175,7 +250,7 @@
             <span class="saino-feed-visibility">
               ${escapeHTML(visibilityLabel(post.visibility))}
             </span>
-          </div>
+          </button>
 
           ${
             ownPost
@@ -228,7 +303,6 @@
 
   function renderFeed() {
     const panel = document.querySelector(SELECTOR);
-
     if (!panel) return;
 
     panel.className =
@@ -248,13 +322,18 @@
           type="button"
           class="saino-button-secondary saino-feed-back"
           data-feed-action="close"
-          aria-label="${text("Back to chats", "च्याटमा फर्कनुहोस्")}"
-          title="${text("Back to chats", "च्याटमा फर्कनुहोस्")}"
+          aria-label="${text(
+            "Back to chats",
+            "च्याटमा फर्कनुहोस्"
+          )}"
+          title="${text(
+            "Back to chats",
+            "च्याटमा फर्कनुहोस्"
+          )}"
         >×</button>
 
         <div class="saino-feed-heading">
           <h1>${text("Feed", "फिड")}</h1>
-
           <p>
             ${text(
               "Updates from the Saino community",
@@ -295,7 +374,10 @@
 
         <div class="saino-feed-privacy">
           <label for="saino-feed-visibility">
-            ${text("Who can see this?", "यो पोस्ट कसले हेर्न सक्छ?")}
+            ${text(
+              "Who can see this?",
+              "यो पोस्ट कसले हेर्न सक्छ?"
+            )}
           </label>
 
           <select
@@ -306,11 +388,9 @@
             <option value="public">
               ${text("Public", "सबैले")}
             </option>
-
             <option value="friends">
               ${text("Friends", "साथीहरू")}
             </option>
-
             <option value="only_me">
               ${text("Only me", "मात्र म")}
             </option>
@@ -350,7 +430,6 @@
         data-feed-list
         aria-live="polite"
       >
-
         ${
           loading && !posts.length
             ? `<p class="saino-feed-state">
@@ -363,14 +442,12 @@
                 )}
               </p>`
         }
-
       </div>
 
       <div
         class="saino-feed-more-wrap"
         ${hasMore ? "" : "hidden"}
       >
-
         <button
           type="button"
           class="saino-button-secondary"
@@ -379,7 +456,6 @@
         >
           ${text("Load more", "थप पोस्ट हेर्नुहोस्")}
         </button>
-
       </div>
     `;
   }
@@ -390,7 +466,6 @@
     if (!service?.getFeed || loading) return;
 
     loading = true;
-
     const token = ++requestToken;
 
     if (!append) {
@@ -450,10 +525,10 @@
 
       showToast(
         error?.message ||
-          text(
-            "Feed could not be loaded.",
-            "फिड लोड गर्न सकिएन।"
-          ),
+        text(
+          "Feed could not be loaded.",
+          "फिड लोड गर्न सकिएन।"
+        ),
         "error"
       );
 
@@ -560,10 +635,10 @@
     } catch (error) {
       showToast(
         error?.message ||
-          text(
-            "Post could not be published.",
-            "पोस्ट प्रकाशित गर्न सकिएन।"
-          ),
+        text(
+          "Post could not be published.",
+          "पोस्ट प्रकाशित गर्न सकिएन।"
+        ),
         "error"
       );
 
@@ -613,10 +688,10 @@
     } catch (error) {
       showToast(
         error?.message ||
-          text(
-            "Post could not be deleted.",
-            "पोस्ट मेटाउन सकिएन।"
-          ),
+        text(
+          "Post could not be deleted.",
+          "पोस्ट मेटाउन सकिएन।"
+        ),
         "error"
       );
     }
@@ -624,12 +699,15 @@
 
   function showFeed() {
     currentView = "feed";
+    getCurrentUserId();
 
     const app = document.querySelector(".saino-app");
 
     app?.classList.add("feed-open");
     app?.querySelector(".saino-friends-page")?.remove();
-    app?.querySelector(".saino-sidebar")?.classList.remove("saino-hidden");
+    app?.querySelector(".saino-sidebar")?.classList.remove(
+      "saino-hidden"
+    );
 
     if (!posts.length) {
       loadFeed();
@@ -642,15 +720,36 @@
     currentView = "chats";
 
     const app = document.querySelector(".saino-app");
-
     app?.classList.remove("feed-open");
 
     global.SainoApp?.render?.();
   }
 
+  /*
+   * Delegated click handler:
+   * Feed पुनः render भए पनि Profile button काम गर्छ।
+   */
   document.addEventListener("click", event => {
     const target = event.target;
+
     if (!(target instanceof Element)) return;
+
+    const profileButton = target.closest(
+      "[data-feed-profile]"
+    );
+
+    if (profileButton) {
+      const panel = profileButton.closest(SELECTOR);
+
+      if (!panel || !panel.contains(profileButton)) return;
+
+      event.preventDefault();
+
+      if (profileButton.disabled) return;
+
+      openAuthorProfile(profileButton.dataset.userId);
+      return;
+    }
 
     const action = target.closest("[data-feed-action]");
 
@@ -663,10 +762,12 @@
 
     if (action.dataset.feedAction === "refresh") {
       loadFeed();
+      return;
     }
 
     if (action.dataset.feedAction === "more") {
       loadFeed({ append: true });
+      return;
     }
 
     if (action.dataset.feedAction === "delete") {
@@ -680,7 +781,6 @@
     if (!form) return;
 
     event.preventDefault();
-
     publish(form);
   });
 
@@ -737,11 +837,16 @@
 
   global.SainoFeedUI = Object.freeze({
     open: showFeed,
+
     close: () => {
       currentView = "chats";
-      document.querySelector(".saino-app")?.classList.remove("feed-open");
+      document.querySelector(".saino-app")?.classList.remove(
+        "feed-open"
+      );
     },
+
     refresh: () => loadFeed(),
+
     getPosts: () => posts.slice()
   });
 
