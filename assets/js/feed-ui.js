@@ -8,6 +8,21 @@
   const SELECTOR = ".saino-conversation";
   const PAGE_SIZE = 20;
 
+  const VISIBILITY = {
+    public: {
+      en: "Public",
+      ne: "सबैले"
+    },
+    friends: {
+      en: "Friends",
+      ne: "साथीहरू"
+    },
+    only_me: {
+      en: "Only me",
+      ne: "मात्र म"
+    }
+  };
+
   let currentView = "chats";
   let loading = false;
   let creating = false;
@@ -33,6 +48,17 @@
       '"': "&quot;",
       "'": "&#39;"
     })[c]);
+
+  function visibilityLabel(value) {
+    const key = Object.prototype.hasOwnProperty.call(
+      VISIBILITY,
+      value
+    ) ? value : "public";
+
+    return isEnglish()
+      ? VISIBILITY[key].en
+      : VISIBILITY[key].ne;
+  }
 
   function formatTime(value) {
     const date = new Date(value);
@@ -145,6 +171,10 @@
             )}">
               ${escapeHTML(formatTime(post.createdAt))}
             </time>
+
+            <span class="saino-feed-visibility">
+              ${escapeHTML(visibilityLabel(post.visibility))}
+            </span>
           </div>
 
           ${
@@ -262,6 +292,30 @@
             "तपाईंको मनमा के छ?"
           )}"
         ></textarea>
+
+        <div class="saino-feed-privacy">
+          <label for="saino-feed-visibility">
+            ${text("Who can see this?", "यो पोस्ट कसले हेर्न सक्छ?")}
+          </label>
+
+          <select
+            id="saino-feed-visibility"
+            name="visibility"
+            required
+          >
+            <option value="public">
+              ${text("Public", "सबैले")}
+            </option>
+
+            <option value="friends">
+              ${text("Friends", "साथीहरू")}
+            </option>
+
+            <option value="only_me">
+              ${text("Only me", "मात्र म")}
+            </option>
+          </select>
+        </div>
 
         <div class="saino-feed-composer-actions">
 
@@ -441,6 +495,21 @@
     const file =
       form.elements.media?.files?.[0] || null;
 
+    const visibility = String(
+      form.elements.visibility?.value || "public"
+    );
+
+    if (!["public", "friends", "only_me"].includes(visibility)) {
+      showToast(
+        text(
+          "Choose a valid post privacy setting.",
+          "पोस्टको गोपनीयता विकल्प छान्नुहोस्।"
+        ),
+        "error"
+      );
+      return;
+    }
+
     if (!content && !file) {
       showToast(
         text(
@@ -459,7 +528,8 @@
     try {
       const result = await service.createPost({
         text: content,
-        media: file
+        media: file,
+        visibility
       });
 
       if (!result?.ok) {
@@ -473,6 +543,12 @@
       }
 
       form.reset();
+
+      const fileName = form.querySelector(
+        "[data-feed-file-name]"
+      );
+
+      if (fileName) fileName.textContent = "";
 
       showToast(
         result.message ||
@@ -549,7 +625,6 @@
   function showFeed() {
     currentView = "feed";
 
-
     const app = document.querySelector(".saino-app");
 
     app?.classList.add("feed-open");
@@ -569,7 +644,6 @@
     const app = document.querySelector(".saino-app");
 
     app?.classList.remove("feed-open");
-
 
     global.SainoApp?.render?.();
   }
@@ -633,7 +707,6 @@
       auth()?.getUser?.()?.id ||
       ""
     );
-
 
     if (currentView === "feed") {
       showFeed();
