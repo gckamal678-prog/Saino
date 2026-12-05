@@ -1,4 +1,3 @@
-
 "use strict";
 
 /* =========================================================
@@ -590,8 +589,25 @@
   }
 
   function renderAccount(node) {
-    const user = auth()?.getUser?.();
-    const email = user?.email || "";
+    const user = auth()?.getUser?.() || {};
+
+    const email = user.email || "—";
+    const isVerified = Boolean(
+      user.email_confirmed_at || user.confirmed_at
+    );
+
+    const createdAt = user.created_at
+      ? new Date(user.created_at).toLocaleDateString(
+          english() ? "en-US" : "ne-NP",
+          {
+            year: "numeric",
+            month: "long",
+            day: "numeric"
+          }
+        )
+      : "—";
+
+    const accountId = user.id || "—";
 
     node.innerHTML = `
       <section class="saino-settings-section">
@@ -600,12 +616,33 @@
         <div class="saino-settings-row">
           <div>
             <strong>${tr("Email address", "इमेल ठेगाना")}</strong>
-            <p>${esc(email || tr("Not available", "उपलब्ध छैन"))}</p>
+            <p>${esc(email === "—" ? tr("Not available", "उपलब्ध छैन") : email)}</p>
           </div>
 
           <span class="saino-settings-readonly">
             ${tr("Signed in", "लगइन भएको")}
           </span>
+        </div>
+
+        <div class="saino-settings-row">
+          <div>
+            <strong>Email verification</strong>
+            <p>${isVerified ? "Verified" : "Not verified"}</p>
+          </div>
+        </div>
+
+        <div class="saino-settings-row">
+          <div>
+            <strong>Account created</strong>
+            <p>${esc(createdAt)}</p>
+          </div>
+        </div>
+
+        <div class="saino-settings-row">
+          <div>
+            <strong>Account ID</strong>
+            <p>${esc(accountId)}</p>
+          </div>
         </div>
 
         <p class="saino-settings-hint">
@@ -623,6 +660,60 @@
           ${tr("Edit profile", "प्रोफाइल परिवर्तन")}
         </button>
       </section>
+
+      <form data-settings-password-form>
+        <div class="saino-settings-section">
+          <h3>Change password</h3>
+
+          <div class="saino-settings-field">
+            <label for="settings-current-password">
+              Current password
+            </label>
+            <input
+              id="settings-current-password"
+              name="currentPassword"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <div class="saino-settings-field">
+            <label for="settings-new-password">
+              New password
+            </label>
+            <input
+              id="settings-new-password"
+              name="newPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+          </div>
+
+          <div class="saino-settings-field">
+            <label for="settings-confirm-password">
+              Confirm new password
+            </label>
+            <input
+              id="settings-confirm-password"
+              name="confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+          </div>
+
+          <button
+            type="submit"
+            class="saino-settings-primary"
+          >
+            Update password
+          </button>
+        </div>
+      </form>
 
       <section class="saino-settings-section saino-settings-logout-section">
         <h3>${tr("Log out", "लगआउट")}</h3>
@@ -1444,6 +1535,75 @@
     }
   }
 
+  async function handlePasswordSubmit(event) {
+    const form = event.target.closest(
+      "[data-settings-password-form]"
+    );
+
+    if (!form) return;
+
+    event.preventDefault();
+
+    const currentPassword =
+      form.elements.currentPassword.value;
+
+    const newPassword =
+      form.elements.newPassword.value;
+
+    const confirmPassword =
+      form.elements.confirmPassword.value;
+
+    const submitButton =
+      form.querySelector('[type="submit"]');
+
+    if (newPassword.length < 8) {
+      notify("New password must be at least 8 characters.", "error");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      notify("New passwords do not match.", "error");
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      notify("New password must be different.", "error");
+      return;
+    }
+
+    if (!auth()?.changePassword) {
+      notify("Password service is unavailable.", "error");
+      return;
+    }
+
+    if (submitButton) submitButton.disabled = true;
+
+    try {
+      await auth().changePassword(
+        currentPassword,
+        newPassword
+      );
+
+      notify("Password updated successfully.");
+
+      form.reset();
+    } catch (error) {
+      console.error(
+        "[Saino Settings] Password update failed:",
+        error
+      );
+
+      notify(
+        error?.message || "Unable to update password.",
+        "error"
+      );
+    } finally {
+      if (submitButton?.isConnected) {
+        submitButton.disabled = false;
+      }
+    }
+  }
+
   async function handleChange(event) {
     const target = event.target;
     if (!target?.closest) return;
@@ -1886,6 +2046,7 @@
   document.addEventListener("click", handleClick);
   document.addEventListener("change", handleChange);
   document.addEventListener("change", handleSoundSettingsChange);
+  document.addEventListener("submit", handlePasswordSubmit);
   document.addEventListener("keydown", handleKeydown);
 
   global.addEventListener("saino:app-ready", () => {
