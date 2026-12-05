@@ -1,7 +1,9 @@
-
 /* =========================================================
-   SAINO — PWA INSTALL + IN-APP UPDATE MANAGER
-   Install prompt, update notice and safe reload.
+   SAINO — PWA INSTALL + USER-CONTROLLED UPDATE MANAGER
+   - Install prompt
+   - Waiting worker detection
+   - Update popup
+   - Activate only after Update Now
 ========================================================= */
 (function (global) {
   "use strict";
@@ -11,7 +13,10 @@
   let installPrompt = null;
   let installButton = null;
   let updatePanel = null;
+  let registration = null;
   let updateAvailable = false;
+  let applyingUpdate = false;
+  let observedRegistration = null;
 
   const isEnglish = () =>
     global.KSKLanguage?.getLanguage?.() === "en";
@@ -147,12 +152,14 @@
     document.head.appendChild(style);
   }
 
+  /* INSTALL BUTTON */
   function createInstallButton() {
     if (installButton) return;
 
     installButton = document.createElement("button");
     installButton.type = "button";
     installButton.className = "saino-pwa-install";
+
     installButton.setAttribute(
       "aria-label",
       text("Saino एप स्थापना गर्नुहोस्", "Install Saino app")
@@ -208,9 +215,10 @@
   }
 
   function showInstallHelp() {
-    const message = isEnglish()
-      ? "To install Saino, open your browser menu and choose 'Install app' or 'Add to Home screen'."
-      : "Saino Install गर्न Browser को ⋮ मेनु खोल्नुहोस् र 'Install app' वा 'Add to Home screen' छान्नुहोस्।";
+    const message = text(
+      "Saino Install गर्न Browser को ⋮ मेनु खोल्नुहोस् र 'Install app' वा 'Add to Home screen' छान्नुहोस्।",
+      "To install Saino, open your browser menu and choose 'Install app' or 'Add to Home screen'."
+    );
 
     if (typeof global.SainoApp?.showToast === "function") {
       global.SainoApp.showToast(message, "info");
@@ -219,6 +227,7 @@
     }
   }
 
+  /* UPDATE POPUP */
   function createUpdatePopup() {
     if (updatePanel) return;
 
@@ -241,8 +250,8 @@
 
         <p>
           ${text(
-            "Saino को नयाँ संस्करण तयार छ। अपडेट गरेपछि नयाँ सुविधा र सुधारहरू उपलब्ध हुनेछन्।",
-            "A new version of Saino is ready. Update to get the latest features and improvements."
+            "Saino को नयाँ संस्करण तयार छ। तपाईंले अहिले अपडेट नगरे पनि पुरानै संस्करण चलिरहनेछ।",
+            "A new version of Saino is ready. Your current version will keep working until you choose to update."
           )}
         </p>
 
@@ -272,83 +281,231 @@
       });
 
     updatePanel.querySelector("[data-pwa-reload]")
-      .addEventListener("click", reloadUpdatedApp);
+      .addEventListener("click", applyUpdate);
 
     document.body.appendChild(updatePanel);
   }
 
   function showUpdatePopup() {
-    if (updateAvailable) return;
+    if (updateAvailable || applyingUpdate) return;
+
+    // पहिलो पटक Service Worker install हुँदा update popup नदेखाउने।
+    if (!navigator.serviceWorker?.controller) return;
 
     updateAvailable = true;
     createUpdatePopup();
-
     updatePanel.classList.add("is-visible");
   }
 
-  async function reloadUpdatedApp() {
-    const button = updatePanel?.querySelector(
-      "[data-pwa-reload]"
+  function setUpdateButtonBusy(busy, label) {
+    const button = updatePanel?.querySelector("[data-pwa-reload]");
+
+    if (!button) return;
+
+    button.disabled = busy;
+
+    button.textContent = label || text(
+      "अहिले अपडेट",
+      "Update now"
     );
-
-    if (button) {
-      button.disabled = true;
-      button.textContent = text(
-        "अपडेट हुँदैछ…",
-        "Updating…"
-      );
-    }
-
-    /*
-     * New service worker has already activated.
-     * Reload obtains the new cached application shell.
-     */
-    global.location.reload();
   }
 
+  /* Registration मा update event जोड्ने */
+  function attachRegistration(nextRegistration) {
+    if (!nextRegistration) return;
+
+    registration = nextRegistration;
+
+    if (observedRegistration === nextRegistration) {
+      checkWaitingWorker();
+      return;
+    }
+
+    observedRegistration = nextRegistration;
+
+    registration.addEventListener("updatefound", () => {
+      const installing = registration.installing;
+
+      if (!installing) return;
+
+      installing.addEventListener("statechange", () => {
+        if (
+          installing.state === "installed" &&
+          registration.active &&
+          navigator.serviceWorker.controller
+        ) {
+          showUpdatePopup();
+        }
+      });
+    });
+
+    checkWaitingWorker();
+  }
+
+  function checkWaitingWorker() {
+    if (
+      registration?.waiting &&
+      navigator.serviceWorker?.controller
+    ) {
+      showUpdatePopup();
+    }
+  }
+
+  /* Waiting worker उपलब्ध नभएसम्म पर्खने */
+  function waitForWaitingWorker(reg) {
+    return new Promise(resolve => {
+      if (reg?.waiting) {
+        resolve(reg.waiting);
+        return;
+      }
+
+      let finished = false;
+      let timeoutId;
+
+      const complete = worker => {
+        if (finished) return;
+
+        finished = true;
+        global.clearTimeout(timeoutId);
+
+        if (reg?.installing) {
+          reg.installing.removeEventListener("statechange", onStateChange);
+        }
+
+        resolve(worker || null);
+      };
+
+      const onStateChange = () => {
+        if (reg.waiting) {
+          complete(reg.waiting);
+        } else if (
+          reg.installing &&
+          reg.installing.state === "redundant"
+        ) {
+          complete(null);
+        }
+      };
+
+      if (reg?.installing) {
+        reg.installing.addEventListener("statechange", onStateChange);
+      }
+
+      timeoutId = global.setTimeout(() => {
+        complete(reg?.waiting || null);
+      }, 20000);
+    });
+  }
+
+  /* Update Now — प्रयोगकर्ताले थिचेपछि मात्र सक्रिय */
+  async function applyUpdate() {
+    if (applyingUpdate) return;
+
+    applyingUpdate = true;
+
+    setUpdateButtonBusy(
+      true,
+      text("अपडेट तयार हुँदैछ…", "Preparing update…")
+    );
+
+    try {
+      if (!registration) {
+        registration = await navigator.serviceWorker.getRegistration("/");
+      }
+
+      if (!registration) {
+        throw new Error("Service Worker registration not found.");
+      }
+
+      let waitingWorker = registration.waiting;
+
+      if (!waitingWorker) {
+        waitingWorker = await waitForWaitingWorker(registration);
+      }
+
+      if (!waitingWorker) {
+        throw new Error("Waiting update worker is not available.");
+      }
+
+      setUpdateButtonBusy(
+        true,
+        text("नयाँ संस्करण सक्रिय हुँदैछ…", "Activating update…")
+      );
+
+      waitingWorker.postMessage({
+        type: "SAINO_SKIP_WAITING"
+      });
+
+      // controllerchange event आएपछि मात्र reload हुन्छ।
+    } catch (error) {
+      console.error("Saino update activation failed:", error);
+
+      applyingUpdate = false;
+
+      setUpdateButtonBusy(
+        false,
+        text("फेरि प्रयास गर्नुहोस्", "Try again")
+      );
+
+      global.setTimeout(() => {
+        if (!applyingUpdate) {
+          setUpdateButtonBusy(
+            false,
+            text("अहिले अपडेट", "Update now")
+          );
+        }
+      }, 3000);
+    }
+  }
+
+  /* SERVICE WORKER EVENTS */
   function listenForServiceWorkerUpdates() {
     if (!("serviceWorker" in navigator)) return;
 
-    navigator.serviceWorker.addEventListener(
-      "message",
-      event => {
-        const message = event.data || {};
+    navigator.serviceWorker.addEventListener("message", event => {
+      const message = event.data || {};
 
-        if (message.type === "SAINO_UPDATE_READY") {
-          showUpdatePopup();
-        }
+      if (message.type === "SAINO_UPDATE_READY") {
+        attachRegistration(registration);
+        showUpdatePopup();
       }
-    );
-
-    /*
-     * Fallback: detect a newly controlling worker.
-     * Do not reload automatically; user chooses Update now.
-     */
-    let hadController = Boolean(
-      navigator.serviceWorker.controller
-    );
+    });
 
     navigator.serviceWorker.addEventListener(
       "controllerchange",
       () => {
-        if (hadController) {
-          showUpdatePopup();
+        if (applyingUpdate) {
+          global.location.reload();
         }
-
-        hadController = true;
       }
     );
+
+    navigator.serviceWorker.getRegistration("/")
+      .then(reg => {
+        if (!reg) return;
+
+        attachRegistration(reg);
+        checkWaitingWorker();
+      })
+      .catch(error => {
+        console.warn(
+          "Saino: Could not inspect Service Worker registration:",
+          error
+        );
+      });
+
+    // पेज फेरि foreground मा आउँदा waiting update जाँच।
+    global.addEventListener("pageshow", () => {
+      checkWaitingWorker();
+    });
   }
 
+  /* INSTALL EVENTS */
   function listenForInstallEvents() {
-    global.addEventListener(
-      "beforeinstallprompt",
-      event => {
-        event.preventDefault();
-        installPrompt = event;
-        refreshInstallButton();
-      }
-    );
+    global.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      installPrompt = event;
+      refreshInstallButton();
+    });
 
     global.addEventListener("appinstalled", () => {
       installPrompt = null;
