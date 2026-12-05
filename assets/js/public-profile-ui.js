@@ -42,13 +42,13 @@ global.KSKLanguage?.getLanguage?.() === "en";
 const tr = (en, ne) => english() ? en : ne;
 
 const esc = value =>
-String(value ?? "").replace(/[&<>"']/g, char => ({
-"&": "&",
-"<": "<",
-">": ">",
-'"': """,
-"'": "'"
-})[char]);
+  String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
 
 function currentUserId() {
 return String(AUTH()?.getUser?.()?.id || "");
