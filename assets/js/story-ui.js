@@ -224,7 +224,7 @@
      AVATAR / TIME
      ------------------------------------------------------- */
 
-\  function avatarHTML(user, className = "") {
+  function avatarHTML(user, className = "") {
     const name = escapeHTML(user.name || "Saino");
     const avatar = user.avatar || "";
 
