@@ -1298,6 +1298,25 @@
           ${tr("Send password reset link", "पासवर्ड परिवर्तन लिंक पठाउनुहोस्")}
         </button>
 
+        <div class="saino-settings-section">
+          <h3>${tr("Active sessions", "लगइन भएका डिभाइसहरू")}</h3>
+
+          <p class="saino-settings-description">
+            ${tr(
+              "Sign out your account from all devices, including this one.",
+              "यो डिभाइससहित तपाईंको खाता लगइन भएका सबै डिभाइसबाट लगआउट गर्नुहोस्।"
+            )}
+          </p>
+
+          <button
+            type="button"
+            class="saino-settings-primary"
+            data-settings-action="logout-everywhere"
+          >
+            ${tr("Log out all devices", "सबै डिभाइसबाट लगआउट")}
+          </button>
+        </div>
+
         <p class="saino-settings-hint">
           ${tr(
             "Two-factor authentication, app lock and session management require additional secure authentication integration.",
@@ -1981,6 +2000,46 @@
       } finally {
         busy = false;
       }
+      return;
+    }
+
+    if (action === "logout-everywhere") {
+      if (busy) return;
+
+      if (!global.confirm(tr(
+        "This will sign out your account from all devices. Continue?",
+        "यसले तपाईंको खाता सबै डिभाइसबाट लगआउट गर्नेछ। अगाडि बढ्ने?"
+      ))) return;
+
+      if (!auth()?.signOutEverywhere) {
+        notify(
+          tr(
+            "Global sign-out service is unavailable.",
+            "सबै डिभाइसबाट लगआउट गर्ने सेवा उपलब्ध छैन।"
+          ),
+          "error"
+        );
+        return;
+      }
+
+      busy = true;
+      actionButton.disabled = true;
+
+      try {
+        await auth().signOutEverywhere();
+        close();
+      } catch (error) {
+        notify(
+          error.message || tr(
+            "Could not sign out from all devices.",
+            "सबै डिभाइसबाट लगआउट गर्न सकिएन।"
+          ),
+          "error"
+        );
+      } finally {
+        busy = false;
+      }
+
       return;
     }
 
