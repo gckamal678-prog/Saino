@@ -1,4 +1,3 @@
-
 /* =========================================================
    SAINO — INDEPENDENT STORY PAGE
    Separate page • Upload • Viewer • Edit caption • Delete
@@ -20,6 +19,12 @@
   let previewUrl = null;
   let page = null;
   let requestToken = 0;
+  let storyAdvanceTimer = null;
+  let musicFile = null;
+  let musicUrl = null;
+  let musicAudio = null;
+  let musicDuration = 0;
+  let musicPreviewTimer = null;
 
   const app = () => document.getElementById(APP_ID);
   const api = () => global.KSKSupabaseStories;
@@ -58,7 +63,16 @@
     login: () => tr("पहिले लगइन गर्नुहोस्।", "Please log in first."),
     invalid: () => tr("सही फोटो/भिडियो छान्नुहोस्।", "Choose a valid photo or video."),
     error: () => tr("समस्या भयो। फेरि प्रयास गर्नुहोस्।", "Something went wrong. Please try again."),
-    justNow: () => tr("भर्खरै", "Just now")
+    justNow: () => tr("भर्खरै", "Just now"),
+    musicTitle: () => tr("फोटोमा गीत थप्नुहोस्", "Add music to photo"),
+    musicHelp: () => tr("फोनको Music वा Files बाट गीत छान्नुहोस्। स्टोरीमा १५ सेकेन्डको भाग राखिनेछ।", "Choose audio from your phone. A 15-second section will be added to the story."),
+    chooseMusic: () => tr("गीत छान्नुहोस्", "Choose audio"),
+    previewMusic: () => tr("१५ सेकेन्ड Preview", "Preview 15 seconds"),
+    startAt: () => tr("गीत सुरु हुने समय", "Start at"),
+    audioReady: () => tr("गीत तयार छ।", "Audio is ready."),
+    audioShort: () => tr("गीत कम्तीमा १५ सेकेन्ड लामो हुनुपर्छ।", "The audio must be at least 15 seconds long."),
+    audioUnsupported: () => tr("यो ब्राउजरले फोटोमा गीत मिसाउन समर्थन गर्दैन। गीत बिना फोटो स्टोरी अपलोड गर्न सक्नुहुन्छ।", "This browser does not support adding music to photo stories. You can upload the photo without music."),
+    preparingMusic: () => tr("१५ सेकेन्डको स्टोरी तयार हुँदैछ...", "Preparing your 15-second story...")
   };
 
   function escapeHTML(value) {
@@ -219,6 +233,8 @@
     host?.classList.remove("story-open");
 
     clearPreview();
+    clearMusic();
+    clearStoryAdvanceTimer();
 
     page = null;
     activeGroup = 0;
@@ -340,7 +356,7 @@
             aria-label="${T.back()}"
           >← <span>${T.back()}</span></button>
 
-          <div class="saino-story-heading">
+         <div class="saino-story-heading">
             <h1>${T.title()}</h1>
             <p>${T.subtitle()}</p>
           </div>
@@ -586,9 +602,11 @@
     const isVideo = story.mediaType === "video" ||
       /\.(mp4|webm)(\?|$)/i.test(story.mediaPath || mediaUrl);
 
+    clearStoryAdvanceTimer();
+
     const progress = group.stories.map((item, index) => `
       <span class="saino-story-progress-track">
-        <i class="${index < activeStory ? "is-done" : index === activeStory ? "is-active" : ""}"></i>
+        <i class="${index < activeStory ? "is-done" : index === activeStory ? (isVideo ? "is-active" : "is-active is-timed") : ""}"></i>
       </span>
     `).join("");
 
@@ -680,6 +698,21 @@
     panel.querySelector(".saino-story-viewer")?.remove();
     panel.appendChild(viewer);
 
+    if (isVideo) {
+      const video = viewer.querySelector("video");
+      video?.addEventListener("ended", () => {
+        if (viewer.isConnected) nextStory();
+      }, { once: true });
+      video?.addEventListener("error", () => {
+        if (viewer.isConnected) notify(T.failed(), "error");
+      }, { once: true });
+    } else {
+      storyAdvanceTimer = global.setTimeout(() => {
+        storyAdvanceTimer = null;
+        if (viewer.isConnected) nextStory();
+      }, 15000);
+    }
+
     if (!own && api()?.recordView) {
       try {
         await api().recordView(story.id);
@@ -690,11 +723,23 @@
     }
   }
 
-  function closeViewer() {
-    const video = currentPage()?.querySelector(".saino-story-viewer video");
-    if (video) video.pause();
+  function clearStoryAdvanceTimer() {
+    if (storyAdvanceTimer !== null) {
+      global.clearTimeout(storyAdvanceTimer);
+      storyAdvanceTimer = null;
+    }
+  }
 
-    currentPage()?.querySelector(".saino-story-viewer")?.remove();
+  function closeViewer() {
+    clearStoryAdvanceTimer();
+    const viewer = currentPage()?.querySelector(".saino-story-viewer");
+    const video = viewer?.querySelector("video");
+    if (video) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+    viewer?.remove();
   }
 
   function nextStory() {
@@ -774,6 +819,22 @@
           >
         </label>
 
+        <section class="saino-story-music-box" data-story-music-box>
+          <strong>${T.musicTitle()}</strong>
+          <small>${T.musicHelp()}</small>
+          <label class="saino-story-music-picker">
+            <span>${T.chooseMusic()}</span>
+            <input type="file" name="music" accept="audio/*">
+          </label>
+          <p data-story-music-name class="saino-story-music-name"></p>
+          <label data-story-music-start-wrap hidden>
+            <span>${T.startAt()} <b data-story-music-time>0:00</b></span>
+            <input type="range" name="music-start" min="0" max="0" step="0.1" value="0">
+          </label>
+          <button type="button" data-story-action="preview-music" disabled>${T.previewMusic()}</button>
+          <small data-story-music-status role="status"></small>
+        </section>
+
         <div class="saino-story-upload-preview" data-story-preview hidden></div>
 
         <textarea
@@ -831,13 +892,213 @@
     }
   }
 
+  function clearMusic() {
+    if (musicPreviewTimer !== null) {
+      global.clearTimeout(musicPreviewTimer);
+      musicPreviewTimer = null;
+    }
+    if (musicAudio) {
+      musicAudio.pause();
+      musicAudio.removeAttribute("src");
+      musicAudio.load();
+      musicAudio = null;
+    }
+    if (musicUrl) {
+      URL.revokeObjectURL(musicUrl);
+      musicUrl = null;
+    }
+    musicFile = null;
+    musicDuration = 0;
+  }
+
   function closeUpload() {
     currentPage()?.querySelector(".saino-story-upload-modal")?.remove();
     clearPreview();
+    clearMusic();
+  }
+
+  function formatStoryTime(value) {
+    const seconds = Math.max(0, Math.floor(Number(value) || 0));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
+  function musicStatus(modal, message, error = false) {
+    const node = modal?.querySelector("[data-story-music-status]");
+    if (node) {
+      node.textContent = message;
+      node.dataset.error = error ? "true" : "false";
+    }
+  }
+
+  function selectMusic(file, modal) {
+    clearMusic();
+    const name = modal.querySelector("[data-story-music-name]");
+    const startWrap = modal.querySelector("[data-story-music-start-wrap]");
+    const slider = modal.querySelector('[name="music-start"]');
+    const previewButton = modal.querySelector('[data-story-action="preview-music"]');
+
+    name.textContent = file?.name || "";
+    startWrap.hidden = true;
+    previewButton.disabled = true;
+    musicStatus(modal, "");
+
+    if (!file) return;
+    if (!file.type.startsWith("audio/")) {
+      musicStatus(modal, T.invalid(), true);
+      return;
+    }
+
+    musicFile = file;
+    musicUrl = URL.createObjectURL(file);
+    musicAudio = new Audio();
+    musicAudio.preload = "metadata";
+    musicAudio.src = musicUrl;
+
+    musicStatus(modal, tr("गीतको अवधि जाँच हुँदैछ...", "Checking audio duration..."));
+    musicAudio.addEventListener("loadedmetadata", () => {
+      if (!musicAudio || !Number.isFinite(musicAudio.duration)) {
+        musicFile = null;
+        musicStatus(modal, T.error(), true);
+        return;
+      }
+      musicDuration = musicAudio.duration;
+      if (musicDuration < 15) {
+        musicFile = null;
+        musicStatus(modal, T.audioShort(), true);
+        return;
+      }
+      slider.max = String(Math.max(0, musicDuration - 15));
+      slider.value = "0";
+      modal.querySelector("[data-story-music-time]").textContent = "0:00";
+      startWrap.hidden = false;
+      previewButton.disabled = false;
+      musicStatus(modal, T.audioReady());
+    }, { once: true });
+
+    musicAudio.addEventListener("error", () => {
+      musicFile = null;
+      previewButton.disabled = true;
+      musicStatus(modal, tr("यो गीत फाइल खोल्न सकिएन। अर्को फाइल छान्नुहोस्।", "Could not open this audio file. Choose another."), true);
+    }, { once: true });
+  }
+
+  async function previewMusic(modal) {
+    if (!musicAudio || !musicFile || musicDuration < 15) return;
+
+    if (musicPreviewTimer !== null) {
+      global.clearTimeout(musicPreviewTimer);
+      musicPreviewTimer = null;
+      musicAudio.pause();
+      musicStatus(modal, "");
+      return;
+    }
+
+    musicAudio.currentTime = Number(modal.querySelector('[name="music-start"]')?.value || 0);
+    try {
+      await musicAudio.play();
+      musicStatus(modal, tr("१५ सेकेन्ड Preview चलिरहेको छ...", "Playing 15-second preview..."));
+      musicPreviewTimer = global.setTimeout(() => {
+        musicAudio?.pause();
+        musicPreviewTimer = null;
+        musicStatus(modal, tr("Preview सकियो।", "Preview finished."));
+      }, 15000);
+    } catch (error) {
+      musicStatus(modal, tr("गीत चलाउन सकिएन। फेरि Preview थिच्नुहोस्।", "Could not play audio. Tap preview again."), true);
+    }
+  }
+
+  async function makeMusicStory(photoFile, modal) {
+    const mediaPrototype = global.HTMLMediaElement?.prototype;
+    const captureAudio = mediaPrototype?.captureStream || mediaPrototype?.mozCaptureStream;
+    if (!global.MediaRecorder || !global.HTMLCanvasElement?.prototype?.captureStream || !captureAudio) {
+      throw new Error(T.audioUnsupported());
+    }
+    if (!musicAudio || !musicFile || musicDuration < 15) {
+      throw new Error(T.audioShort());
+    }
+
+    const startAt = Number(modal.querySelector('[name="music-start"]')?.value || 0);
+    const status = modal.querySelector("[data-story-upload-status]");
+    if (status) status.textContent = T.preparingMusic();
+
+    const bitmap = await createImageBitmap(photoFile);
+    const canvas = document.createElement("canvas");
+    canvas.width = 720;
+    canvas.height = 1280;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) {
+      bitmap.close?.();
+      throw new Error(T.audioUnsupported());
+    }
+
+    const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
+    const drawWidth = bitmap.width * scale;
+    const drawHeight = bitmap.height * scale;
+    context.drawImage(bitmap, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+    bitmap.close?.();
+
+    const videoStream = canvas.captureStream(24);
+    const audioStream = captureAudio.call(musicAudio);
+    const audioTracks = audioStream.getAudioTracks();
+    if (!audioTracks.length) {
+      videoStream.getTracks().forEach(track => track.stop());
+      audioStream.getTracks().forEach(track => track.stop());
+      throw new Error(T.audioUnsupported());
+    }
+
+    const stream = new MediaStream([...videoStream.getVideoTracks(), ...audioTracks]);
+    const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+      .find(type => MediaRecorder.isTypeSupported(type));
+    let recorder;
+
+    try {
+      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    } catch (error) {
+      stream.getTracks().forEach(track => track.stop());
+      throw new Error(T.audioUnsupported());
+    }
+
+    const chunks = [];
+    const stopped = new Promise((resolve, reject) => {
+      recorder.addEventListener("dataavailable", event => {
+        if (event.data?.size) chunks.push(event.data);
+      });
+      recorder.addEventListener("error", event => reject(event.error || new Error(T.error())), { once: true });
+      recorder.addEventListener("stop", resolve, { once: true });
+    });
+
+    const stillFrame = context.getImageData(0, 0, canvas.width, canvas.height);
+    const redrawTimer = global.setInterval(() => {
+      context.putImageData(stillFrame, 0, 0);
+    }, 100);
+
+    try {
+      musicAudio.pause();
+      musicAudio.currentTime = startAt;
+      recorder.start(250);
+      await musicAudio.play();
+      await new Promise(resolve => global.setTimeout(resolve, 15000));
+      if (recorder.state !== "inactive") recorder.stop();
+      await stopped;
+    } catch (error) {
+      if (recorder.state !== "inactive") recorder.stop();
+      try { await stopped; } catch (_) {}
+      throw error;
+    } finally {
+      global.clearInterval(redrawTimer);
+      musicAudio.pause();
+      stream.getTracks().forEach(track => track.stop());
+      videoStream.getTracks().forEach(track => track.stop());
+      audioStream.getTracks().forEach(track => track.stop());
+    }
+
+    const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+    if (!blob.size) throw new Error(T.error());
+    return new File([blob], `saino-story-${Date.now()}.webm`, { type: "video/webm" });
   }
 
   async function uploadStory(form) {
-    const file = form.querySelector('[name="media"]')?.files?.[0];
+    let file = form.querySelector('[name="media"]')?.files?.[0];
     const caption = form.querySelector('[name="caption"]')?.value || "";
 
     if (!file) {
@@ -845,15 +1106,20 @@
       return;
     }
 
-    const isVideo = file.type.startsWith("video/");
+    const originalIsVideo = file.type.startsWith("video/");
     const isImage = file.type.startsWith("image/");
 
-    if (!isVideo && !isImage) {
+    if (musicFile && originalIsVideo) {
+      notify(tr("गीत फोटो स्टोरीमा मात्र थप्न सकिन्छ।", "Music can only be added to photo stories."), "error");
+      return;
+    }
+
+    if (!originalIsVideo && !isImage) {
       notify(T.invalid(), "error");
       return;
     }
 
-    if (file.size > (isVideo ? 50 : 15) * 1024 * 1024) {
+    if (file.size > (originalIsVideo ? 50 : 15) * 1024 * 1024) {
       notify(tr("फाइलको आकार धेरै ठूलो छ।", "File is too large."), "error");
       return;
     }
@@ -866,6 +1132,14 @@
     if (status) status.textContent = tr("कृपया पर्खनुहोस्...", "Please wait...");
 
     try {
+      if (musicFile && isImage) {
+        file = await makeMusicStory(file, form.closest(".saino-story-upload-modal"));
+      }
+
+      if (file.size > 50 * 1024 * 1024) {
+        throw new Error(tr("तयार भएको भिडियो ५० MB भन्दा ठूलो भयो।", "The generated video exceeds 50 MB."));
+      }
+
       const result = await api().createStory({
         file,
         caption: caption.trim()
@@ -1024,6 +1298,8 @@
       loadStories();
     } else if (action === "add") {
       openUpload();
+    } else if (action === "preview-music") {
+      previewMusic(button.closest(".saino-story-upload-modal"));
     } else if (action === "open-group") {
       openGroup(button.dataset.userId);
     } else if (action === "close-viewer") {
@@ -1046,11 +1322,30 @@
   }
 
   function onChange(event) {
-    const input = event.target.closest('input[name="media"]');
-    if (!input) return;
-
+    const input = event.target;
     const modal = input.closest(".saino-story-upload-modal");
-    showPreview(input.files?.[0], modal);
+    if (!modal) return;
+
+    if (input.matches('input[name="media"]')) {
+      showPreview(input.files?.[0], modal);
+      const musicBox = modal.querySelector("[data-story-music-box]");
+      if (musicBox) musicBox.hidden = Boolean(input.files?.[0]?.type.startsWith("video/"));
+      if (input.files?.[0]?.type.startsWith("video/")) {
+        clearMusic();
+        modal.querySelector("[data-story-music-name]").textContent = "";
+        musicStatus(modal, tr("भिडियो स्टोरीमा संगीत थप्न मिल्दैन।", "Music is only available for photo stories."));
+      }
+    } else if (input.matches('input[name="music"]')) {
+      selectMusic(input.files?.[0], modal);
+    } else if (input.matches('input[name="music-start"]')) {
+      const value = Number(input.value || 0);
+      modal.querySelector("[data-story-music-time]").textContent = formatStoryTime(value);
+      if (musicAudio && !musicAudio.paused) {
+        musicAudio.pause();
+        if (musicPreviewTimer !== null) global.clearTimeout(musicPreviewTimer);
+        musicPreviewTimer = null;
+      }
+    }
   }
 
   function onSubmit(event) {
@@ -1101,6 +1396,24 @@
 
   function initialize() {
     bindEvents();
+    if (!document.getElementById("saino-story-music-styles")) {
+      const style = document.createElement("style");
+      style.id = "saino-story-music-styles";
+      style.textContent = `
+        @keyframes sainoStoryProgress15 { from { width: 0; } to { width: 100%; } }
+        .saino-story-progress-track i.is-timed { animation:sainoStoryProgress15 15s linear forwards!important; }
+        .saino-story-music-box { display:grid; gap:9px; margin:12px 0; padding:12px; border:1px solid var(--story-border,rgba(127,127,127,.25)); border-radius:12px; }
+        .saino-story-music-box small { font-size:12px; opacity:.78; }
+        .saino-story-music-picker { display:grid; gap:6px; }
+        .saino-story-music-picker input { max-width:100%; }
+        .saino-story-music-box [name="music-start"] { width:100%; }
+        .saino-story-music-box button { padding:9px 12px; border:0; border-radius:9px; background:var(--story-primary,#2878d0); color:white; }
+        .saino-story-music-box button:disabled { opacity:.5; }
+        .saino-story-music-box [data-error="true"] { color:#d33; }
+        .saino-story-music-box [hidden] { display:none!important; }
+      `;
+      document.head.appendChild(style);
+    }
   }
 
   if (document.readyState === "loading") {
