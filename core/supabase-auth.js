@@ -390,6 +390,222 @@
     return { user, session };
   }
 
+
+  /* =======================================================
+     TWO-FACTOR AUTHENTICATION — TOTP
+  ======================================================= */
+
+  async function getMFAStatus() {
+    const api = await initializeClient();
+
+    if (!isAuthenticated()) {
+      throw new Error(t(
+        "पहिले लगइन गर्नुहोस्।",
+        "Please sign in first."
+      ));
+    }
+
+    const [factorsResult, assuranceResult] = await Promise.all([
+      api.auth.mfa.listFactors(),
+      api.auth.mfa.getAuthenticatorAssuranceLevel()
+    ]);
+
+    if (factorsResult.error) throw factorsResult.error;
+    if (assuranceResult.error) throw assuranceResult.error;
+
+    const factors = factorsResult.data?.all || [];
+    const totpFactors = factors.filter(
+      factor => factor.factor_type === "totp"
+    );
+
+    return {
+      enabled: totpFactors.some(
+        factor => factor.status === "verified"
+      ),
+      factors: totpFactors.map(factor => ({
+        id: factor.id,
+        friendlyName: factor.friendly_name || "Authenticator",
+        status: factor.status
+      })),
+      currentLevel: assuranceResult.data?.currentLevel || "aal1",
+      nextLevel: assuranceResult.data?.nextLevel || "aal1"
+    };
+  }
+
+  async function enrollMFA(friendlyName = "Saino Authenticator") {
+    const api = await initializeClient();
+
+    if (!isAuthenticated()) {
+      throw new Error(t(
+        "पहिले लगइन गर्नुहोस्।",
+        "Please sign in first."
+      ));
+    }
+
+    const status = await getMFAStatus();
+
+    if (status.enabled) {
+      throw new Error(t(
+        "Two-Factor Authentication पहिले नै सक्रिय छ।",
+        "Two-Factor Authentication is already enabled."
+      ));
+    }
+
+    const result = await api.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: String(friendlyName).slice(0, 80)
+    });
+
+    if (result.error) throw result.error;
+
+    const factor = result.data;
+
+    if (
+      !factor?.id ||
+      !factor?.totp?.qr_code ||
+      !factor?.totp?.secret
+    ) {
+      throw new Error(t(
+        "Authenticator setup विवरण प्राप्त भएन।",
+        "Authenticator setup details were not received."
+      ));
+    }
+
+    return {
+      factorId: factor.id,
+      qrCode: factor.totp.qr_code,
+      secret: factor.totp.secret,
+      uri: factor.totp.uri || ""
+    };
+  }
+
+  async function verifyMFAEnrollment(factorId, code) {
+    const api = await initializeClient();
+
+    if (!isAuthenticated()) {
+      throw new Error(t(
+        "पहिले लगइन गर्नुहोस्।",
+        "Please sign in first."
+      ));
+    }
+
+    const cleanCode = String(code || "").replace(/\s/g, "");
+
+    if (!/^\d{6}$/.test(cleanCode)) {
+      throw new Error(t(
+        "६ अङ्कको Authenticator Code राख्नुहोस्।",
+        "Enter the 6-digit authenticator code."
+      ));
+    }
+
+    if (!factorId) {
+      throw new Error("Authenticator factor ID is missing.");
+    }
+
+    const challenge = await api.auth.mfa.challenge({
+      factorId
+    });
+
+    if (challenge.error) throw challenge.error;
+
+    const verification = await api.auth.mfa.verify({
+      factorId,
+      challengeId: challenge.data.id,
+      code: cleanCode
+    });
+
+    if (verification.error) throw verification.error;
+
+    const sessionResult = await api.auth.getSession();
+
+    if (sessionResult.error) throw sessionResult.error;
+
+    session = sessionResult.data?.session || session;
+
+    dispatchAuthChange();
+
+    return {
+      verified: true,
+      factorId
+    };
+  }
+
+  async function verifyMFAChallenge(factorId, code) {
+    const api = await initializeClient();
+
+    const cleanCode = String(code || "").replace(/\s/g, "");
+
+    if (!/^\d{6}$/.test(cleanCode)) {
+      throw new Error(t(
+        "६ अङ्कको Authenticator Code राख्नुहोस्।",
+        "Enter the 6-digit authenticator code."
+      ));
+    }
+
+    if (!factorId) {
+      throw new Error("Authenticator factor ID is missing.");
+    }
+
+    const challenge = await api.auth.mfa.challenge({
+      factorId
+    });
+
+    if (challenge.error) throw challenge.error;
+
+    const verification = await api.auth.mfa.verify({
+      factorId,
+      challengeId: challenge.data.id,
+      code: cleanCode
+    });
+
+    if (verification.error) throw verification.error;
+
+    const sessionResult = await api.auth.getSession();
+
+    if (sessionResult.error) throw sessionResult.error;
+
+    session = sessionResult.data?.session || session;
+
+    dispatchAuthChange();
+
+    return {
+      verified: true,
+      session
+    };
+  }
+
+  async function disableMFA(factorId) {
+    const api = await initializeClient();
+
+    if (!isAuthenticated()) {
+      throw new Error(t(
+        "पहिले लगइन गर्नुहोस्।",
+        "Please sign in first."
+      ));
+    }
+
+    if (!factorId) {
+      throw new Error("Authenticator factor ID is missing.");
+    }
+
+    const result = await api.auth.mfa.unenroll({
+      factorId
+    });
+
+    if (result.error) throw result.error;
+
+    const sessionResult = await api.auth.getSession();
+
+    if (sessionResult.error) throw sessionResult.error;
+
+    session = sessionResult.data?.session || session;
+
+    dispatchAuthChange();
+
+    return true;
+  }
+
+   
   /* =======================================================
      SIGN OUT
   ======================================================= */
