@@ -1,18 +1,18 @@
 
 /* =========================================================
-   SAINO — VERSIONED SERVICE WORKER
-   App shell is frozen for each SAINO_APP_VERSION.
-   Bump SAINO_APP_VERSION for every app release.
-   Web Push notifications are preserved.
+   SAINO — VERSION CONTROLLED PWA SERVICE WORKER
+   - Keeps app files frozen per version
+   - Activates only when app version changes
+   - Shows update through PWA manager after activation
+   - Preserves push notifications
 ========================================================= */
 "use strict";
 
 /*
- * RELEASE CONTROL
- * Keep this value unchanged for ordinary code edits.
- * Change it only when you want users to receive a new app version.
+ * RELEASE VERSION
+ * नयाँ एप सार्वजनिक गर्दा मात्र यो नम्बर बढाउनुहोस्।
  */
-const SAINO_APP_VERSION = "2026.12.05.1";
+const SAINO_APP_VERSION = "2026.12.05.2";
 
 const APP_NAME = "Saino";
 const CACHE_PREFIX = "saino-app-shell-";
@@ -35,6 +35,7 @@ function isInsideAppScope(url) {
   );
 }
 
+/* Collect local app files referenced by index.html */
 function getShellUrls(html) {
   const urls = new Set([
     APP_SCOPE_URL.href,
@@ -42,16 +43,17 @@ function getShellUrls(html) {
     new URL("manifest.json", self.registration.scope).href
   ]);
 
-  const attributePattern = /\b(?:src|href)\s*=\s*["']([^"']+)["']/gi;
+  const pattern = /\b(?:src|href)\s*=\s*["']([^"']+)["']/gi;
   let match;
 
-  while ((match = attributePattern.exec(html))) {
+  while ((match = pattern.exec(html))) {
     const value = match[1].trim();
 
     if (
       !value ||
       value.startsWith("#") ||
-      value.startsWith("data:")
+      value.startsWith("data:") ||
+      value.startsWith("javascript:")
     ) {
       continue;
     }
@@ -67,21 +69,21 @@ function getShellUrls(html) {
         urls.add(url.href);
       }
     } catch (_) {
-      // Ignore malformed optional references.
+      // Ignore invalid optional references.
     }
   }
 
   return [...urls];
 }
 
+/* Download and freeze the app shell for this version */
 async function cacheShellForThisVersion() {
   const cache = await caches.open(CACHE_NAME);
 
-  /*
-   * यो भर्जन पहिल्यै install भएको छ भने cache फेरि refresh हुँदैन।
-   * sw.js मात्र परिवर्तन हुँदा पुरानो app code नै रहन्छ।
-   */
-  if (await cache.match(APP_INDEX_URL)) return;
+  // Never overwrite an already installed version's app shell.
+  if (await cache.match(APP_INDEX_URL)) {
+    return;
+  }
 
   const indexResponse = await fetch(APP_INDEX_URL, {
     cache: "reload"
@@ -89,17 +91,16 @@ async function cacheShellForThisVersion() {
 
   if (!indexResponse.ok) {
     throw new Error(
-      "Saino app shell could not be downloaded: " +
-      indexResponse.status
+      "Saino index download failed: " + indexResponse.status
     );
   }
 
   const html = await indexResponse.clone().text();
-  const shellUrls = getShellUrls(html);
+  const urls = getShellUrls(html);
 
-  for (const url of shellUrls) {
+  // Store index only after successful download.
+  for (const url of urls) {
     if (url === APP_INDEX_URL || url === APP_SCOPE_URL.href) {
-      await cache.put(url, indexResponse.clone());
       continue;
     }
 
@@ -115,36 +116,53 @@ async function cacheShellForThisVersion() {
         pathname.endsWith("manifest.json")
       ) {
         throw new Error(
-          "Required Saino app file failed: " +
+          "Required Saino file failed: " +
           pathname +
-          " (" +
-          response.status +
-          ")"
+          " (" + response.status + ")"
         );
       }
 
       continue;
     }
 
-    await cache.put(url, response.clone());
+    await cache.put(url, response);
   }
+
+  await cache.put(APP_INDEX_URL, indexResponse.clone());
+  await cache.put(APP_SCOPE_URL.href, indexResponse.clone());
 }
 
 /* INSTALL */
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
+    const existingCaches = await caches.keys();
+
+    const previousVersions = existingCaches.filter(name =>
+      name.startsWith(CACHE_PREFIX) &&
+      name !== CACHE_NAME
+    );
+
     await cacheShellForThisVersion();
-    await self.skipWaiting();
+
+    /*
+     * First installation: no old version exists.
+     * Same version SW code change: do not force activation.
+     * New app version: activate new worker so the page can
+     * display the update popup and let the user reload.
+     */
+    if (previousVersions.length > 0) {
+      await self.skipWaiting();
+    }
   })());
 });
 
 /* ACTIVATE */
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
-    const cacheNames = await caches.keys();
+    const names = await caches.keys();
 
     await Promise.all(
-      cacheNames
+      names
         .filter(name =>
           name.startsWith(CACHE_PREFIX) &&
           name !== CACHE_NAME
@@ -156,34 +174,31 @@ self.addEventListener("activate", event => {
   })());
 });
 
-/* VERSIONED APP FILES */
+/* APP REQUESTS */
 self.addEventListener("fetch", event => {
   const request = event.request;
 
   if (request.method !== "GET") return;
 
-  const requestUrl = new URL(request.url);
+  const url = new URL(request.url);
 
-  if (!isInsideAppScope(requestUrl)) return;
+  if (!isInsideAppScope(url)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
+
     const cached = await cache.match(request);
 
     if (cached) return cached;
 
     if (request.mode === "navigate") {
-      const appShell =
-        await cache.match(APP_SCOPE_URL.href) ||
-        await cache.match(APP_INDEX_URL);
+      const shell =
+        await cache.match(APP_INDEX_URL) ||
+        await cache.match(APP_SCOPE_URL.href);
 
-      if (appShell) return appShell;
+      if (shell) return shell;
     }
 
-    /*
-     * Shell मा नभएका अन्य फाइल network बाट आउँछन्।
-     * तिनले versioned cache का फाइल overwrite गर्दैनन्।
-     */
     try {
       return await fetch(request);
     } catch (_) {
@@ -209,16 +224,14 @@ function parsePushPayload(event) {
     return event.data.json();
   } catch (_) {
     try {
-      return {
-        body: event.data.text()
-      };
+      return { body: event.data.text() };
     } catch (_) {
       return {};
     }
   }
 }
 
-/* SAFE NOTIFICATION URL */
+/* SAFE INTERNAL URL */
 function safeNotificationUrl(value) {
   try {
     const url = new URL(
@@ -234,13 +247,10 @@ function safeNotificationUrl(value) {
   }
 }
 
-/* SAFE NOTIFICATION IMAGE */
+/* SAFE INTERNAL IMAGE */
 function safeNotificationAsset(value, fallback) {
   try {
-    const url = new URL(
-      value || fallback,
-      APP_SCOPE_URL.origin
-    );
+    const url = new URL(value || fallback, APP_SCOPE_URL.origin);
 
     return isInsideAppScope(url)
       ? url.href
@@ -250,7 +260,7 @@ function safeNotificationAsset(value, fallback) {
   }
 }
 
-/* CHECK FOREGROUND APP */
+/* VISIBLE APP CHECK */
 async function hasVisibleAppWindow() {
   try {
     const windows = await self.clients.matchAll({
@@ -260,10 +270,8 @@ async function hasVisibleAppWindow() {
 
     return windows.some(client => {
       try {
-        const url = new URL(client.url);
-
         return (
-          isInsideAppScope(url) &&
+          isInsideAppScope(new URL(client.url)) &&
           client.visibilityState === "visible"
         );
       } catch (_) {
@@ -272,7 +280,7 @@ async function hasVisibleAppWindow() {
     });
   } catch (error) {
     console.warn(
-      "Saino: Could not check visible app windows:",
+      "Saino visibility check failed:",
       error
     );
 
@@ -283,7 +291,6 @@ async function hasVisibleAppWindow() {
 /* PUSH NOTIFICATIONS */
 self.addEventListener("push", event => {
   event.waitUntil((async () => {
-    // Foreground alerts are handled by the app realtime layer.
     if (await hasVisibleAppWindow()) return;
 
     const payload = parsePushPayload(event);
@@ -339,18 +346,16 @@ self.addEventListener("push", event => {
           payload.notificationId ||
           payload.data?.notificationId ||
           null
-      }
-    };
+      },
 
-    if (Array.isArray(payload.vibrate)) {
-      options.vibrate = payload.vibrate
-        .slice(0, 8)
-        .map(value =>
-          Math.max(0, Math.min(1000, Number(value) || 0))
-        );
-    } else {
-      options.vibrate = [180, 80, 180];
-    }
+      vibrate: Array.isArray(payload.vibrate)
+        ? payload.vibrate
+            .slice(0, 8)
+            .map(value =>
+              Math.max(0, Math.min(1000, Number(value) || 0))
+            )
+        : [180, 80, 180]
+    };
 
     if (payload.requireInteraction === true) {
       options.requireInteraction = true;
@@ -394,21 +399,18 @@ self.addEventListener("notificationclick", event => {
 
         await client.focus();
 
-        if ("postMessage" in client) {
-          client.postMessage({
-            type: "SAINO_NOTIFICATION_CLICK",
+        client.postMessage({
+          type: "SAINO_NOTIFICATION_CLICK",
 
-            notificationId:
-              event.notification.data?.notificationId ||
-              null,
+          notificationId:
+            event.notification.data?.notificationId || null,
 
-            url: targetUrl
-          });
-        }
+          url: targetUrl
+        });
 
         return;
       } catch (_) {
-        // Try another open app window.
+        // Try another open window.
       }
     }
 
