@@ -493,6 +493,12 @@
 
       if (currentUserId() !== expectedUserId) return;
 
+      if (section === "chat" && key === "wallpaper") {
+        global.dispatchEvent(new CustomEvent("saino:chat-wallpaper-change", {
+          detail: { wallpaper: value }
+        }));
+      }
+
       notify(tr("Setting saved.", "सेटिङ सुरक्षित भयो।"));
       if (
         section === "notifications" &&
