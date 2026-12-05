@@ -83,6 +83,55 @@
   box-shadow: 0 0 0 3px var(--saino-primary-soft);
 }
 
+/* Post privacy selector */
+
+.saino-feed-privacy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 13px;
+}
+
+.saino-feed-privacy label {
+  color: var(--saino-text-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.saino-feed-privacy select {
+  min-width: 145px;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 7px 32px 7px 11px;
+  border: 1px solid var(--saino-border);
+  border-radius: 10px;
+  outline: none;
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.saino-feed-privacy select:focus {
+  border-color: var(--saino-primary);
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
+}
+
+.saino-feed-privacy select:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.saino-feed-privacy option {
+  background: var(--saino-surface);
+  color: var(--saino-text);
+}
+
 /* Composer actions */
 
 .saino-feed-composer-actions {
@@ -206,6 +255,24 @@
 .saino-feed-author time {
   color: var(--saino-text-muted);
   font-size: 12px;
+}
+
+/* Visibility label on each post */
+
+.saino-feed-visibility {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border: 1px solid var(--saino-border);
+  border-radius: 6px;
+  background: var(--saino-surface-muted);
+  color: var(--saino-text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.5;
 }
 
 .saino-feed-delete {
@@ -337,6 +404,18 @@
     font-size: 14px;
   }
 
+  .saino-feed-privacy {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 12px;
+  }
+
+  .saino-feed-privacy select {
+    width: 100%;
+    min-height: 42px;
+  }
+
   .saino-feed-composer-actions {
     gap: 9px;
     margin-top: 12px;
@@ -382,6 +461,10 @@
     font-size: 11px;
   }
 
+  .saino-feed-visibility {
+    font-size: 10px;
+  }
+
   .saino-feed-post-text {
     margin: 14px 0;
     font-size: 14px;
@@ -415,7 +498,8 @@
     color: var(--saino-text);
   }
 
-  .saino-feed-composer textarea {
+  .saino-feed-composer textarea,
+  .saino-feed-privacy select {
     background-color: var(--saino-surface-muted);
     color: var(--saino-text);
   }
