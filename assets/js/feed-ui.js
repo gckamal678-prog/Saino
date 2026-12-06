@@ -1,48 +1,47 @@
 
-/* Saino Feed UI — Supabase Posts + crop preview + post actions. */
+/* =========================================================
+   SAINO FEED UI
+   Supabase Posts | Photo Crop | Edit | Delete | Pagination
+   Compatible with SainoFeedInteractions
+========================================================= */
+
 (function (global) {
   "use strict";
 
   if (global.SainoFeedUI) return;
 
-  const SELECTOR = ".saino-conversation";
+  const ROOT = ".saino-conversation";
   const PAGE_SIZE = 20;
+  const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
-  const VISIBILITY = {
-    public: { en: "Public", ne: "सबैले" },
-    friends: { en: "Friends", ne: "साथीहरू" },
-    only_me: { en: "Only me", ne: "मात्र म" }
-  };
+  const service = () => global.KSKSupabasePosts;
+  const auth = () => global.KSKSupabaseAuth;
 
-  let currentView = "chats";
+  let view = "chats";
+  let userId = "";
+  let posts = [];
   let loading = false;
   let creating = false;
   let editing = false;
-  let requestToken = 0;
-  let posts = [];
-  let oldestCreatedAt = "";
   let hasMore = true;
-  let currentUserId = "";
-
+  let cursor = "";
   let selectedFile = null;
-  let cropObjectURL = "";
+  let requestId = 0;
+
+  let cropURL = "";
   let cropImage = null;
   let cropZoom = 1;
-  let cropOffsetX = 0;
-  let cropOffsetY = 0;
-  let cropDragging = false;
-  let cropPointer = null;
+  let cropX = 0;
+  let cropY = 0;
   let cropRatio = "original";
+  let drag = null;
 
-  const api = () => global.KSKSupabasePosts;
-  const auth = () => global.KSKSupabaseAuth;
-
-  const isEnglish = () =>
+  const english = () =>
     global.KSKLanguage?.getLanguage?.() === "en";
 
-  const text = (en, ne) => isEnglish() ? en : ne;
+  const t = (en, ne) => english() ? en : ne;
 
-  const escapeHTML = value =>
+  const escape = value =>
     String(value ?? "").replace(/[&<>"']/g, c => ({
       "&": "&amp;",
       "<": "&lt;",
@@ -51,57 +50,8 @@
       "'": "&#39;"
     })[c]);
 
-  function getCurrentUserId() {
-    const id = auth()?.getUser?.()?.id;
-    if (id) currentUserId = String(id);
-    return currentUserId;
-  }
-
-  function visibilityLabel(value) {
-    const key = Object.prototype.hasOwnProperty.call(
-      VISIBILITY,
-      value
-    ) ? value : "public";
-
-    return isEnglish()
-      ? VISIBILITY[key].en
-      : VISIBILITY[key].ne;
-  }
-
-  function formatTime(value) {
-    const date = new Date(value);
-
-    if (!Number.isFinite(date.getTime())) return "";
-
-    try {
-      return new Intl.DateTimeFormat(
-        isEnglish() ? "en" : "ne",
-        { dateStyle: "medium", timeStyle: "short" }
-      ).format(date);
-    } catch (_) {
-      return date.toLocaleString();
-    }
-  }
-
-  function safeMediaURL(value) {
-    try {
-      const url = new URL(
-        String(value || ""),
-        global.location.href
-      );
-
-      return url.protocol === "https:" ||
-        url.protocol === "http:"
-        ? url.href
-        : "";
-    } catch (_) {
-      return "";
-    }
-  }
-
-  function showToast(message, type = "success") {
-    const value = String(message || "").trim();
-    if (!value) return;
+  function toast(message, error = false) {
+    if (!message) return;
 
     let host = document.querySelector(
       ".saino-toast-container"
@@ -117,104 +67,449 @@
     const item = document.createElement("div");
 
     item.className =
-      `saino-toast ${type === "error" ? "error" : "success"}`;
+      `saino-toast ${error ? "error" : "success"}`;
 
-    item.textContent = value;
+    item.textContent = message;
     host.appendChild(item);
 
     global.setTimeout(() => {
       item.remove();
       if (!host.childElementCount) host.remove();
-    }, 3200);
+    }, 3000);
   }
 
-  function openAuthorProfile(userId) {
-    const id = String(userId || "").trim();
+  function getUserId() {
+    const user = auth()?.getUser?.();
+    if (user?.id) userId = String(user.id);
+    return userId;
+  }
 
-    if (!id) {
-      showToast(
-        text("Profile is unavailable.", "प्रोफाइल उपलब्ध छैन।"),
-        "error"
-      );
-      return false;
+  function mediaURL(value) {
+    try {
+      const url = new URL(value, location.href);
+      return ["https:", "http:"].includes(url.protocol)
+        ? url.href
+        : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function date(value) {
+    const d = new Date(value);
+    if (!Number.isFinite(d.getTime())) return "";
+
+    try {
+      return new Intl.DateTimeFormat(
+        english() ? "en" : "ne",
+        { dateStyle: "medium", timeStyle: "short" }
+      ).format(d);
+    } catch (_) {
+      return d.toLocaleString();
+    }
+  }
+
+  function privacy(value) {
+    const labels = {
+      public: t("Public", "सबैले"),
+      friends: t("Friends", "साथीहरू"),
+      only_me: t("Only me", "मात्र म")
+    };
+
+    return labels[value] || labels.public;
+  }
+
+  function profile(user) {
+    if (!user) return;
+
+    const id = String(user);
+
+    if (global.SainoNavigation?.openPublicProfile) {
+      const result =
+        global.SainoNavigation.openPublicProfile(id);
+
+      if (result !== false) return;
     }
 
-    const navigation = global.SainoNavigation;
-
-    if (typeof navigation?.openPublicProfile === "function") {
-      const opened = navigation.openPublicProfile(id);
-      if (opened !== false) return true;
+    if (global.SainoPublicProfileUI?.open) {
+      global.SainoPublicProfileUI.open(id);
+      return;
     }
 
-    const profileUI = global.SainoPublicProfileUI;
+    toast(
+      t("Profile is unavailable.", "प्रोफाइल उपलब्ध छैन।"),
+      true
+    );
+  }
 
-    if (typeof profileUI?.open === "function") {
-      return profileUI.open(id) !== false;
-    }
+  /* ---------------------------------------------------------
+     DIALOG SYSTEM
+  --------------------------------------------------------- */
 
-    showToast(
-      text(
-        "Profile service is not ready. Please try again.",
-        "प्रोफाइल सेवा तयार छैन। फेरि प्रयास गर्नुहोस्।"
-      ),
-      "error"
+  function dialogStyles() {
+    return `
+      <style>
+        .saino-feed-dialog {
+          width:min(92vw,480px);
+          max-width:480px;
+          max-height:90dvh;
+          padding:0;
+          border:1px solid var(--saino-border);
+          border-radius:22px;
+          background:var(--saino-surface,#fff);
+          color:var(--saino-text,#222);
+          box-shadow:0 24px 80px #0005;
+          overflow:auto;
+          animation:sainoDialogIn .22s ease-out;
+        }
+
+        .saino-feed-dialog::backdrop {
+          background:#0009;
+          backdrop-filter:blur(4px);
+        }
+
+        @keyframes sainoDialogIn {
+          from {opacity:0;transform:translateY(16px) scale(.97)}
+          to {opacity:1;transform:translateY(0) scale(1)}
+        }
+
+        .saino-dialog-inner {padding:22px}
+
+        .saino-dialog-heading {
+          display:flex;
+          align-items:center;
+          justify-content:space-between;
+          gap:12px;
+        }
+
+        .saino-dialog-heading h2 {
+          margin:0;
+          font-size:19px;
+        }
+
+        .saino-dialog-close {
+          border:0;
+          background:var(--saino-surface-muted);
+          color:inherit;
+          border-radius:50%;
+          width:34px;
+          height:34px;
+          font-size:22px;
+        }
+
+        .saino-dialog-content {margin:20px 0}
+
+        .saino-dialog-actions {
+          display:flex;
+          justify-content:flex-end;
+          flex-wrap:wrap;
+          gap:10px;
+        }
+
+        .saino-dialog-actions button {
+          min-height:42px;
+          padding:0 19px;
+          border:0;
+          border-radius:12px;
+          background:var(--saino-primary,#138b55);
+          color:white;
+          font-weight:700;
+        }
+
+        .saino-dialog-actions button.secondary {
+          background:var(--saino-surface-muted);
+          color:var(--saino-text);
+        }
+
+        .saino-dialog-actions button.danger {
+          background:var(--saino-danger,#d94343);
+          color:white;
+        }
+
+        .saino-feed-dialog textarea,
+        .saino-feed-dialog select {
+          display:block;
+          width:100%;
+          box-sizing:border-box;
+          padding:12px;
+          border:1px solid var(--saino-border);
+          border-radius:12px;
+          background:var(--saino-surface-muted);
+          color:var(--saino-text);
+          font:inherit;
+        }
+
+        .saino-feed-dialog label {
+          display:block;
+          margin-bottom:14px;
+          font-weight:650;
+        }
+
+        .saino-feed-dialog label textarea,
+        .saino-feed-dialog label select {
+          margin-top:8px;
+        }
+
+        .saino-crop-stage {
+          display:flex;
+          justify-content:center;
+          padding:12px 0;
+        }
+
+        .saino-crop-window {
+          position:relative;
+          max-width:100%;
+          overflow:hidden;
+          border-radius:12px;
+          background:#111;
+          touch-action:none;
+          user-select:none;
+        }
+
+        .saino-crop-window img {
+          position:absolute;
+          max-width:none;
+          pointer-events:none;
+          user-select:none;
+        }
+
+        .saino-crop-controls {
+          display:grid;
+          gap:12px;
+          margin-top:15px;
+        }
+
+        .saino-crop-controls input,
+        .saino-crop-controls select {
+          width:100%;
+        }
+
+        .saino-selected-preview {
+          position:relative;
+          margin-top:12px;
+        }
+
+        .saino-selected-preview img {
+          display:block;
+          width:100%;
+          max-height:300px;
+          object-fit:contain;
+          border-radius:12px;
+        }
+
+        .saino-selected-preview button {
+          margin-top:8px;
+          border:0;
+          border-radius:9px;
+          padding:8px 14px;
+          background:var(--saino-surface-muted);
+          color:var(--saino-text);
+        }
+
+        .saino-feed-post-menu-wrap {
+          position:relative;
+          margin-left:auto;
+        }
+
+        .saino-feed-more-button {
+          width:38px;
+          height:38px;
+          border:0;
+          border-radius:50%;
+          background:transparent;
+          color:var(--saino-text);
+          font-size:25px;
+        }
+
+        .saino-feed-post-menu {
+          position:absolute;
+          z-index:30;
+          right:0;
+          top:40px;
+          min-width:165px;
+          padding:6px;
+          border:1px solid var(--saino-border);
+          border-radius:13px;
+          background:var(--saino-surface);
+          box-shadow:0 10px 30px #0002;
+        }
+
+        .saino-feed-post-menu[hidden] {display:none}
+
+        .saino-feed-post-menu button {
+          display:block;
+          width:100%;
+          padding:12px;
+          border:0;
+          border-radius:8px;
+          background:transparent;
+          color:var(--saino-text);
+          text-align:left;
+        }
+
+        .saino-feed-post-menu button.danger {
+          color:var(--saino-danger,#d94343);
+        }
+
+        .saino-feed-post-menu button:hover {
+          background:var(--saino-surface-muted);
+        }
+
+        .saino-feed-selected-preview[hidden] {display:none}
+      </style>
+    `;
+  }
+
+  function closeDialog() {
+    const dialog = document.querySelector(
+      ".saino-feed-dialog"
     );
 
-    return false;
+    if (dialog) {
+      dialog.close();
+      dialog.remove();
+    }
+
+    drag = null;
   }
+
+  function openDialog(title, content, actions) {
+    closeDialog();
+
+    const dialog = document.createElement("dialog");
+    dialog.className = "saino-feed-dialog";
+
+    dialog.innerHTML = `
+      ${dialogStyles()}
+
+      <div class="saino-dialog-inner">
+
+        <div class="saino-dialog-heading">
+          <h2>${escape(title)}</h2>
+
+          <button
+            type="button"
+            class="saino-dialog-close"
+            data-dialog-close
+            aria-label="${t("Close", "बन्द गर्नुहोस्")}"
+          >×</button>
+        </div>
+
+        <div class="saino-dialog-content">
+          ${content}
+        </div>
+
+        <div class="saino-dialog-actions">
+          ${actions}
+        </div>
+
+      </div>
+    `;
+
+    document.body.appendChild(dialog);
+
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      closeDialog();
+    });
+
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog) closeDialog();
+    });
+
+    dialog.querySelector(
+      "[data-dialog-close]"
+    ).addEventListener("click", closeDialog);
+
+    dialog.showModal();
+
+    return dialog;
+  }
+
+  function confirmAction(message, title) {
+    return new Promise(resolve => {
+      let settled = false;
+
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        closeDialog();
+        resolve(value);
+      };
+
+      const dialog = openDialog(
+        title || t("Confirm", "पुष्टि गर्नुहोस्"),
+
+        `<p>${escape(message)}</p>`,
+
+        `
+          <button
+            type="button"
+            class="secondary"
+            data-cancel
+          >${t("Cancel", "रद्द गर्नुहोस्")}</button>
+
+          <button
+            type="button"
+            class="danger"
+            data-confirm
+          >${t("Confirm", "पुष्टि गर्नुहोस्")}</button>
+        `
+      );
+
+      dialog.querySelector(
+        "[data-cancel]"
+      ).addEventListener("click", () => finish(false));
+
+      dialog.querySelector(
+        "[data-confirm]"
+      ).addEventListener("click", () => finish(true));
+
+      dialog.addEventListener("close", () => finish(false), {
+        once: true
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------
+     POST RENDER
+  --------------------------------------------------------- */
 
   function renderPost(post) {
-    const author = escapeHTML(
-      post.author || text("Saino member", "Saino सदस्य")
+    const id = String(post.id || "");
+    const own = userId && String(post.authorId) === userId;
+
+    const name = escape(
+      post.author || t("Saino member", "Saino सदस्य")
     );
 
-    const authorId = String(post.authorId || "").trim();
-    const avatar = safeMediaURL(post.authorAvatar);
-    const media = safeMediaURL(post.mediaUrl);
+    const avatar = mediaURL(post.authorAvatar);
+    const media = mediaURL(post.mediaUrl);
 
-    const initial = escapeHTML(
-      post.authorInitial || author.slice(0, 1) || "S"
+    const initial = escape(
+      post.authorInitial || name.slice(0, 1) || "S"
     );
 
-    const isImage = String(
-      post.mediaType || ""
-    ).startsWith("image/");
-
-    const ownPost =
-      Boolean(currentUserId) &&
-      authorId === currentUserId;
-
-    const profileButtonStyle =
-      "border:0;background:transparent;padding:0;" +
-      "font:inherit;text-align:left;color:inherit;";
+    const image = String(post.mediaType || "")
+      .startsWith("image/");
 
     return `
       <article
         class="saino-feed-post"
-        data-post-id="${escapeHTML(post.id)}"
+        data-post-id="${escape(id)}"
       >
+
         <header class="saino-feed-post-header">
 
           <button
             type="button"
             class="saino-feed-avatar"
-            data-feed-profile
-            data-user-id="${escapeHTML(authorId)}"
-            aria-label="${text(
-              "Open " + author + "'s profile",
-              author + " को प्रोफाइल खोल्नुहोस्"
-            )}"
-            ${authorId ? "" : "disabled"}
-            style="${profileButtonStyle}cursor:pointer;"
+            data-feed-profile="${escape(post.authorId)}"
+            ${post.authorId ? "" : "disabled"}
           >
             ${
               avatar
-                ? `<img
-                    src="${escapeHTML(avatar)}"
-                    alt=""
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                  >`
+                ? `<img src="${escape(avatar)}" alt="" loading="lazy">`
                 : initial
             }
           </button>
@@ -222,30 +517,18 @@
           <button
             type="button"
             class="saino-feed-author"
-            data-feed-profile
-            data-user-id="${escapeHTML(authorId)}"
-            aria-label="${text(
-              "Open " + author + "'s profile",
-              author + " को प्रोफाइल खोल्नुहोस्"
-            )}"
-            ${authorId ? "" : "disabled"}
-            style="${profileButtonStyle}cursor:pointer;min-width:0;"
+            data-feed-profile="${escape(post.authorId)}"
+            ${post.authorId ? "" : "disabled"}
           >
-            <strong>${author}</strong>
-
-            <time datetime="${escapeHTML(
-              post.createdAt || ""
-            )}">
-              ${escapeHTML(formatTime(post.createdAt))}
-            </time>
-
+            <strong>${name}</strong>
+            <time>${escape(date(post.createdAt))}</time>
             <span class="saino-feed-visibility">
-              ${escapeHTML(visibilityLabel(post.visibility))}
+              ${escape(privacy(post.visibility))}
             </span>
           </button>
 
           ${
-            ownPost
+            own
               ? `
                 <div class="saino-feed-post-menu-wrap">
 
@@ -253,37 +536,31 @@
                     type="button"
                     class="saino-feed-more-button"
                     data-feed-action="menu"
-                    data-post-id="${escapeHTML(post.id)}"
-                    aria-label="${text(
-                      "Post options",
-                      "पोस्टका विकल्प"
-                    )}"
+                    data-post-id="${escape(id)}"
                     aria-expanded="false"
+                    aria-label="${t("Post options", "पोस्टका विकल्प")}"
                   >⋮</button>
 
                   <div
                     class="saino-feed-post-menu"
-                    data-feed-menu="${escapeHTML(post.id)}"
+                    data-feed-menu="${escape(id)}"
                     hidden
                   >
+
                     <button
                       type="button"
                       data-feed-action="edit"
-                      data-post-id="${escapeHTML(post.id)}"
-                    >
-                      ${text("Edit post", "पोस्ट सम्पादन")}
-                    </button>
+                      data-post-id="${escape(id)}"
+                    >✎ ${t("Edit post", "पोस्ट सम्पादन")}</button>
 
                     <button
                       type="button"
                       class="danger"
                       data-feed-action="delete"
-                      data-post-id="${escapeHTML(post.id)}"
-                    >
-                      ${text("Delete post", "पोस्ट मेटाउनुहोस्")}
-                    </button>
-                  </div>
+                      data-post-id="${escape(id)}"
+                    >⌫ ${t("Delete post", "पोस्ट मेटाउनुहोस्")}</button>
 
+                  </div>
                 </div>
               `
               : ""
@@ -294,41 +571,48 @@
         ${
           post.text
             ? `<p class="saino-feed-post-text">${
-                escapeHTML(post.text).replace(/\n/g, "<br>")
+                escape(post.text).replace(/\n/g, "<br>")
               }</p>`
             : ""
         }
 
         ${
-          media && isImage
-            ? `<a
+          media && image
+            ? `
+              <a
                 class="saino-feed-media-link"
-                href="${escapeHTML(media)}"
+                href="${escape(media)}"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 <img
                   class="saino-feed-media"
-                  src="${escapeHTML(media)}"
-                  alt="${text("Post image", "पोस्टको फोटो")}"
+                  src="${escape(media)}"
+                  alt="${t("Post photo", "पोस्टको फोटो")}"
                   loading="lazy"
                 >
-              </a>`
+              </a>
+            `
             : ""
         }
 
         <footer class="saino-feed-post-footer">
           <span>
             ${Number(post.commentCount || 0)}
-            ${text("comments", "टिप्पणी")}
+            ${t("comments", "टिप्पणी")}
           </span>
         </footer>
+
       </article>
     `;
   }
 
+  /* ---------------------------------------------------------
+     FEED RENDER
+  --------------------------------------------------------- */
+
   function renderFeed() {
-    const panel = document.querySelector(SELECTOR);
+    const panel = document.querySelector(ROOT);
     if (!panel) return;
 
     panel.className =
@@ -336,91 +620,65 @@
 
     panel.setAttribute(
       "aria-label",
-      text("Saino Feed", "Saino फिड")
+      t("Saino Feed", "Saino फिड")
     );
 
-    const cards = posts.map(renderPost).join("");
-
     panel.innerHTML = `
+
       <header class="saino-feed-header">
 
         <button
           type="button"
-          class="saino-button-secondary saino-feed-back"
           data-feed-action="close"
-          aria-label="${text(
-            "Back to chats",
-            "च्याटमा फर्कनुहोस्"
-          )}"
-        >×</button>
+          aria-label="${t("Back", "पछाडि")}"
+        >‹</button>
 
-        <div class="saino-feed-heading">
-          <h1>${text("Feed", "फिड")}</h1>
-          <p>${text(
-            "Updates from the Saino community",
-            "Saino समुदायका नयाँ अपडेटहरू"
-          )}</p>
-        </div>
+        <h1>${t("Feed", "फिड")}</h1>
 
         <button
           type="button"
-          class="saino-button-secondary saino-feed-refresh"
           data-feed-action="refresh"
-        >
-          ${text("Refresh", "रिफ्रेस")}
-        </button>
+        >↻</button>
 
       </header>
 
       <form class="saino-feed-composer" data-feed-form>
 
-        <label
-          class="saino-feed-composer-title"
-          for="saino-feed-text"
-        >
-          ${text("Share something", "केही कुरा साझा गर्नुहोस्")}
+        <label class="saino-feed-composer-title">
+          ${t("Share something", "केही कुरा साझा गर्नुहोस्")}
         </label>
 
         <textarea
-          id="saino-feed-text"
           name="text"
           maxlength="10000"
           rows="3"
-          placeholder="${text(
+          placeholder="${t(
             "What's on your mind?",
             "तपाईंको मनमा के छ?"
           )}"
         ></textarea>
 
         <div class="saino-feed-privacy">
+
           <label for="saino-feed-visibility">
-            ${text(
-              "Who can see this?",
-              "यो पोस्ट कसले हेर्न सक्छ?"
-            )}
+            ${t("Who can see this?", "यो पोस्ट कसले हेर्न सक्छ?")}
           </label>
 
           <select
-            id="saino-feed-visibility"
             name="visibility"
-            required
+            id="saino-feed-visibility"
           >
-            <option value="public">
-              ${text("Public", "सबैले")}
-            </option>
-            <option value="friends">
-              ${text("Friends", "साथीहरू")}
-            </option>
-            <option value="only_me">
-              ${text("Only me", "मात्र म")}
-            </option>
+            <option value="public">${t("Public", "सबैले")}</option>
+            <option value="friends">${t("Friends", "साथीहरू")}</option>
+            <option value="only_me">${t("Only me", "मात्र म")}</option>
           </select>
+
         </div>
 
         <div class="saino-feed-composer-actions">
 
           <label class="saino-feed-file-label">
-            ＋ ${text("Add photo", "फोटो थप्नुहोस्")}
+            ＋ ${t("Add photo", "फोटो थप्नुहोस्")}
 
             <input
               type="file"
@@ -429,17 +687,14 @@
             >
           </label>
 
-          <span
-            class="saino-feed-file-name"
-            data-feed-file-name
-          ></span>
+          <span data-feed-file-name></span>
 
           <button
-            class="saino-button"
             type="submit"
+            class="saino-button"
             data-feed-submit
           >
-            ${text("Publish", "प्रकाशित गर्नुहोस्")}
+            ${t("Publish", "प्रकाशित गर्नुहोस्")}
           </button>
 
         </div>
@@ -452,23 +707,22 @@
 
       </form>
 
-      <div
-        class="saino-feed-list"
-        data-feed-list
-        aria-live="polite"
-      >
+      <div class="saino-feed-list" aria-live="polite">
+
         ${
           loading && !posts.length
-            ? `<p class="saino-feed-state">
-                ${text("Loading feed…", "फिड लोड हुँदैछ…")}
-              </p>`
-            : cards || `<p class="saino-feed-state">
-                ${text(
-                  "No posts yet. Be the first to share something.",
-                  "अहिलेसम्म पोस्ट छैन। पहिलो पोस्ट तपाईंले गर्नुहोस्।"
-                )}
-              </p>`
+            ? `<p class="saino-feed-state">${t(
+                "Loading feed…",
+                "फिड लोड हुँदैछ…"
+              )}</p>`
+            : posts.length
+              ? posts.map(renderPost).join("")
+              : `<p class="saino-feed-state">${t(
+                  "No posts yet.",
+                  "अहिलेसम्म पोस्ट छैन।"
+                )}</p>`
         }
+
       </div>
 
       <div
@@ -477,48 +731,49 @@
       >
         <button
           type="button"
-          class="saino-button-secondary"
           data-feed-action="more"
           ${loading ? "disabled" : ""}
         >
-          ${text("Load more", "थप पोस्ट हेर्नुहोस्")}
+          ${t("Load more", "थप पोस्ट हेर्नुहोस्")}
         </button>
       </div>
     `;
 
-    if (selectedFile) showSelectedPreview(panel);
+    if (selectedFile) showPreview();
   }
 
-  async function loadFeed({ append = false } = {}) {
-    const service = api();
+  /* ---------------------------------------------------------
+     LOAD FEED
+  --------------------------------------------------------- */
 
-    if (!service?.getFeed || loading) return;
+  async function loadFeed(append = false) {
+    const api = service();
+
+    if (!api?.getFeed || loading) return;
 
     loading = true;
-    const token = ++requestToken;
+    const token = ++requestId;
 
     if (!append) {
       posts = [];
-      oldestCreatedAt = "";
+      cursor = "";
       hasMore = true;
     }
 
-    if (currentView === "feed") renderFeed();
+    if (view === "feed") renderFeed();
 
     try {
-      const result = await service.getFeed({
+      const result = await api.getFeed({
         limit: PAGE_SIZE,
-        ...(append && oldestCreatedAt
-          ? { before: oldestCreatedAt }
-          : {})
+        ...(append && cursor ? { before: cursor } : {})
       });
 
-      if (token !== requestToken) return;
+      if (token !== requestId) return;
 
       if (!result?.ok) {
         throw new Error(
           result?.message ||
-          text("Could not load feed.", "फिड लोड गर्न सकिएन।")
+          t("Could not load feed.", "फिड लोड गर्न सकिएन।")
         );
       }
 
@@ -526,637 +781,168 @@
         ? result.data
         : [];
 
-      const existing = new Set(
-        posts.map(post => String(post.id))
-      );
+      const seen = new Set(posts.map(p => String(p.id)));
 
       const fresh = batch.filter(
-        post => !existing.has(String(post.id))
+        p => !seen.has(String(p.id))
       );
 
       posts = append
-        ? posts.concat(fresh)
+        ? [...posts, ...fresh]
         : fresh;
 
       if (batch.length) {
-        oldestCreatedAt =
-          batch[batch.length - 1].createdAt || "";
+        cursor = batch[batch.length - 1].createdAt || "";
       }
 
-      hasMore =
-        batch.length === PAGE_SIZE &&
-        Boolean(oldestCreatedAt);
+      hasMore = batch.length === PAGE_SIZE && Boolean(cursor);
 
     } catch (error) {
-      console.error("Saino Feed load failed:", error);
+      console.error("Saino Feed:", error);
 
-      showToast(
+      toast(
         error?.message ||
-        text(
-          "Feed could not be loaded.",
-          "फिड लोड गर्न सकिएन।"
-        ),
-        "error"
+        t("Feed loading failed.", "फिड लोड हुन सकेन।"),
+        true
       );
 
     } finally {
-      if (token === requestToken) {
+      if (token === requestId) {
         loading = false;
 
-        if (currentView === "feed") {
-          renderFeed();
-        }
+        if (view === "feed") renderFeed();
       }
     }
   }
 
-  function clearSelectedFile() {
+  /* ---------------------------------------------------------
+     PHOTO PREVIEW
+  --------------------------------------------------------- */
+
+  function clearPhoto() {
     selectedFile = null;
+
+    const preview = document.querySelector(
+      "[data-feed-selected-preview]"
+    );
+
+    const name = document.querySelector(
+      "[data-feed-file-name]"
+    );
+
+    if (preview) {
+      preview.innerHTML = "";
+      preview.hidden = true;
+    }
+
+    if (name) name.textContent = "";
 
     const input = document.querySelector(
       '[data-feed-form] input[name="media"]'
     );
 
     if (input) input.value = "";
-
-    const name = document.querySelector(
-      "[data-feed-file-name]"
-    );
-
-    if (name) name.textContent = "";
-
-    const preview = document.querySelector(
-      "[data-feed-selected-preview]"
-    );
-
-    if (preview) {
-      preview.hidden = true;
-      preview.innerHTML = "";
-    }
   }
 
-  function showSelectedPreview(panel = document) {
-    const preview = panel.querySelector(
+  function showPreview() {
+    const host = document.querySelector(
       "[data-feed-selected-preview]"
     );
 
-    if (!preview || !selectedFile) return;
+    if (!host || !selectedFile) return;
 
     const url = URL.createObjectURL(selectedFile);
 
-    preview.hidden = false;
+    host.hidden = false;
 
-    preview.innerHTML = `
+    host.innerHTML = `
       <img
-        src="${url}"
-        alt="${text(
-          "Selected photo preview",
-          "छानिएको फोटोको पूर्वावलोकन"
-        )}"
+        src="${escape(url)}"
+        alt="${t("Photo preview", "फोटो पूर्वावलोकन")}"
       >
-      <button type="button" data-feed-action="remove-selected">
-        ${text("Remove", "हटाउनुहोस्")}
+
+      <button
+        type="button"
+        data-feed-action="remove-photo"
+      >
+        ${t("Remove photo", "फोटो हटाउनुहोस्")}
       </button>
     `;
 
-    const img = preview.querySelector("img");
+    const img = host.querySelector("img");
 
-    img.addEventListener(
-      "load",
-      () => URL.revokeObjectURL(url),
-      { once: true }
-    );
+    img.onload = () => URL.revokeObjectURL(url);
   }
 
-  function openDialog(title, body, actions) {
-    closeDialog();
+  /* ---------------------------------------------------------
+     CROP IMAGE
+  --------------------------------------------------------- */
 
-    const dialog = document.createElement("dialog");
-    dialog.className = "saino-feed-dialog";
+  function openCrop(file) {
+    if (cropURL) URL.revokeObjectURL(cropURL);
 
-    dialog.innerHTML = `
-      <form method="dialog" class="saino-feed-dialog-card">
-
-        <div class="saino-feed-dialog-head">
-          <h2>${escapeHTML(title)}</h2>
-          <button
-            type="button"
-            data-dialog-close
-            aria-label="${text("Close", "बन्द गर्नुहोस्")}"
-          >×</button>
-        </div>
-
-        <div class="saino-feed-dialog-body">
-          ${body}
-        </div>
-
-        <div class="saino-feed-dialog-actions">
-          ${actions}
-        </div>
-
-      </form>
-    `;
-
-    document.body.appendChild(dialog);
-
-    dialog.addEventListener("click", event => {
-      if (event.target === dialog) closeDialog();
-    });
-
-    dialog.addEventListener("cancel", event => {
-      event.preventDefault();
-      closeDialog();
-    });
-
-    dialog.showModal();
-
-    return dialog;
-  }
-
-  function closeDialog() {
-    const dialog = document.querySelector(
-      ".saino-feed-dialog"
-    );
-
-    if (dialog) {
-      try {
-        dialog.close();
-      } catch (_) {}
-
-      dialog.remove();
-    }
-
-    cropDragging = false;
-  }
-
-  function confirmAction(message, title = "") {
-    return new Promise(resolve => {
-      const dialog = openDialog(
-        title || text("Please confirm", "पुष्टि गर्नुहोस्"),
-        `<p>${escapeHTML(message)}</p>`,
-        `
-          <button
-            type="button"
-            class="secondary"
-            data-dialog-cancel
-          >
-            ${text("Cancel", "रद्द गर्नुहोस्")}
-          </button>
-
-          <button
-            type="button"
-            class="danger"
-            data-dialog-confirm
-          >
-            ${text("Confirm", "पुष्टि गर्नुहोस्")}
-          </button>
-        `
-      );
-
-      dialog.querySelector(
-        "[data-dialog-cancel]"
-      ).addEventListener("click", () => {
-        closeDialog();
-        resolve(false);
-      });
-
-      dialog.querySelector(
-        "[data-dialog-confirm]"
-      ).addEventListener("click", () => {
-        closeDialog();
-        resolve(true);
-      });
-
-      dialog.querySelector(
-        "[data-dialog-close]"
-      ).addEventListener("click", () => {
-        closeDialog();
-        resolve(false);
-      });
-    });
-  }
-
-  async function publish(form) {
-    if (creating) return;
-
-    const service = api();
-
-    if (!service?.createPost) {
-      showToast(
-        text(
-          "Posts service is unavailable.",
-          "पोस्ट सेवा उपलब्ध छैन।"
-        ),
-        "error"
-      );
-      return;
-    }
-
-    const submit = form.querySelector("[data-feed-submit]");
-
-    const content = String(
-      form.elements.text?.value || ""
-    ).trim();
-
-    const file = selectedFile || null;
-
-    const visibility = String(
-      form.elements.visibility?.value || "public"
-    );
-
-    if (!["public", "friends", "only_me"].includes(visibility)) {
-      showToast(
-        text(
-          "Choose a valid post privacy setting.",
-          "पोस्टको गोपनीयता विकल्प छान्नुहोस्।"
-        ),
-        "error"
-      );
-      return;
-    }
-
-    if (!content && !file) {
-      showToast(
-        text(
-          "Write something or add a photo.",
-          "केही लेख्नुहोस् वा फोटो थप्नुहोस्।"
-        ),
-        "error"
-      );
-      return;
-    }
-
-    creating = true;
-
-    if (submit) submit.disabled = true;
-
-    try {
-      const result = await service.createPost({
-        text: content,
-        media: file,
-        visibility
-      });
-
-      if (!result?.ok) {
-        throw new Error(
-          result?.message ||
-          text(
-            "Post could not be published.",
-            "पोस्ट प्रकाशित गर्न सकिएन।"
-          )
-        );
-      }
-
-      form.reset();
-      clearSelectedFile();
-
-      showToast(
-        result.message ||
-        text("Post published.", "पोस्ट प्रकाशित भयो।")
-      );
-
-      await loadFeed();
-
-    } catch (error) {
-      showToast(
-        error?.message ||
-        text(
-          "Post could not be published.",
-          "पोस्ट प्रकाशित गर्न सकिएन।"
-        ),
-        "error"
-      );
-
-    } finally {
-      creating = false;
-
-      if (submit?.isConnected) {
-        submit.disabled = false;
-      }
-    }
-  }
-
-  async function deletePost(postId) {
-    const service = api();
-
-    if (!service?.deletePost || !postId) return;
-
-    const confirmed = await confirmAction(
-      text(
-        "Delete this post? This cannot be undone.",
-        "यो पोस्ट स्थायी रूपमा मेटाउने हो? यो कार्य फिर्ता गर्न सकिँदैन।"
-      ),
-      text("Delete post", "पोस्ट मेटाउनुहोस्")
-    );
-
-    if (!confirmed) return;
-
-    try {
-      const result = await service.deletePost(postId);
-
-      if (!result?.ok) {
-        throw new Error(
-          result?.message ||
-          text(
-            "Post could not be deleted.",
-            "पोस्ट मेटाउन सकिएन।"
-          )
-        );
-      }
-
-      posts = posts.filter(
-        post => String(post.id) !== String(postId)
-      );
-
-      renderFeed();
-
-      showToast(
-        text("Post deleted.", "पोस्ट मेटियो।")
-      );
-
-    } catch (error) {
-      showToast(
-        error?.message ||
-        text(
-          "Post could not be deleted.",
-          "पोस्ट मेटाउन सकिएन।"
-        ),
-        "error"
-      );
-    }
-  }
-
-  async function editPost(postId) {
-    const post = posts.find(
-      item => String(item.id) === String(postId)
-    );
-
-    const service = api();
-
-    if (!post || !service?.updatePost || editing) return;
-
-    const body = `
-      <label class="saino-feed-edit-label">
-        ${text("Post text", "पोस्टको विवरण")}
-
-        <textarea
-          name="edit-text"
-          maxlength="10000"
-          rows="5"
-        >${escapeHTML(post.text || "")}</textarea>
-      </label>
-
-      <label class="saino-feed-edit-label">
-        ${text("Who can see this?", "यो पोस्ट कसले हेर्न सक्छ?")}
-
-        <select name="edit-visibility">
-          <option value="public" ${post.visibility === "public" ? "selected" : ""}>
-            ${text("Public", "सबैले")}
-          </option>
-
-          <option value="friends" ${post.visibility === "friends" ? "selected" : ""}>
-            ${text("Friends", "साथीहरू")}
-          </option>
-
-          <option value="only_me" ${post.visibility === "only_me" ? "selected" : ""}>
-            ${text("Only me", "मात्र म")}
-          </option>
-        </select>
-      </label>
-    `;
-
-    const dialog = openDialog(
-      text("Edit post", "पोस्ट सम्पादन"),
-      body,
-      `
-        <button
-          type="button"
-          class="secondary"
-          data-dialog-cancel
-        >
-          ${text("Cancel", "रद्द गर्नुहोस्")}
-        </button>
-
-        <button type="button" data-dialog-save>
-          ${text("Save changes", "परिवर्तन सुरक्षित गर्नुहोस्")}
-        </button>
-      `
-    );
-
-    dialog.querySelector(
-      "[data-dialog-cancel]"
-    ).addEventListener("click", closeDialog);
-
-    dialog.querySelector(
-      "[data-dialog-close]"
-    ).addEventListener("click", closeDialog);
-
-    dialog.querySelector(
-      "[data-dialog-save]"
-    ).addEventListener("click", async () => {
-      const content = dialog.querySelector(
-        '[name="edit-text"]'
-      ).value.trim();
-
-      const visibility = dialog.querySelector(
-        '[name="edit-visibility"]'
-      ).value;
-
-      if (!content && !post.mediaUrl) {
-        showToast(
-          text(
-            "Add text or keep a photo in this post.",
-            "पोस्टमा विवरण लेख्नुहोस् वा फोटो हुनुपर्छ।"
-          ),
-          "error"
-        );
-        return;
-      }
-
-      editing = true;
-
-      const save = dialog.querySelector(
-        "[data-dialog-save]"
-      );
-
-      save.disabled = true;
-
-      try {
-        const result = await service.updatePost(
-          postId,
-          { text: content, visibility }
-        );
-
-        if (!result?.ok) {
-          throw new Error(
-            result?.message ||
-            text(
-              "Post could not be updated.",
-              "पोस्ट अपडेट गर्न सकिएन।"
-            )
-          );
-        }
-
-        closeDialog();
-        await loadFeed();
-
-        showToast(
-          text("Post updated.", "पोस्ट अपडेट भयो।")
-        );
-
-      } catch (error) {
-        showToast(
-          error?.message ||
-          text(
-            "Post could not be updated.",
-            "पोस्ट अपडेट गर्न सकिएन।"
-          ),
-          "error"
-        );
-
-        save.disabled = false;
-
-      } finally {
-        editing = false;
-      }
-    });
-  }
-
-  function cropViewport(dialog) {
-    return dialog.querySelector("[data-crop-viewport]");
-  }
-
-  function updateCropPreview(dialog) {
-    if (!cropImage) return;
-
-    const viewport = cropViewport(dialog);
-    if (!viewport) return;
-
-    const rect = viewport.getBoundingClientRect();
-
-    const ratio =
-      cropRatio === "original"
-        ? cropImage.naturalWidth / cropImage.naturalHeight
-        : Number(cropRatio);
-
-    const availableWidth = Math.max(
-      220,
-      Math.min(560, (global.innerWidth || 380) - 64)
-    );
-
-    const width = Math.min(availableWidth, 430 * ratio);
-    const height = width / ratio;
-
-    viewport.style.width = `${width}px`;
-    viewport.style.height = `${height}px`;
-
-    const scale = Math.max(
-      width / cropImage.naturalWidth,
-      height / cropImage.naturalHeight
-    ) * cropZoom;
-
-    const renderedWidth = cropImage.naturalWidth * scale;
-    const renderedHeight = cropImage.naturalHeight * scale;
-
-    cropOffsetX = Math.max(
-      -(renderedWidth - width) / 2,
-      Math.min((renderedWidth - width) / 2, cropOffsetX)
-    );
-
-    cropOffsetY = Math.max(
-      -(renderedHeight - height) / 2,
-      Math.min((renderedHeight - height) / 2, cropOffsetY)
-    );
-
-    const image = dialog.querySelector("[data-crop-image]");
-
-    image.style.width =
-      `${cropImage.naturalWidth * scale}px`;
-
-    image.style.height =
-      `${cropImage.naturalHeight * scale}px`;
-
-    image.style.left =
-      `calc(50% + ${cropOffsetX}px)`;
-
-    image.style.top =
-      `calc(50% + ${cropOffsetY}px)`;
-
-    image.style.transform = "translate(-50%, -50%)";
-
-    dialog.dataset.cropScale = String(scale);
-  }
-
-  function openCropDialog(file) {
-    if (cropObjectURL) {
-      URL.revokeObjectURL(cropObjectURL);
-    }
-
-    cropObjectURL = URL.createObjectURL(file);
+    cropURL = URL.createObjectURL(file);
     cropImage = new Image();
 
     cropImage.onload = () => {
       cropZoom = 1;
-      cropOffsetX = 0;
-      cropOffsetY = 0;
+      cropX = 0;
+      cropY = 0;
       cropRatio = "original";
 
-      const animated = file.type === "image/gif";
+      const gif = file.type === "image/gif";
 
-      const body = `
-        <div class="saino-feed-crop-help">
-          ${
-            animated
-              ? text(
-                  "Animated GIFs are kept unchanged; cropping is unavailable for GIF.",
-                  "चलायमान GIF जस्ताको तस्तै राखिन्छ; GIF मा Crop उपलब्ध छैन।"
-                )
-              : text(
-                  "Drag the photo to position it. Use zoom and aspect ratio to frame it.",
-                  "फोटो तानेर मिलाउनुहोस्। Zoom र Ratio बाट फ्रेम मिलाउनुहोस्।"
-                )
+      const content = `
+        <p>
+          ${gif
+            ? t(
+                "Animated GIF will be preserved without cropping.",
+                "GIF को Animation जस्ताको तस्तै राखिनेछ।"
+              )
+            : t(
+                "Drag to position the photo and use Zoom to adjust.",
+                "फोटो तानेर मिलाउनुहोस् र Zoom प्रयोग गर्नुहोस्।"
+              )
           }
-        </div>
+        </p>
 
-        <div class="saino-feed-crop-stage">
+        <div class="saino-crop-stage">
           <div
-            class="saino-feed-crop-viewport"
-            data-crop-viewport
+            class="saino-crop-window"
+            data-crop-window
           >
             <img
               data-crop-image
-              src="${escapeHTML(cropObjectURL)}"
+              src="${escape(cropURL)}"
               alt=""
             >
           </div>
         </div>
 
-        <div class="saino-feed-crop-controls">
+        <div class="saino-crop-controls">
 
           <label>
-            ${text("Aspect ratio", "फोटोको अनुपात")}
+            ${t("Crop ratio", "Crop अनुपात")}
 
-            <select data-crop-ratio ${animated ? "disabled" : ""}>
-              <option value="original">
-                ${text("Original", "मूल")}
-              </option>
-              <option value="1">1:1</option>
-              <option value="0.8">4:5</option>
-              <option value="1.7777778">16:9</option>
+            <select data-crop-ratio ${gif ? "disabled" : ""}>
+              <option value="original">${t("Original", "मूल")}</option>
+              <option value="1">1:1 Square</option>
+              <option value="0.8">4:5 Portrait</option>
+              <option value="1.7777778">16:9 Landscape</option>
             </select>
           </label>
 
           <label>
-            ${text("Zoom", "जुम")}
+            ${t("Zoom", "Zoom")}
 
             <input
-              data-crop-zoom
               type="range"
+              data-crop-zoom
               min="1"
               max="3"
               step="0.01"
               value="1"
-              ${animated ? "disabled" : ""}
+              ${gif ? "disabled" : ""}
             >
           </label>
 
@@ -1164,112 +950,102 @@
       `;
 
       const dialog = openDialog(
-        text("Adjust photo", "फोटो मिलाउनुहोस्"),
-        body,
+        t("Adjust photo", "फोटो मिलाउनुहोस्"),
+        content,
         `
           <button
             type="button"
             class="secondary"
             data-crop-cancel
-          >
-            ${text("Cancel", "रद्द गर्नुहोस्")}
-          </button>
+          >${t("Cancel", "रद्द गर्नुहोस्")}</button>
 
-          <button type="button" data-crop-use>
-            ${text("Use photo", "फोटो राख्नुहोस्")}
-          </button>
+          <button
+            type="button"
+            data-crop-save
+          >${t("Use photo", "फोटो राख्नुहोस्")}</button>
         `
       );
 
-      const img = dialog.querySelector("[data-crop-image]");
-      img.draggable = false;
+      const viewport = dialog.querySelector(
+        "[data-crop-window]"
+      );
 
-      if (animated) img.style.objectFit = "contain";
+      const image = dialog.querySelector(
+        "[data-crop-image]"
+      );
 
-      dialog.querySelector(
-        "[data-crop-cancel]"
-      ).addEventListener("click", closeDialog);
+      image.draggable = false;
 
-      dialog.querySelector(
-        "[data-dialog-close]"
-      ).addEventListener("click", closeDialog);
+      if (gif) {
+        image.style.objectFit = "contain";
+      }
+
+      const update = () => updateCrop(dialog);
 
       dialog.querySelector(
         "[data-crop-ratio]"
       ).addEventListener("change", event => {
         cropRatio = event.target.value;
-        cropOffsetX = 0;
-        cropOffsetY = 0;
-        updateCropPreview(dialog);
+        cropX = cropY = 0;
+        update();
       });
 
       dialog.querySelector(
         "[data-crop-zoom]"
       ).addEventListener("input", event => {
         cropZoom = Number(event.target.value);
-        updateCropPreview(dialog);
+        update();
       });
 
-      const viewport = cropViewport(dialog);
-
       viewport.addEventListener("pointerdown", event => {
-        if (animated) return;
+        if (gif) return;
 
-        cropDragging = true;
-
-        cropPointer = {
+        drag = {
           x: event.clientX,
           y: event.clientY,
-          ox: cropOffsetX,
-          oy: cropOffsetY
+          ox: cropX,
+          oy: cropY
         };
 
-        viewport.setPointerCapture?.(event.pointerId);
+        viewport.setPointerCapture(event.pointerId);
       });
 
       viewport.addEventListener("pointermove", event => {
-        if (!cropDragging || !cropPointer) return;
+        if (!drag) return;
 
-        cropOffsetX =
-          cropPointer.ox + event.clientX - cropPointer.x;
+        cropX = drag.ox + event.clientX - drag.x;
+        cropY = drag.oy + event.clientY - drag.y;
 
-        cropOffsetY =
-          cropPointer.oy + event.clientY - cropPointer.y;
-
-        updateCropPreview(dialog);
+        update();
       });
 
-      [
-        "pointerup",
-        "pointercancel",
-        "lostpointercapture"
-      ].forEach(name => {
-        viewport.addEventListener(name, () => {
-          cropDragging = false;
-          cropPointer = null;
+      ["pointerup", "pointercancel", "lostpointercapture"]
+        .forEach(name => {
+          viewport.addEventListener(name, () => {
+            drag = null;
+          });
         });
-      });
 
       dialog.querySelector(
-        "[data-crop-use]"
+        "[data-crop-cancel]"
+      ).addEventListener("click", closeDialog);
+
+      dialog.querySelector(
+        "[data-crop-save]"
       ).addEventListener("click", async () => {
+        const button = dialog.querySelector("[data-crop-save]");
+        button.disabled = true;
+
         try {
-          if (animated) {
-            selectedFile = file;
-          } else {
-            selectedFile = await makeCroppedFile(
-              file,
-              dialog
-            );
-          }
+          selectedFile = gif
+            ? file
+            : await createCroppedFile(file, dialog);
 
           closeDialog();
 
-          if (cropObjectURL) {
-            URL.revokeObjectURL(cropObjectURL);
-          }
+          if (cropURL) URL.revokeObjectURL(cropURL);
 
-          cropObjectURL = "";
+          cropURL = "";
           cropImage = null;
 
           const name = document.querySelector(
@@ -1278,90 +1054,128 @@
 
           if (name) name.textContent = selectedFile.name;
 
-          showSelectedPreview();
+          showPreview();
 
         } catch (error) {
-          showToast(
+          button.disabled = false;
+
+          toast(
             error?.message ||
-            text(
-              "Could not crop this photo.",
-              "फोटो Crop गर्न सकिएन।"
-            ),
-            "error"
+            t("Photo processing failed.", "फोटो तयार गर्न सकिएन।"),
+            true
           );
         }
       });
 
-      global.requestAnimationFrame(() => {
-        updateCropPreview(dialog);
-      });
+      global.requestAnimationFrame(update);
     };
 
     cropImage.onerror = () => {
-      showToast(
-        text(
-          "Could not open this photo.",
-          "फोटो खोल्न सकिएन।"
-        ),
-        "error"
+      toast(
+        t("Could not open this photo.", "फोटो खोल्न सकिएन।"),
+        true
       );
     };
 
-    cropImage.src = cropObjectURL;
+    cropImage.src = cropURL;
   }
 
-  function makeCroppedFile(originalFile, dialog) {
-    return new Promise((resolve, reject) => {
-      const viewport = cropViewport(dialog);
-      const rect = viewport.getBoundingClientRect();
-      const scale = Number(dialog.dataset.cropScale || 1);
+  function updateCrop(dialog) {
+    if (!cropImage) return;
 
-      if (!rect.width || !rect.height || !scale) {
-        reject(
-          new Error(
-            text(
-              "Crop area is not ready.",
-              "Crop क्षेत्र तयार छैन।"
-            )
-          )
-        );
+    const viewport = dialog.querySelector(
+      "[data-crop-window]"
+    );
+
+    const ratio = cropRatio === "original"
+      ? cropImage.naturalWidth / cropImage.naturalHeight
+      : Number(cropRatio);
+
+    const width = Math.min(
+      420,
+      Math.max(220, innerWidth - 100)
+    );
+
+    const height = width / ratio;
+
+    viewport.style.width = `${width}px`;
+    viewport.style.height = `${Math.min(height, 520)}px`;
+
+    const rect = viewport.getBoundingClientRect();
+
+    const scale = Math.max(
+      rect.width / cropImage.naturalWidth,
+      rect.height / cropImage.naturalHeight
+    ) * cropZoom;
+
+    const rw = cropImage.naturalWidth * scale;
+    const rh = cropImage.naturalHeight * scale;
+
+    cropX = Math.max(
+      -(rw - rect.width) / 2,
+      Math.min((rw - rect.width) / 2, cropX)
+    );
+
+    cropY = Math.max(
+      -(rh - rect.height) / 2,
+      Math.min((rh - rect.height) / 2, cropY)
+    );
+
+    const image = dialog.querySelector(
+      "[data-crop-image]"
+    );
+
+    image.style.width = `${rw}px`;
+    image.style.height = `${rh}px`;
+
+    image.style.left = `calc(50% + ${cropX}px)`;
+    image.style.top = `calc(50% + ${cropY}px)`;
+
+    image.style.transform = "translate(-50%,-50%)";
+
+    dialog.dataset.cropScale = String(scale);
+  }
+
+  function createCroppedFile(file, dialog) {
+    return new Promise((resolve, reject) => {
+      const viewport = dialog.querySelector(
+        "[data-crop-window]"
+      );
+
+      const rect = viewport.getBoundingClientRect();
+      const scale = Number(dialog.dataset.cropScale);
+
+      if (!scale || !rect.width || !rect.height) {
+        reject(new Error("Crop क्षेत्र तयार छैन।"));
         return;
       }
 
       const sx = Math.max(
         0,
         Math.min(
-          cropImage.naturalWidth,
-          cropImage.naturalWidth / 2 -
-            (rect.width / 2 + cropOffsetX) / scale
+          cropImage.naturalWidth - rect.width / scale,
+          (cropImage.naturalWidth - rect.width / scale) / 2 -
+            cropX / scale
         )
       );
 
       const sy = Math.max(
         0,
         Math.min(
-          cropImage.naturalHeight,
-          cropImage.naturalHeight / 2 -
-            (rect.height / 2 + cropOffsetY) / scale
+          cropImage.naturalHeight - rect.height / scale,
+          (cropImage.naturalHeight - rect.height / scale) / 2 -
+            cropY / scale
         )
       );
 
-      const sw = Math.min(
-        cropImage.naturalWidth - sx,
-        rect.width / scale
-      );
-
-      const sh = Math.min(
-        cropImage.naturalHeight - sy,
-        rect.height / scale
-      );
+      const sw = rect.width / scale;
+      const sh = rect.height / scale;
 
       const canvas = document.createElement("canvas");
-      const outputWidth = 1200;
 
-      const outputHeight = Math.max(
-        1,
-        Math.round(outputWidth * rect.height / rect.width)
+      const outputWidth = 1200;
+      const outputHeight = Math.round(
+        outputWidth * rect.height / rect.width
       );
 
       canvas.width = outputWidth;
@@ -1370,88 +1184,301 @@
       const context = canvas.getContext("2d");
 
       if (!context) {
-        reject(new Error("Photo editor is unavailable."));
+        reject(new Error("Photo editor उपलब्ध छैन।"));
         return;
       }
 
       context.drawImage(
         cropImage,
-        sx,
-        sy,
-        sw,
-        sh,
-        0,
-        0,
-        outputWidth,
-        outputHeight
+        sx, sy, sw, sh,
+        0, 0, outputWidth, outputHeight
       );
 
-      const type =
-        originalFile.type === "image/png"
-          ? "image/png"
-          : originalFile.type === "image/webp"
-            ? "image/webp"
-            : "image/jpeg";
+      const type = file.type === "image/png"
+        ? "image/png"
+        : file.type === "image/webp"
+          ? "image/webp"
+          : "image/jpeg";
 
       canvas.toBlob(blob => {
         if (!blob) {
-          reject(
-            new Error(
-              text(
-                "Could not process the photo.",
-                "फोटो तयार गर्न सकिएन।"
-              )
-            )
-          );
+          reject(new Error("फोटो तयार गर्न सकिएन।"));
           return;
         }
 
-        const extension =
-          type === "image/png"
-            ? "png"
-            : type === "image/webp"
-              ? "webp"
-              : "jpg";
+        const ext = type.split("/")[1].replace("jpeg", "jpg");
 
-        resolve(
-          new File(
-            [blob],
-            `saino-post-${Date.now()}.${extension}`,
-            { type, lastModified: Date.now() }
-          )
-        );
+        resolve(new File(
+          [blob],
+          `saino-post-${Date.now()}.${ext}`,
+          { type, lastModified: Date.now() }
+        ));
+
       }, type, 0.92);
     });
   }
 
-  function showFeed() {
-    currentView = "feed";
-    getCurrentUserId();
+  /* ---------------------------------------------------------
+     CREATE POST
+  --------------------------------------------------------- */
 
-    const app = document.querySelector(".saino-app");
+  async function publish(form) {
+    if (creating) return;
 
-    app?.classList.add("feed-open");
-    app?.querySelector(".saino-friends-page")?.remove();
+    const content = String(
+      form.elements.text.value || ""
+    ).trim();
 
-    app?.querySelector(".saino-sidebar")?.classList.remove(
-      "saino-hidden"
-    );
+    const visibility = form.elements.visibility.value;
+    const file = selectedFile;
 
-    if (!posts.length) {
-      loadFeed();
-    } else {
-      renderFeed();
+    if (!content && !file) {
+      toast(
+        t("Write something or add a photo.", "केही लेख्नुहोस् वा फोटो थप्नुहोस्।"),
+        true
+      );
+      return;
+    }
+
+    const button = form.querySelector("[data-feed-submit]");
+
+    creating = true;
+    button.disabled = true;
+
+    try {
+      const result = await service().createPost({
+        text: content,
+        media: file,
+        visibility
+      });
+
+      if (!result?.ok) {
+        throw new Error(
+          result?.message ||
+          t("Post could not be published.", "पोस्ट प्रकाशित भएन।")
+        );
+      }
+
+      form.reset();
+      clearPhoto();
+
+      toast(
+        result.message ||
+        t("Post published.", "पोस्ट प्रकाशित भयो।")
+      );
+
+      await loadFeed();
+
+    } catch (error) {
+      toast(error.message, true);
+
+    } finally {
+      creating = false;
+      if (button.isConnected) button.disabled = false;
     }
   }
 
-  function showChats() {
-    currentView = "chats";
+  /* ---------------------------------------------------------
+     EDIT POST
+  --------------------------------------------------------- */
+
+  async function editPost(id) {
+    if (editing) return;
+
+    const post = posts.find(
+      item => String(item.id) === String(id)
+    );
+
+    if (!post) return;
+
+    const dialog = openDialog(
+      t("Edit post", "पोस्ट सम्पादन"),
+      `
+        <label>
+          ${t("Post text", "पोस्ट विवरण")}
+
+          <textarea
+            name="edit-content"
+            maxlength="10000"
+            rows="5"
+          >${escape(post.text || "")}</textarea>
+        </label>
+
+        <label>
+          ${t("Who can see this?", "यो पोस्ट कसले हेर्न सक्छ?")}
+
+          <select name="edit-visibility">
+            <option value="public" ${post.visibility === "public" ? "selected" : ""}>
+              ${t("Public", "सबैले")}
+            </option>
+
+            <option value="friends" ${post.visibility === "friends" ? "selected" : ""}>
+              ${t("Friends", "साथीहरू")}
+            </option>
+
+            <option value="only_me" ${post.visibility === "only_me" ? "selected" : ""}>
+              ${t("Only me", "मात्र म")}
+            </option>
+          </select>
+        </label>
+      `,
+      `
+        <button
+          type="button"
+          class="secondary"
+          data-edit-cancel
+        >${t("Cancel", "रद्द गर्नुहोस्")}</button>
+
+        <button
+          type="button"
+          data-edit-save
+        >${t("Save changes", "सुरक्षित गर्नुहोस्")}</button>
+      `
+    );
+
+    dialog.querySelector(
+      "[data-edit-cancel]"
+    ).addEventListener("click", closeDialog);
+
+    dialog.querySelector(
+      "[data-edit-save]"
+    ).addEventListener("click", async () => {
+      const content = dialog.querySelector(
+        "[name=edit-content]"
+      ).value.trim();
+
+      const visibility = dialog.querySelector(
+        "[name=edit-visibility]"
+      ).value;
+
+      if (!content && !post.mediaUrl) {
+        toast(
+          t("Post cannot be empty.", "पोस्ट खाली हुन मिल्दैन।"),
+          true
+        );
+        return;
+      }
+
+      editing = true;
+
+      const button = dialog.querySelector("[data-edit-save]");
+      button.disabled = true;
+
+      try {
+        const result = await service().updatePost(
+          id,
+          { text: content, visibility }
+        );
+
+        if (!result?.ok) {
+          throw new Error(
+            result?.message ||
+            t("Post update failed.", "पोस्ट अपडेट भएन।")
+          );
+        }
+
+        closeDialog();
+
+        await loadFeed();
+
+        toast(
+          t("Post updated.", "पोस्ट अपडेट भयो।")
+        );
+
+      } catch (error) {
+        toast(error.message, true);
+        button.disabled = false;
+
+      } finally {
+        editing = false;
+      }
+    });
+  }
+
+  /* ---------------------------------------------------------
+     DELETE POST
+  --------------------------------------------------------- */
+
+  async function deletePost(id) {
+    const post = posts.find(
+      item => String(item.id) === String(id)
+    );
+
+    if (!post || String(post.authorId) !== userId) return;
+
+    const confirmed = await confirmAction(
+      t(
+        "Delete this post? This action cannot be undone.",
+        "यो पोस्ट मेटाउने हो? मेटाएपछि फिर्ता ल्याउन सकिँदैन।"
+      ),
+      t("Delete post", "पोस्ट मेटाउनुहोस्")
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const result = await service().deletePost(id);
+
+      if (!result?.ok) {
+        throw new Error(
+          result?.message ||
+          t("Post could not be deleted.", "पोस्ट मेटाउन सकिएन।")
+        );
+      }
+
+      posts = posts.filter(
+        item => String(item.id) !== String(id)
+      );
+
+      renderFeed();
+
+      toast(
+        t("Post deleted.", "पोस्ट मेटियो।")
+      );
+
+    } catch (error) {
+      toast(error.message, true);
+    }
+  }
+
+  /* ---------------------------------------------------------
+     NAVIGATION
+  --------------------------------------------------------- */
+
+  function open() {
+    view = "feed";
+    getUserId();
 
     const app = document.querySelector(".saino-app");
-    app?.classList.remove("feed-open");
+    if (!app) return;
 
-    global.SainoApp?.render?.();
+    app.classList.add("feed-open");
+
+    app.querySelector(
+      ".saino-friends-page"
+    )?.remove();
+
+    app.querySelector(
+      ".saino-story-page"
+    )?.classList.add("saino-hidden");
+
+    if (posts.length) {
+      renderFeed();
+    } else {
+      loadFeed();
+    }
   }
+
+  function close() {
+    view = "chats";
+
+    document.querySelector(".saino-app")
+      ?.classList.remove("feed-open");
+  }
+
+  /* ---------------------------------------------------------
+     CLICK EVENTS
+  --------------------------------------------------------- */
 
   document.addEventListener("click", event => {
     const target = event.target;
@@ -1463,14 +1490,10 @@
     );
 
     if (profileButton) {
-      const panel = profileButton.closest(SELECTOR);
-
-      if (!panel || !panel.contains(profileButton)) return;
-
       event.preventDefault();
 
-      if (!profileButton.disabled) {
-        openAuthorProfile(profileButton.dataset.userId);
+      if (profileButton.dataset.feedProfile) {
+        profile(profileButton.dataset.feedProfile);
       }
 
       return;
@@ -1482,18 +1505,18 @@
       if (!target.closest(".saino-feed-post-menu-wrap")) {
         document.querySelectorAll(
           ".saino-feed-post-menu:not([hidden])"
-        ).forEach(menu => {
-          menu.hidden = true;
-        });
+        ).forEach(menu => menu.hidden = true);
       }
       return;
     }
 
-    const id = action.dataset.postId;
+    const id = String(action.dataset.postId || "");
 
     switch (action.dataset.feedAction) {
+
       case "close":
-        showChats();
+        close();
+        global.SainoApp?.render?.();
         break;
 
       case "refresh":
@@ -1501,7 +1524,11 @@
         break;
 
       case "more":
-        loadFeed({ append: true });
+        loadFeed(true);
+        break;
+
+      case "remove-photo":
+        clearPhoto();
         break;
 
       case "menu": {
@@ -1509,48 +1536,42 @@
           `[data-feed-menu="${CSS.escape(id)}"]`
         );
 
-        if (menu) {
-          const opening = menu.hidden;
+        if (!menu) break;
 
-          document.querySelectorAll(
-            ".saino-feed-post-menu"
-          ).forEach(item => {
-            item.hidden = true;
-          });
+        const opening = menu.hidden;
 
-          menu.hidden = !opening;
+        document.querySelectorAll(
+          ".saino-feed-post-menu"
+        ).forEach(item => item.hidden = true);
 
-          action.setAttribute(
-            "aria-expanded",
-            String(opening)
-          );
-        }
+        menu.hidden = !opening;
+
+        action.setAttribute(
+          "aria-expanded",
+          String(opening)
+        );
         break;
       }
 
       case "edit":
         document.querySelectorAll(
           ".saino-feed-post-menu"
-        ).forEach(item => {
-          item.hidden = true;
-        });
+        ).forEach(item => item.hidden = true);
         editPost(id);
         break;
 
       case "delete":
         document.querySelectorAll(
           ".saino-feed-post-menu"
-        ).forEach(item => {
-          item.hidden = true;
-        });
+        ).forEach(item => item.hidden = true);
         deletePost(id);
-        break;
-
-      case "remove-selected":
-        clearSelectedFile();
         break;
     }
   });
+
+  /* ---------------------------------------------------------
+     FORM EVENTS
+  --------------------------------------------------------- */
 
   document.addEventListener("submit", event => {
     const form = event.target.closest("[data-feed-form]");
@@ -1562,71 +1583,72 @@
   });
 
   document.addEventListener("change", event => {
-    if (
-      !event.target.matches(
-        '[data-feed-form] input[name="media"]'
-      )
-    ) return;
+    const input = event.target;
 
-    const file = event.target.files?.[0];
+    if (!input.matches(
+      '[data-feed-form] input[name="media"]'
+    )) return;
 
-    if (!file) {
-      clearSelectedFile();
-      return;
-    }
+    const file = input.files?.[0];
 
-    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
-      showToast(
-        text(
-          "Choose a JPG, PNG, WebP or GIF image.",
-          "JPG, PNG, WebP वा GIF फोटो छान्नुहोस्।"
-        ),
-        "error"
+    input.value = "";
+
+    if (!file) return;
+
+    if (![
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif"
+    ].includes(file.type)) {
+      toast(
+        t("Unsupported image format.", "यो फोटो प्रकार समर्थित छैन।"),
+        true
       );
-      event.target.value = "";
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      showToast(
-        text(
-          "Photo must be 10 MB or smaller.",
-          "फोटो 10 MB वा सोभन्दा कम हुनुपर्छ।"
-        ),
-        "error"
+    if (!file.size || file.size > MAX_IMAGE_SIZE) {
+      toast(
+        t("Photo must be 10 MB or smaller.", "फोटो 10 MB भन्दा कम हुनुपर्छ।"),
+        true
       );
-      event.target.value = "";
       return;
     }
 
-    event.target.value = "";
-    openCropDialog(file);
+    openCrop(file);
   });
 
+  /* ---------------------------------------------------------
+     REALTIME / APP EVENTS
+  --------------------------------------------------------- */
+
   global.addEventListener("saino:app-ready", event => {
-    currentUserId = String(
+    userId = String(
       event.detail?.user?.id ||
       auth()?.getUser?.()?.id ||
       ""
     );
 
-    if (currentView === "feed") {
-      showFeed();
+    if (view === "feed") {
+      renderFeed();
     }
   });
 
   global.addEventListener(
     "ksk:posts-cloud-change",
     event => {
+      const action = event.detail?.action;
+
       if (
-        currentView === "feed" &&
+        view === "feed" &&
         [
           "create",
           "update",
           "delete",
           "realtime",
           "comment-realtime"
-        ].includes(event.detail?.action)
+        ].includes(action)
       ) {
         loadFeed();
       }
@@ -1636,24 +1658,21 @@
   global.addEventListener(
     "saino:language-change",
     () => {
-      if (currentView === "feed") renderFeed();
+      if (view === "feed") renderFeed();
     }
   );
 
+  /* ---------------------------------------------------------
+     PUBLIC API
+  --------------------------------------------------------- */
+
   global.SainoFeedUI = Object.freeze({
-    open: showFeed,
-
-    close: () => {
-      currentView = "chats";
-
-      document.querySelector(".saino-app")?.classList.remove(
-        "feed-open"
-      );
-    },
-
+    open,
+    close,
     refresh: () => loadFeed(),
-
     getPosts: () => posts.slice()
   });
+
+  console.info("Saino Feed UI loaded.");
 
 })(window);
