@@ -101,13 +101,7 @@
               ${tr("Your profile", "तपाईंको प्रोफाइल")}
             </h2>
           </div>
-
-          <button
-            type="button"
-            class="saino-profile-close"
-            data-profile-action="close"
-            aria-label="${tr("Close", "बन्द गर्नुहोस्")}"
-          >×</button>
+          
         </header>
 
         <nav class="saino-profile-tabs">
