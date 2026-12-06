@@ -1,5 +1,4 @@
-
-/* Saino Profile UI — profile details, photos, birthday privacy, work and study. */
+/* Saino Profile UI — View Mode profile details + separate Edit Mode flow. */
 (function (global) {
   "use strict";
 
@@ -20,8 +19,9 @@
   let profile = null;
   let birthday = { dateOfBirth: "", birthdayVisibility: "only_me", showBirthYear: false };
   let experiences = [];
-  let tab = "profile";
-  let editingId = "";
+  let mode = "view"; // "view" | "edit"
+  let editSection = "all"; // "all" | "profile" | "birthday" | "work" | "study"
+  let editingExpId = "";
   let busy = false;
 
   function notify(message, type = "success") {
@@ -65,6 +65,16 @@
     };
   }
 
+  function displayName() {
+    const names = profileNames();
+    return (
+      profile?.name ||
+      [names.firstName, names.lastName].filter(Boolean).join(" ") ||
+      auth()?.getUser?.()?.email ||
+      "Saino User"
+    );
+  }
+
   function imageMarkup(url, className, fallback) {
     const safe = String(url || "").trim();
 
@@ -76,6 +86,51 @@
       <div class="${className}">
         <img src="${esc(safe)}" alt="" referrerpolicy="no-referrer">
       </div>`;
+  }
+
+  function formatMonthYear(value) {
+    if (!value) return "";
+
+    const date = new Date(`${value}T00:00:00`);
+
+    return Number.isNaN(date.getTime())
+      ? value
+      : date.toLocaleDateString(
+          english() ? "en" : "ne",
+          { year: "numeric", month: "short" }
+        );
+  }
+
+  function formatBirthdayDisplay() {
+    if (!birthday?.dateOfBirth) {
+      return tr("Not added yet", "अहिलेसम्म थपिएको छैन");
+    }
+
+    const raw = String(birthday.dateOfBirth).trim();
+    const parts = raw.split("-");
+
+    if (parts.length === 3) {
+      const year = Number(parts[0]);
+      const monthIndex = Number(parts[1]) - 1;
+      const day = Number(parts[2]);
+      const sample = new Date(Date.UTC(year || 2000, monthIndex >= 0 ? monthIndex : 0, day || 1));
+
+      if (!Number.isNaN(sample.getTime())) {
+        const options = birthday.showBirthYear
+          ? { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }
+          : { month: "long", day: "numeric", timeZone: "UTC" };
+
+        return sample.toLocaleDateString(english() ? "en" : "ne", options);
+      }
+    }
+
+    return raw;
+  }
+
+  function visibilityLabel(value) {
+    if (value === "public") return tr("Everyone", "सबैले");
+    if (value === "friends") return tr("Friends", "साथीहरू");
+    return tr("Only me", "मात्र म");
   }
 
   function ensureOverlay() {
@@ -101,26 +156,8 @@
               ${tr("Your profile", "तपाईंको प्रोफाइल")}
             </h2>
           </div>
-          
+          <div class="saino-profile-header-actions" data-profile-header-actions></div>
         </header>
-
-        <nav class="saino-profile-tabs">
-          <button type="button" data-profile-action="open-settings">
-            ${tr("Settings", "सेटिङ्स")}
-          </button>
-          <button type="button" data-profile-tab="profile">
-            ${tr("Profile", "प्रोफाइल")}
-          </button>
-          <button type="button" data-profile-tab="birthday">
-            ${tr("Birthday", "जन्मदिन")}
-          </button>
-          <button type="button" data-profile-tab="work">
-            ${tr("Work", "काम")}
-          </button>
-          <button type="button" data-profile-tab="study">
-            ${tr("Study", "अध्ययन")}
-          </button>
-        </nav>
 
         <div
           class="saino-profile-content"
@@ -181,8 +218,9 @@
     document.body.classList.add("saino-profile-open");
     global.SainoNavigation?.setActive?.("profile");
 
-    tab = "profile";
-    editingId = "";
+    mode = "view";
+    editSection = "all";
+    editingExpId = "";
 
     renderLoading();
 
@@ -205,12 +243,17 @@
     if (overlay) overlay.hidden = true;
 
     document.body.classList.remove("saino-profile-open");
-    editingId = "";
+    mode = "view";
+    editingExpId = "";
     global.SainoNavigation?.refresh?.();
   }
 
   function content() {
     return root()?.querySelector("[data-profile-content]");
+  }
+
+  function headerActions() {
+    return root()?.querySelector("[data-profile-header-actions]");
   }
 
   function setBusy(value) {
@@ -224,6 +267,19 @@
   }
 
   function renderLoading() {
+    const actions = headerActions();
+    if (actions) {
+      actions.innerHTML = `
+        <button
+          type="button"
+          class="saino-profile-secondary saino-profile-action-compact"
+          data-profile-action="open-settings"
+        >
+          ${tr("Settings", "सेटिङ्स")}
+        </button>
+      `;
+    }
+
     const node = content();
 
     if (node) {
@@ -234,46 +290,104 @@
     }
   }
 
+  function renderHeaderActions() {
+    const actions = headerActions();
+    if (!actions) return;
+
+    if (mode === "edit") {
+      actions.innerHTML = `
+        <button
+          type="button"
+          class="saino-profile-secondary saino-profile-action-compact"
+          data-profile-action="back-to-view"
+        >
+          ${tr("Back to profile", "प्रोफाइलमा फर्कनुहोस्")}
+        </button>
+      `;
+      return;
+    }
+
+    actions.innerHTML = `
+      <button
+        type="button"
+        class="saino-profile-primary saino-profile-action-compact"
+        data-profile-action="enter-edit"
+      >
+        ${tr("Edit profile", "प्रोफाइल सम्पादन")}
+      </button>
+      <button
+        type="button"
+        class="saino-profile-secondary saino-profile-action-compact"
+        data-profile-action="open-settings"
+      >
+        ${tr("Settings", "सेटिङ्स")}
+      </button>
+    `;
+  }
+
   function render() {
     const overlay = root();
 
     if (!overlay || overlay.hidden || !profile) return;
 
-    overlay.querySelectorAll("[data-profile-tab]").forEach(button => {
-      button.classList.toggle(
-        "active",
-        button.dataset.profileTab === tab
-      );
+    const titleEl = overlay.querySelector("#saino-profile-title");
+    if (titleEl) {
+      titleEl.textContent = mode === "edit"
+        ? tr("Edit profile", "प्रोफाइल सम्पादन")
+        : tr("Your profile", "तपाईंको प्रोफाइल");
+    }
 
-      button.setAttribute(
-        "aria-current",
-        button.dataset.profileTab === tab ? "page" : "false"
-      );
-    });
+    renderHeaderActions();
 
     const node = content();
-
     if (!node) return;
 
-    if (tab === "profile") {
-      renderProfile(node);
-    } else if (tab === "birthday") {
-      renderBirthday(node);
+    if (mode === "edit") {
+      renderEditMode(node);
     } else {
-      renderExperiences(node, tab);
+      renderProfileView(node);
     }
   }
 
-  function renderProfile(node) {
-    const names = profileNames();
+  function renderExperienceSummaryItems(type) {
+    const list = experiences.filter(item => item.type === type);
 
-    const name =
-      profile.name ||
-      [names.firstName, names.lastName].filter(Boolean).join(" ") ||
-      auth()?.getUser?.()?.email ||
-      "Saino User";
+    if (!list.length) {
+      return `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`;
+    }
 
+    return `
+      <div class="saino-profile-detail-entries">
+        ${list.map(item => {
+          const startLabel = formatMonthYear(item.startDate);
+          const endLabel = item.isCurrent
+            ? tr("Present", "हाल")
+            : formatMonthYear(item.endDate);
+          const period = [startLabel, endLabel].filter(Boolean).join(" – ");
+
+          return `
+            <div class="saino-profile-entry-item">
+              <div class="saino-profile-entry-title">${esc(item.roleTitle)}</div>
+              <div class="saino-profile-entry-sub">
+                ${esc(item.organizationName)}${period ? ` · ${esc(period)}` : ""}
+              </div>
+              ${item.description
+                ? `<p class="saino-profile-entry-desc">${esc(item.description)}</p>`
+                : ""
+              }
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function renderProfileView(node) {
+    const name = displayName();
     const email = auth()?.getUser?.()?.email || "";
+    const bioText = String(profile.bio || "").trim();
+    const locationText = String(profile.location || "").trim();
+    const bdayText = formatBirthdayDisplay();
 
     node.innerHTML = `
       <div class="saino-profile-hero">
@@ -314,13 +428,70 @@
 
       <div class="saino-profile-identity">
         <h3>${esc(name)}</h3>
-        <p>${esc(email)}</p>
+        ${email ? `<p class="saino-profile-email">${esc(email)}</p>` : ""}
       </div>
 
-      <form class="saino-profile-form" data-profile-form>
+      <div class="saino-profile-details-list" aria-label="${esc(tr("Profile details", "प्रोफाइल विवरण"))}">
+
+        <div class="saino-profile-detail-card">
+          <div class="saino-profile-detail-label">${tr("About", "आफ्नो परिचय")}</div>
+          <div class="saino-profile-detail-value">
+            ${bioText
+              ? `<p>${esc(bioText)}</p>`
+              : `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`
+            }
+          </div>
+        </div>
+
+        <div class="saino-profile-detail-card">
+          <div class="saino-profile-detail-label">${tr("Location", "ठेगाना")}</div>
+          <div class="saino-profile-detail-value">
+            ${locationText
+              ? `<p>${esc(locationText)}</p>`
+              : `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`
+            }
+          </div>
+        </div>
+
+        <div class="saino-profile-detail-card">
+          <div class="saino-profile-detail-label">
+            ${tr("Birthday", "जन्मदिन")}
+            <span class="saino-profile-privacy-tag">${esc(visibilityLabel(birthday?.birthdayVisibility))}</span>
+          </div>
+          <div class="saino-profile-detail-value">
+            <p>${esc(bdayText)}</p>
+          </div>
+        </div>
+
+        <div class="saino-profile-detail-card">
+          <div class="saino-profile-detail-label">${tr("Work", "काम")}</div>
+          <div class="saino-profile-detail-value">
+            ${renderExperienceSummaryItems("work")}
+          </div>
+        </div>
+
+        <div class="saino-profile-detail-card">
+          <div class="saino-profile-detail-label">${tr("Study", "अध्ययन")}</div>
+          <div class="saino-profile-detail-value">
+            ${renderExperienceSummaryItems("study")}
+          </div>
+        </div>
+
+      </div>
+    `;
+  }
+
+  function renderProfileEditForm() {
+    const names = profileNames();
+
+    return `
+      <form class="saino-profile-form saino-profile-edit-card" data-profile-form>
+        <div class="saino-profile-section-intro">
+          <h3>${tr("Basic information", "आधारभूत विवरण")}</h3>
+          <p>${tr("Update your name, about bio and location.", "आफ्नो नाम, परिचय र ठेगाना अद्यावधिक गर्नुहोस्।")}</p>
+        </div>
 
         <div class="saino-profile-field-grid">
-
           <label>
             ${tr("First name", "पहिलो नाम")}
             <input
@@ -339,7 +510,6 @@
               value="${esc(names.lastName)}"
             >
           </label>
-
         </div>
 
         <label>
@@ -348,10 +518,7 @@
             name="bio"
             maxlength="240"
             rows="3"
-            placeholder="${tr(
-              "A little about you…",
-              "आफ्नो बारेमा केही लेख्नुहोस्…"
-            )}"
+            placeholder="${tr("A little about you…", "आफ्नो बारेमा केही लेख्नुहोस्…")}"
           >${esc(profile.bio)}</textarea>
           <small>240 ${tr("characters maximum", "अक्षर अधिकतम")}</small>
         </label>
@@ -372,28 +539,25 @@
             type="submit"
             ${busy ? "disabled" : ""}
           >
-            ${tr("Save profile", "प्रोफाइल सुरक्षित गर्नुहोस्")}
+            ${tr("Submit profile", "प्रोफाइल बुझाउनुहोस्")}
           </button>
         </div>
-
       </form>
-
     `;
   }
 
-  function renderBirthday(node) {
-    node.innerHTML = `
-      <div class="saino-profile-section-intro">
-        <h3>${tr("Birthday privacy", "जन्मदिनको गोपनीयता")}</h3>
-        <p>
-          ${tr(
-            "Choose who can see your birthday. Your full date stays private unless you choose otherwise.",
-            "तपाईंको जन्मदिन कसले देख्न पाउने भन्ने छान्नुहोस्।"
-          )}
-        </p>
-      </div>
-
-      <form class="saino-profile-form" data-birthday-form>
+  function renderBirthdayEditForm() {
+    return `
+      <form class="saino-profile-form saino-profile-edit-card" data-birthday-form>
+        <div class="saino-profile-section-intro">
+          <h3>${tr("Birthday & privacy", "जन्मदिन र गोपनीयता")}</h3>
+          <p>
+            ${tr(
+              "Choose who can see your birthday.",
+              "तपाईंको जन्मदिन कसले देख्न पाउने भन्ने छान्नुहोस्।"
+            )}
+          </p>
+        </div>
 
         <label>
           ${tr("Date of birth", "जन्ममिति")}
@@ -402,13 +566,11 @@
             name="dateOfBirth"
             max="${new Date().toISOString().slice(0, 10)}"
             value="${esc(birthday.dateOfBirth)}"
-            required
           >
         </label>
 
         <label>
           ${tr("Who can see your birthday?", "जन्मदिन कसले देख्न पाउने?")}
-
           <select name="birthdayVisibility">
             <option
               value="only_me"
@@ -433,50 +595,34 @@
             name="showBirthYear"
             ${birthday.showBirthYear ? "checked" : ""}
           >
-          <span>${tr(
-            "Show my birth year",
-            "मेरो जन्म वर्ष पनि देखाउनुहोस्"
-          )}</span>
+          <span>${tr("Show my birth year", "मेरो जन्म वर्ष पनि देखाउनुहोस्")}</span>
         </label>
 
         <div class="saino-profile-actions">
-          <button class="saino-profile-primary" type="submit">
-            ${tr("Save birthday settings", "जन्मदिन सेटिङ सुरक्षित गर्नुहोस्")}
+          <button class="saino-profile-primary" type="submit" ${busy ? "disabled" : ""}>
+            ${tr("Submit birthday", "जन्मदिन बुझाउनुहोस्")}
           </button>
         </div>
-
       </form>
     `;
   }
 
-  function formatDate(value) {
-    if (!value) return "";
-
-    const date = new Date(`${value}T00:00:00`);
-
-    return Number.isNaN(date.getTime())
-      ? value
-      : date.toLocaleDateString(
-          english() ? "en" : "ne",
-          { year: "numeric", month: "short" }
-        );
-  }
-
-  function renderExperienceForm(item) {
+  function renderExperienceForm(type, item) {
     const current = item || {};
-    const isWork = tab === "work";
+    const isWork = type === "work";
+    const isEditingThis = Boolean(editingExpId && current.id === editingExpId);
 
     return `
-      <form class="saino-profile-form saino-experience-form" data-experience-form>
+      <form class="saino-profile-form saino-experience-form" data-experience-form data-exp-type="${esc(type)}">
 
-        <h3>
-          ${editingId
+        <h4>
+          ${isEditingThis
             ? tr("Edit details", "विवरण सम्पादन")
             : isWork
               ? tr("Add work experience", "कामको अनुभव थप्नुहोस्")
               : tr("Add education", "अध्ययन विवरण थप्नुहोस्")
           }
-        </h3>
+        </h4>
 
         <label>
           ${isWork
@@ -569,11 +715,11 @@
         </label>
 
         <div class="saino-profile-actions">
-          <button class="saino-profile-primary" type="submit">
-            ${tr("Save", "सुरक्षित गर्नुहोस्")}
+          <button class="saino-profile-primary" type="submit" ${busy ? "disabled" : ""}>
+            ${tr("Submit", "बुझाउनुहोस्")}
           </button>
 
-          ${editingId ? `
+          ${isEditingThis ? `
             <button
               type="button"
               class="saino-profile-secondary"
@@ -588,91 +734,121 @@
     `;
   }
 
-  function renderExperiences(node, type) {
+  function renderExperienceSection(type) {
     const list = experiences.filter(item => item.type === type);
+    const isWork = type === "work";
 
-    const title = type === "work"
+    const title = isWork
       ? tr("Work experience", "कामको अनुभव")
       : tr("Education", "शिक्षा");
 
-    const editing = editingId
-      ? experiences.find(item => item.id === editingId && item.type === type)
+    const editing = editingExpId
+      ? experiences.find(item => item.id === editingExpId && item.type === type)
       : null;
 
-    node.innerHTML = `
-      <div class="saino-profile-section-intro">
-        <h3>${title}</h3>
-        <p>
-          ${type === "work"
-            ? tr(
-                "Add the places where you have worked.",
-                "तपाईंले काम गरेका संस्था थप्नुहोस्।"
-              )
-            : tr(
-                "Add your school, college or study details.",
-                "विद्यालय, कलेज वा अध्ययन विवरण थप्नुहोस्।"
-              )
-          }
-        </p>
-      </div>
-
-      ${renderExperienceForm(editing)}
-
-      <div class="saino-experience-list">
-
-        ${list.length ? list.map(item => `
-          <article class="saino-experience-card">
-
-            <div class="saino-experience-icon">
-              ${type === "work" ? "▣" : "▤"}
-            </div>
-
-            <div class="saino-experience-copy">
-              <h4>${esc(item.roleTitle)}</h4>
-              <p>${esc(item.organizationName)}</p>
-
-              <small>
-                ${esc(formatDate(item.startDate))}
-                ${item.startDate ? " – " : ""}
-                ${item.isCurrent
-                  ? tr("Present", "हाल")
-                  : esc(formatDate(item.endDate))
-                }
-                · ${esc(item.visibility)}
-              </small>
-
-              ${item.description
-                ? `<p class="saino-experience-description">${esc(item.description)}</p>`
-                : ""
-              }
-            </div>
-
-            <div class="saino-experience-actions">
-              <button
-                type="button"
-                data-profile-action="edit-experience"
-                data-id="${esc(item.id)}"
-              >
-                ${tr("Edit", "सम्पादन")}
-              </button>
-
-              <button
-                type="button"
-                class="danger"
-                data-profile-action="delete-experience"
-                data-id="${esc(item.id)}"
-              >
-                ${tr("Delete", "हटाउनुहोस्")}
-              </button>
-            </div>
-
-          </article>
-        `).join("") : `
-          <p class="saino-profile-empty">
-            ${tr("No details added yet.", "अहिलेसम्म कुनै विवरण थपिएको छैन।")}
+    return `
+      <div class="saino-profile-edit-card">
+        <div class="saino-profile-section-intro">
+          <h3>${title}</h3>
+          <p>
+            ${isWork
+              ? tr("Add or update places where you work.", "तपाईंले काम गर्ने संस्था थप्नुहोस् वा सच्याउनुहोस्।")
+              : tr("Add or update your school, college or study details.", "विद्यालय, कलेज वा अध्ययन विवरण थप्नुहोस् वा सच्याउनुहोस्।")
+            }
           </p>
-        `}
+        </div>
 
+        ${renderExperienceForm(type, editing)}
+
+        <div class="saino-experience-list">
+          ${list.length ? list.map(item => `
+            <article class="saino-experience-card">
+              <div class="saino-experience-icon">
+                ${isWork ? "▣" : "▤"}
+              </div>
+
+              <div class="saino-experience-copy">
+                <h4>${esc(item.roleTitle)}</h4>
+                <p>${esc(item.organizationName)}</p>
+
+                <small>
+                  ${esc(formatMonthYear(item.startDate))}
+                  ${item.startDate ? " – " : ""}
+                  ${item.isCurrent
+                    ? tr("Present", "हाल")
+                    : esc(formatMonthYear(item.endDate))
+                  }
+                  · ${esc(visibilityLabel(item.visibility))}
+                </small>
+
+                ${item.description
+                  ? `<p class="saino-experience-description">${esc(item.description)}</p>`
+                  : ""
+                }
+              </div>
+
+              <div class="saino-experience-actions">
+                <button
+                  type="button"
+                  data-profile-action="edit-experience"
+                  data-id="${esc(item.id)}"
+                >
+                  ${tr("Edit", "सम्पादन")}
+                </button>
+
+                <button
+                  type="button"
+                  class="danger"
+                  data-profile-action="delete-experience"
+                  data-id="${esc(item.id)}"
+                >
+                  ${tr("Delete", "हटाउनुहोस्")}
+                </button>
+              </div>
+            </article>
+          `).join("") : `
+            <p class="saino-profile-empty">
+              ${tr("No details added yet.", "अहिलेसम्म कुनै विवरण थपिएको छैन।")}
+            </p>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderEditMode(node) {
+    const sections = [
+      { id: "all", label: tr("All details", "सबै विवरण") },
+      { id: "profile", label: tr("Name & About", "नाम र परिचय") },
+      { id: "birthday", label: tr("Birthday", "जन्मदिन") },
+      { id: "work", label: tr("Work", "काम") },
+      { id: "study", label: tr("Study", "अध्ययन") }
+    ];
+
+    const showProfile = editSection === "all" || editSection === "profile";
+    const showBirthday = editSection === "all" || editSection === "birthday";
+    const showWork = editSection === "all" || editSection === "work";
+    const showStudy = editSection === "all" || editSection === "study";
+
+    node.innerHTML = `
+      <nav class="saino-profile-tabs saino-profile-edit-tabs" aria-label="${esc(tr("Edit sections", "सम्पादन खण्डहरू"))}">
+        ${sections.map(sec => `
+          <button
+            type="button"
+            data-profile-edit-section="${sec.id}"
+            class="${editSection === sec.id ? "active" : ""}"
+            aria-current="${editSection === sec.id ? "page" : "false"}"
+          >
+            ${sec.label}
+          </button>
+        `).join("")}
+      </nav>
+
+      <div class="saino-profile-edit-stack">
+        ${showProfile ? renderProfileEditForm() : ""}
+        ${showBirthday ? renderBirthdayEditForm() : ""}
+        ${showWork ? renderExperienceSection("work") : ""}
+        ${showStudy ? renderExperienceSection("study") : ""}
       </div>
     `;
   }
@@ -736,8 +912,7 @@
       );
     }
 
-    const url =
-      `${publicData.publicUrl}?v=${Date.now()}`;
+    const url = `${publicData.publicUrl}?v=${Date.now()}`;
 
     await service().updateMyProfile(
       kind === "avatar"
@@ -797,6 +972,7 @@
 
         notify(tr("Profile saved.", "प्रोफाइल सुरक्षित भयो।"));
 
+        mode = "view";
         render();
 
         global.dispatchEvent(
@@ -839,6 +1015,7 @@
           tr("Birthday settings saved.", "जन्मदिन सेटिङ सुरक्षित भयो।")
         );
 
+        mode = "view";
         render();
 
       } catch (error) {
@@ -861,9 +1038,10 @@
       event.preventDefault();
 
       const data = new FormData(form);
+      const expType = form.dataset.expType || (editSection === "study" ? "study" : "work");
 
       const payload = {
-        type: tab,
+        type: expType,
         organizationName: data.get("organizationName"),
         roleTitle: data.get("roleTitle"),
         description: data.get("description"),
@@ -876,17 +1054,18 @@
       setBusy(true);
 
       try {
-        if (editingId) {
-          await service().updateMyExperience(editingId, payload);
+        if (editingExpId) {
+          await service().updateMyExperience(editingExpId, payload);
         } else {
           await service().addMyExperience(payload);
         }
 
         experiences = await service().getMyExperiences();
-        editingId = "";
+        editingExpId = "";
 
         notify(tr("Details saved.", "विवरण सुरक्षित भयो।"));
 
+        mode = "view";
         render();
 
       } catch (error) {
@@ -905,11 +1084,11 @@
   }
 
   async function handleClick(event) {
-    const tabButton = event.target.closest("[data-profile-tab]");
+    const sectionBtn = event.target.closest("[data-profile-edit-section]");
 
-    if (tabButton) {
-      tab = tabButton.dataset.profileTab;
-      editingId = "";
+    if (sectionBtn) {
+      editSection = sectionBtn.dataset.profileEditSection || "all";
+      editingExpId = "";
       render();
       return;
     }
@@ -925,6 +1104,21 @@
       return;
     }
 
+    if (action === "enter-edit") {
+      mode = "edit";
+      editSection = "all";
+      editingExpId = "";
+      render();
+      return;
+    }
+
+    if (action === "back-to-view") {
+      mode = "view";
+      editingExpId = "";
+      render();
+      return;
+    }
+
     if (action === "open-settings") {
       close();
       global.SainoSettingsUI?.open?.();
@@ -932,13 +1126,17 @@
     }
 
     if (action === "cancel-edit") {
-      editingId = "";
+      editingExpId = "";
       render();
       return;
     }
 
     if (action === "edit-experience") {
-      editingId = actionButton.dataset.id || "";
+      editingExpId = actionButton.dataset.id || "";
+      const targetItem = experiences.find(item => item.id === editingExpId);
+      if (targetItem && mode !== "edit") {
+        mode = "edit";
+      }
       render();
       return;
     }
@@ -1003,7 +1201,8 @@
     }
 
     if (event.target.matches('[name="isCurrent"]')) {
-      const end = content()?.querySelector('[name="endDate"]');
+      const form = event.target.closest("form");
+      const end = form?.querySelector('[name="endDate"]');
 
       if (end) {
         end.disabled = event.target.checked;
@@ -1021,7 +1220,13 @@
 
   function handleKeydown(event) {
     if (event.key === "Escape" && root() && !root().hidden) {
-      close();
+      if (mode === "edit") {
+        mode = "view";
+        editingExpId = "";
+        render();
+      } else {
+        close();
+      }
     }
   }
 
@@ -1038,7 +1243,6 @@
   document.addEventListener("submit", handleSubmit);
   document.addEventListener("change", handleChange);
   document.addEventListener("keydown", handleKeydown);
-
 
   global.SainoProfileUI = Object.freeze({
     open,
