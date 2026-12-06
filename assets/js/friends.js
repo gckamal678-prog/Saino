@@ -862,7 +862,13 @@
               "यो Request अस्वीकार गर्ने?"
             );
 
-      if (!global.confirm(prompt)) return;
+      const confirmed = await global.SainoDialog.confirm(prompt, {
+  danger: true,
+  confirmText: text("Continue", "अगाडि बढ्नुहोस्"),
+  cancelText: text("Cancel", "रद्द गर्नुहोस्")
+});
+
+if (!confirmed) return;
     }
 
     button.disabled = true;
