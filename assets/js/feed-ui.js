@@ -289,7 +289,7 @@
           margin-top:12px;
         }
 
-        .saino-selected-preview img {
+        .saino-feed-selected-preview img {
           display:block;
           width:100%;
           max-height:300px;
