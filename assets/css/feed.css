@@ -513,3 +513,174 @@
     color: var(--saino-text-muted);
   }
 }
+
+/* =========================================================
+   SAINO FEED — POST HEADER & MENU FIX
+   Permanent feed styling (not dialog-dependent)
+   ========================================================= */
+
+.saino-feed-post-header {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+}
+
+.saino-feed-post-header .saino-feed-avatar {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.saino-feed-post-header .saino-feed-author {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--saino-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.saino-feed-post-header .saino-feed-author:hover,
+.saino-feed-post-header .saino-feed-author:focus,
+.saino-feed-post-header .saino-feed-author:active {
+  background: transparent;
+  color: var(--saino-text);
+  box-shadow: none;
+}
+
+.saino-feed-post-menu-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.saino-feed-more-button {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--saino-text);
+  font-family: inherit;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.saino-feed-more-button:hover,
+.saino-feed-more-button[aria-expanded="true"] {
+  border-color: var(--saino-border);
+  background: var(--saino-surface-muted);
+}
+
+.saino-feed-post-menu {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 5px);
+  right: 0;
+  display: block;
+  width: max-content;
+  min-width: 170px;
+  max-width: min(220px, calc(100vw - 40px));
+  padding: 6px;
+  border: 1px solid var(--saino-border);
+  border-radius: 13px;
+  background: var(--saino-surface);
+  color: var(--saino-text);
+  box-shadow: var(--saino-shadow, 0 10px 30px #0003);
+}
+
+.saino-feed-post-menu[hidden] {
+  display: none !important;
+}
+
+.saino-feed-post-menu button {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--saino-text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.saino-feed-post-menu button:hover {
+  background: var(--saino-surface-muted);
+}
+
+.saino-feed-post-menu button.danger {
+  color: var(--saino-danger, #d94343);
+}
+
+.saino-feed-post-menu button:focus-visible,
+.saino-feed-more-button:focus-visible {
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 2px;
+}
+
+.saino-feed-selected-preview[hidden] {
+  display: none !important;
+}
+
+.saino-feed-selected-preview {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.saino-feed-selected-preview img {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border: 1px solid var(--saino-border);
+  border-radius: 12px;
+  background: var(--saino-surface-muted);
+}
+
+.saino-feed-selected-preview button {
+  min-height: 38px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--saino-border);
+  border-radius: 10px;
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .saino-feed-post-header {
+    gap: 9px;
+  }
+
+  .saino-feed-post-menu {
+    min-width: 165px;
+  }
+}
