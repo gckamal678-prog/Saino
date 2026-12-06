@@ -14,7 +14,7 @@
 
 "use strict";
 
-const SAINO_APP_VERSION = "2.0.1";
+const SAINO_APP_VERSION = "2.0.2";
 
 const APP_NAME = "Saino";
 const CACHE_PREFIX = "saino-app-shell-";
