@@ -284,27 +284,27 @@
           width:100%;
         }
 
-        .saino-selected-preview {
-          position:relative;
-          margin-top:12px;
-        }
+        .saino-feed-selected-preview {
+  position:relative;
+  margin-top:12px;
+}
 
-        .saino-feed-selected-preview img {
-          display:block;
-          width:100%;
-          max-height:300px;
-          object-fit:contain;
-          border-radius:12px;
-        }
+.saino-feed-selected-preview img {
+  display:block;
+  width:100%;
+  max-height:300px;
+  object-fit:contain;
+  border-radius:12px;
+}
 
-        .saino-selected-preview button {
-          margin-top:8px;
-          border:0;
-          border-radius:9px;
-          padding:8px 14px;
-          background:var(--saino-surface-muted);
-          color:var(--saino-text);
-        }
+.saino-feed-selected-preview button {
+  margin-top:8px;
+  border:0;
+  border-radius:9px;
+  padding:8px 14px;
+  background:var(--saino-surface-muted);
+  color:var(--saino-text);
+}
 
         .saino-feed-post-menu-wrap {
           position:relative;
