@@ -1,7 +1,7 @@
 
 /* =========================================================
    SAINO — FEED INTERACTIONS
-   Reactions / Comments / Save
+   Reactions / Comments / Save / Confirmation Dialog
    ========================================================= */
 
 .saino-feed-interactions {
@@ -330,6 +330,122 @@
 }
 
 /* -------------------------
+   SAINO CONFIRMATION DIALOG
+   ------------------------- */
+
+.saino-comment-confirm {
+  width: min(92vw, 420px);
+  max-width: 420px;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--saino-border, #dce5e1);
+  border-radius: 22px;
+  background: var(--saino-surface, #fff);
+  color: var(--saino-text, #172b27);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .3);
+  overflow: auto;
+  animation: sainoCommentDialogIn .22s ease-out;
+}
+
+.saino-comment-confirm::backdrop {
+  background: rgba(0, 0, 0, .58);
+  backdrop-filter: blur(4px);
+}
+
+.saino-comment-confirm .saino-dialog-inner {
+  padding: 22px;
+}
+
+.saino-comment-confirm .saino-dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.saino-comment-confirm .saino-dialog-heading h2 {
+  margin: 0;
+  color: var(--saino-text);
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.saino-comment-confirm .saino-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+  font-size: 23px;
+  cursor: pointer;
+}
+
+.saino-comment-confirm .saino-dialog-content {
+  margin: 18px 0 22px;
+  color: var(--saino-text-muted, #68756f);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.saino-comment-confirm .saino-dialog-content p {
+  margin: 0;
+}
+
+.saino-comment-confirm .saino-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.saino-comment-confirm .saino-dialog-actions button {
+  min-height: 42px;
+  padding: 0 19px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--saino-primary, #138b55);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saino-comment-confirm .saino-dialog-actions button.secondary {
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+}
+
+.saino-comment-confirm .saino-dialog-actions button.danger {
+  background: var(--saino-danger, #d94343);
+  color: #fff;
+}
+
+.saino-comment-confirm button:focus-visible {
+  outline: 2px solid var(--saino-primary, #138b55);
+  outline-offset: 3px;
+}
+
+@keyframes sainoCommentDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* -------------------------
    SMALL MOBILE SCREENS
    ------------------------- */
 
@@ -376,6 +492,10 @@
     padding: 9px 11px;
     font-size: 12px;
   }
+
+  .saino-comment-confirm .saino-dialog-inner {
+    padding: 18px;
+  }
 }
 
 /* -------------------------
@@ -416,4 +536,14 @@
   border-color: var(--saino-border, #3a454b);
   background: var(--saino-input-bg, #202a30);
   color: var(--saino-text, #e7edef);
+}
+
+[data-theme="dark"] .saino-comment-confirm {
+  border-color: var(--saino-border, #3a454b);
+  background: var(--saino-surface, #202a30);
+  color: var(--saino-text, #e7edef);
+}
+
+[data-theme="dark"] .saino-comment-confirm .saino-dialog-content {
+  color: var(--saino-text-muted, #aab7b2);
 }
