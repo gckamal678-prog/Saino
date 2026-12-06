@@ -292,10 +292,7 @@
     if (!panel) return;
 
     panel.innerHTML = `
-      <header class="saino-story-header">
-        <button type="button" class="saino-story-back" data-story-action="close">
-          ← ${T.back()}
-        </button>
+            <header class="saino-story-header">
         <h1>${T.title()}</h1>
       </header>
       <section class="saino-story-empty">
@@ -318,12 +315,6 @@
     panel.innerHTML = `
       <div class="saino-story-shell">
         <header class="saino-story-header">
-          <button
-            type="button"
-            class="saino-story-back"
-            data-story-action="close"
-            aria-label="${T.back()}"
-          >← <span>${T.back()}</span></button>
           <div class="saino-story-heading">
             <h1>${T.title()}</h1>
             <p>${T.subtitle()}</p>
