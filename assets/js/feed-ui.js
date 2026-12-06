@@ -875,172 +875,493 @@
   }
 
   /* ---------------------------------------------------------
-     CROP IMAGE
+     CROP IMAGE — COMPLETE WORKING BLOCK
   --------------------------------------------------------- */
 
+  function cleanupCrop() {
+    if (cropURL) {
+      URL.revokeObjectURL(cropURL);
+      cropURL = "";
+    }
 
-function updateCrop(dialog) {
-  if (!cropImage || !cropImage.naturalWidth || !cropImage.naturalHeight) {
-    return;
+    cropImage = null;
+    cropZoom = 1;
+    cropX = 0;
+    cropY = 0;
+    cropRatio = "original";
+    drag = null;
   }
 
-  const viewport = dialog.querySelector("[data-crop-window]");
-  if (!viewport) return;
-
-  const ratio = cropRatio === "original"
-    ? cropImage.naturalWidth / cropImage.naturalHeight
-    : Number(cropRatio);
-
-  if (!Number.isFinite(ratio) || ratio <= 0) return;
-
-  const maxWidth = Math.max(180, Math.min(420, innerWidth - 48));
-  const maxHeight = Math.max(220, Math.min(520, innerHeight - 300));
-
-  let width = maxWidth;
-  let height = width / ratio;
-
-  if (height > maxHeight) {
-    height = maxHeight;
-    width = height * ratio;
-  }
-
-  viewport.style.width = `${width}px`;
-  viewport.style.height = `${height}px`;
-
-  const rect = viewport.getBoundingClientRect();
-
-  if (!rect.width || !rect.height) return;
-
-  const scale = Math.max(
-    rect.width / cropImage.naturalWidth,
-    rect.height / cropImage.naturalHeight
-  ) * cropZoom;
-
-  const renderedWidth = cropImage.naturalWidth * scale;
-  const renderedHeight = cropImage.naturalHeight * scale;
-
-  const maxX = Math.max(0, (renderedWidth - rect.width) / 2);
-  const maxY = Math.max(0, (renderedHeight - rect.height) / 2);
-
-  cropX = Math.max(-maxX, Math.min(maxX, cropX));
-  cropY = Math.max(-maxY, Math.min(maxY, cropY));
-
-  const image = dialog.querySelector("[data-crop-image]");
-  if (!image) return;
-
-  image.style.width = `${renderedWidth}px`;
-  image.style.height = `${renderedHeight}px`;
-  image.style.left = `calc(50% + ${cropX}px)`;
-  image.style.top = `calc(50% + ${cropY}px)`;
-  image.style.transform = "translate(-50%, -50%)";
-
-  dialog.dataset.cropScale = String(scale);
-}
-
-
-function createCroppedFile(file, dialog) {
-  return new Promise((resolve, reject) => {
-    if (!cropImage || !cropImage.naturalWidth || !cropImage.naturalHeight) {
-      reject(new Error("फोटो तयार छैन।"));
+  function updateCrop(dialog) {
+    if (
+      !cropImage ||
+      !cropImage.naturalWidth ||
+      !cropImage.naturalHeight ||
+      !dialog?.isConnected
+    ) {
       return;
     }
 
     const viewport = dialog.querySelector("[data-crop-window]");
-    if (!viewport) {
-      reject(new Error("Crop क्षेत्र भेटिएन।"));
-      return;
+    const image = dialog.querySelector("[data-crop-image]");
+
+    if (!viewport || !image) return;
+
+    const ratio = cropRatio === "original"
+      ? cropImage.naturalWidth / cropImage.naturalHeight
+      : Number(cropRatio);
+
+    if (!Number.isFinite(ratio) || ratio <= 0) return;
+
+    const maxWidth = Math.max(
+      1,
+      Math.min(420, global.innerWidth - 48)
+    );
+
+    const maxHeight = Math.max(
+      160,
+      Math.min(520, global.innerHeight - 300)
+    );
+
+    let width = maxWidth;
+    let height = width / ratio;
+
+    if (height > maxHeight) {
+      height = maxHeight;
+      width = height * ratio;
     }
+
+    viewport.style.width = `${width}px`;
+    viewport.style.height = `${height}px`;
 
     const rect = viewport.getBoundingClientRect();
-    const scale = Number(dialog.dataset.cropScale);
 
-    if (!scale || !rect.width || !rect.height) {
-      reject(new Error("Crop क्षेत्र तयार छैन।"));
-      return;
-    }
+    if (!rect.width || !rect.height) return;
 
-    const sw = rect.width / scale;
-    const sh = rect.height / scale;
+    const scale = Math.max(
+      rect.width / cropImage.naturalWidth,
+      rect.height / cropImage.naturalHeight
+    ) * cropZoom;
 
-    const sx = Math.max(
+    const renderedWidth = cropImage.naturalWidth * scale;
+    const renderedHeight = cropImage.naturalHeight * scale;
+
+    const maxX = Math.max(
       0,
-      Math.min(
-        cropImage.naturalWidth - sw,
-        (cropImage.naturalWidth - sw) / 2 - cropX / scale
-      )
+      (renderedWidth - rect.width) / 2
     );
 
-    const sy = Math.max(
+    const maxY = Math.max(
       0,
-      Math.min(
-        cropImage.naturalHeight - sh,
-        (cropImage.naturalHeight - sh) / 2 - cropY / scale
-      )
+      (renderedHeight - rect.height) / 2
     );
 
-    const outputWidth = 1200;
-    const outputHeight = Math.max(
-      1,
-      Math.round(outputWidth * rect.height / rect.width)
-    );
+    cropX = Math.max(-maxX, Math.min(maxX, cropX));
+    cropY = Math.max(-maxY, Math.min(maxY, cropY));
 
-    const canvas = document.createElement("canvas");
-    canvas.width = outputWidth;
-    canvas.height = outputHeight;
+    image.style.width = `${renderedWidth}px`;
+    image.style.height = `${renderedHeight}px`;
+    image.style.left = `calc(50% + ${cropX}px)`;
+    image.style.top = `calc(50% + ${cropY}px)`;
+    image.style.transform = "translate(-50%, -50%)";
 
-    const context = canvas.getContext("2d");
+    dialog.dataset.cropScale = String(scale);
+  }
 
-    if (!context) {
-      reject(new Error("Photo editor उपलब्ध छैन।"));
-      return;
-    }
-
-    try {
-      context.drawImage(
-        cropImage,
-        sx,
-        sy,
-        sw,
-        sh,
-        0,
-        0,
-        outputWidth,
-        outputHeight
-      );
-    } catch (error) {
-      reject(error);
-      return;
-    }
-
-    const type = file.type === "image/png"
-      ? "image/png"
-      : file.type === "image/webp"
-        ? "image/webp"
-        : "image/jpeg";
-
-    canvas.toBlob(blob => {
-      if (!blob) {
-        reject(new Error("फोटो तयार गर्न सकिएन।"));
+  function createCroppedFile(file, dialog) {
+    return new Promise((resolve, reject) => {
+      if (
+        !cropImage ||
+        !cropImage.naturalWidth ||
+        !cropImage.naturalHeight
+      ) {
+        reject(new Error("फोटो तयार छैन।"));
         return;
       }
 
-      const extension = type.split("/")[1].replace("jpeg", "jpg");
+      const viewport = dialog.querySelector("[data-crop-window]");
+
+      if (!viewport) {
+        reject(new Error("Crop क्षेत्र भेटिएन।"));
+        return;
+      }
+
+      const rect = viewport.getBoundingClientRect();
+      const scale = Number(dialog.dataset.cropScale);
+
+      if (!scale || !rect.width || !rect.height) {
+        reject(new Error("Crop क्षेत्र तयार छैन।"));
+        return;
+      }
+
+      const sourceWidth = rect.width / scale;
+      const sourceHeight = rect.height / scale;
+
+      const sx = Math.max(
+        0,
+        Math.min(
+          cropImage.naturalWidth - sourceWidth,
+          (cropImage.naturalWidth - sourceWidth) / 2 -
+            cropX / scale
+        )
+      );
+
+      const sy = Math.max(
+        0,
+        Math.min(
+          cropImage.naturalHeight - sourceHeight,
+          (cropImage.naturalHeight - sourceHeight) / 2 -
+            cropY / scale
+        )
+      );
+
+      const outputWidth = 1200;
+      const outputHeight = Math.max(
+        1,
+        Math.round(
+          outputWidth * rect.height / rect.width
+        )
+      );
+
+      const canvas = document.createElement("canvas");
+
+      canvas.width = outputWidth;
+      canvas.height = outputHeight;
+
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        reject(new Error("Photo editor उपलब्ध छैन।"));
+        return;
+      }
 
       try {
-        resolve(new File(
-          [blob],
-          `saino-post-${Date.now()}.${extension}`,
-          {
-            type,
-            lastModified: Date.now()
-          }
-        ));
+        context.drawImage(
+          cropImage,
+          sx,
+          sy,
+          sourceWidth,
+          sourceHeight,
+          0,
+          0,
+          outputWidth,
+          outputHeight
+        );
       } catch (error) {
         reject(error);
+        return;
       }
-    }, type, 0.92);
-  });
-}
+
+      const requestedType = [
+        "image/png",
+        "image/webp"
+      ].includes(file.type)
+        ? file.type
+        : "image/jpeg";
+
+      canvas.toBlob(blob => {
+        if (!blob && requestedType === "image/webp") {
+          canvas.toBlob(fallbackBlob => {
+            finishBlob(fallbackBlob, "image/jpeg");
+          }, "image/jpeg", 0.92);
+
+          return;
+        }
+
+        finishBlob(blob, requestedType);
+      }, requestedType, 0.92);
+
+      function finishBlob(blob, fallbackType) {
+        if (!blob) {
+          reject(new Error("फोटो तयार गर्न सकिएन।"));
+          return;
+        }
+
+        const type = blob.type || fallbackType;
+
+        const extension = {
+          "image/jpeg": "jpg",
+          "image/png": "png",
+          "image/webp": "webp"
+        }[type] || "jpg";
+
+        try {
+          resolve(new File(
+            [blob],
+            `saino-post-${Date.now()}.${extension}`,
+            {
+              type,
+              lastModified: Date.now()
+            }
+          ));
+        } catch (error) {
+          reject(error);
+        }
+      }
+    });
+  }
+
+  function openCrop(file) {
+    if (!file) return;
+
+    cleanupCrop();
+
+    /*
+     * Animated GIF लाई Canvas मा बदल्दा Animation हराउन सक्छ।
+     * त्यसैले GIF लाई मूल रूपमा Upload का लागि राखिन्छ।
+     */
+    if (file.type === "image/gif") {
+      selectedFile = file;
+      showPreview();
+
+      toast(
+        t(
+          "Animated GIF is ready to upload.",
+          "GIF फोटो अपलोडका लागि तयार भयो।"
+        )
+      );
+
+      return;
+    }
+
+    cropZoom = 1;
+    cropX = 0;
+    cropY = 0;
+    cropRatio = "original";
+
+    const dialog = openDialog(
+      t("Adjust photo", "फोटो मिलाउनुहोस्"),
+
+      `
+        <div class="saino-crop-stage">
+
+          <div
+            class="saino-crop-window"
+            data-crop-window
+          >
+            <img
+              data-crop-image
+              alt="${t("Crop photo", "फोटो Crop गर्नुहोस्")}"
+              draggable="false"
+            >
+          </div>
+
+        </div>
+
+        <div class="saino-crop-controls">
+
+          <label>
+            ${t("Crop ratio", "फोटोको अनुपात")}
+
+            <select data-crop-ratio>
+              <option value="original">
+                ${t("Original", "मूल अनुपात")}
+              </option>
+
+              <option value="1">
+                1 : 1
+              </option>
+
+              <option value="0.8">
+                4 : 5
+              </option>
+
+              <option value="1.7777778">
+                16 : 9
+              </option>
+            </select>
+          </label>
+
+          <label>
+            ${t("Zoom", "जुम")}
+
+            <input
+              type="range"
+              data-crop-zoom
+              min="1"
+              max="3"
+              step="0.05"
+              value="1"
+            >
+          </label>
+
+          <p>
+            ${t(
+              "Drag the photo to adjust its position.",
+              "फोटो तानेर आफ्नो चाहनाअनुसार मिलाउनुहोस्।"
+            )}
+          </p>
+
+        </div>
+      `,
+
+      `
+        <button
+          type="button"
+          class="secondary"
+          data-crop-cancel
+        >
+          ${t("Cancel", "रद्द गर्नुहोस्")}
+        </button>
+
+        <button
+          type="button"
+          data-crop-save
+        >
+          ${t("Use photo", "फोटो राख्नुहोस्")}
+        </button>
+      `
+    );
+
+    const viewport = dialog.querySelector("[data-crop-window]");
+    const image = dialog.querySelector("[data-crop-image]");
+    const ratioSelect = dialog.querySelector("[data-crop-ratio]");
+    const zoomInput = dialog.querySelector("[data-crop-zoom]");
+    const saveButton = dialog.querySelector("[data-crop-save]");
+
+    if (
+      !viewport ||
+      !image ||
+      !ratioSelect ||
+      !zoomInput ||
+      !saveButton
+    ) {
+      closeDialog();
+      cleanupCrop();
+
+      toast(
+        t("Photo editor could not open.", "फोटो Crop खोल्न सकिएन।"),
+        true
+      );
+
+      return;
+    }
+
+    cropImage = image;
+    cropURL = URL.createObjectURL(file);
+
+    image.onload = () => {
+      if (!dialog.isConnected) return;
+
+      updateCrop(dialog);
+    };
+
+    image.onerror = () => {
+      closeDialog();
+      cleanupCrop();
+
+      toast(
+        t("Could not read this photo.", "यो फोटो पढ्न सकिएन।"),
+        true
+      );
+    };
+
+    image.src = cropURL;
+
+    ratioSelect.addEventListener("change", () => {
+      cropRatio = ratioSelect.value;
+      cropX = 0;
+      cropY = 0;
+      updateCrop(dialog);
+    });
+
+    zoomInput.addEventListener("input", () => {
+      cropZoom = Number(zoomInput.value) || 1;
+      updateCrop(dialog);
+    });
+
+    viewport.addEventListener("pointerdown", event => {
+      if (!cropImage?.naturalWidth) return;
+
+      event.preventDefault();
+
+      drag = {
+        x: event.clientX,
+        y: event.clientY,
+        startX: cropX,
+        startY: cropY
+      };
+
+      viewport.setPointerCapture?.(event.pointerId);
+    });
+
+    viewport.addEventListener("pointermove", event => {
+      if (!drag) return;
+
+      event.preventDefault();
+
+      cropX = drag.startX + (event.clientX - drag.x);
+      cropY = drag.startY + (event.clientY - drag.y);
+
+      updateCrop(dialog);
+    });
+
+    const stopDrag = () => {
+      drag = null;
+    };
+
+    viewport.addEventListener("pointerup", stopDrag);
+    viewport.addEventListener("pointercancel", stopDrag);
+    viewport.addEventListener("lostpointercapture", stopDrag);
+
+    dialog.querySelector(
+      "[data-crop-cancel]"
+    ).addEventListener("click", () => {
+      closeDialog();
+      cleanupCrop();
+    });
+
+    dialog.querySelector(
+      "[data-dialog-close]"
+    ).addEventListener("click", cleanupCrop);
+
+    dialog.addEventListener("cancel", cleanupCrop);
+
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog) {
+        cleanupCrop();
+      }
+    });
+
+    saveButton.addEventListener("click", async () => {
+      if (!cropImage?.naturalWidth) {
+        toast(
+          t("Photo is still loading.", "फोटो लोड हुँदैछ।"),
+          true
+        );
+        return;
+      }
+
+      saveButton.disabled = true;
+
+      try {
+        const croppedFile = await createCroppedFile(
+          file,
+          dialog
+        );
+
+        selectedFile = croppedFile;
+
+        closeDialog();
+        cleanupCrop();
+
+        showPreview();
+
+        toast(
+          t("Photo is ready.", "फोटो तयार भयो।")
+        );
+
+      } catch (error) {
+        toast(
+          error?.message ||
+          t("Could not crop photo.", "फोटो Crop गर्न सकिएन।"),
+          true
+        );
+
+        saveButton.disabled = false;
+      }
+    });
+  }
 
 
   /* ---------------------------------------------------------
