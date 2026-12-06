@@ -181,7 +181,6 @@
 
   /* -------------------------------------------------------
      PUBLIC PROFILE ROUTING
-     Public Profile UI is added in the next implementation step.
   ------------------------------------------------------- */
 
   function openPublicProfile(userId, options = {}) {
@@ -223,6 +222,10 @@
     global.SainoPublicProfileUI?.close?.();
   }
 
+  function closeOwnProfile() {
+    global.SainoProfileUI?.close?.();
+  }
+
   /* -------------------------------------------------------
      MAIN TAB NAVIGATION
   ------------------------------------------------------- */
@@ -231,7 +234,13 @@
     const host = app();
     if (!host) return;
 
+    // Close both profile layers before opening another main tab.
+    // Keep the own-profile view open when Profile itself is selected.
     closePublicProfile();
+
+    if (id !== "profile") {
+      closeOwnProfile();
+    }
 
     if (id === "chats") {
       global.SainoFriends?.close?.();
