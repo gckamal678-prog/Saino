@@ -1,6 +1,6 @@
 /* =========================================================
    SAINO — STYLE PROFILE UI
-   UI ONLY — Existing Profile HTML and JS preserved
+   View Mode profile details + separate Edit Mode flow
    ========================================================= */
 
 .saino-profile-open {
@@ -50,7 +50,7 @@
   min-height: 68px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding: 13px 20px;
   border-bottom: 1px solid var(--saino-border);
   background: var(--saino-surface);
@@ -70,6 +70,19 @@
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 2px;
+}
+
+.saino-profile-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.saino-profile-action-compact {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
 }
 
 /* Close button */
@@ -98,16 +111,17 @@
   transform: scale(0.92);
 }
 
-/* Tabs */
+/* Edit mode section selector tabs */
 
 .saino-profile-tabs {
   display: flex;
   flex: 0 0 auto;
   gap: 7px;
   overflow-x: auto;
-  padding: 11px 18px;
+  padding: 0 0 14px;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--saino-border);
-  background: var(--saino-surface);
+  background: transparent;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -291,10 +305,10 @@
   transform: scale(1.08);
 }
 
-/* Identity */
+/* Identity (Name & Gmail) */
 
 .saino-profile-identity {
-  margin: 0 0 22px 5px;
+  margin: 0 0 18px 5px;
 }
 
 .saino-profile-identity h3 {
@@ -306,12 +320,109 @@
   overflow-wrap: anywhere;
 }
 
-.saino-profile-identity p {
+.saino-profile-identity .saino-profile-email {
   margin: 3px 0 0;
   color: var(--saino-text-muted);
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+/* Read-only details below Gmail (View Mode) */
+
+.saino-profile-details-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.saino-profile-detail-card {
+  padding: 14px 16px;
+  border: 1px solid var(--saino-border);
+  border-radius: 14px;
+  background: var(--saino-surface-muted);
+}
+
+.saino-profile-detail-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--saino-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.saino-profile-privacy-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary-dark);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.saino-profile-detail-value p {
+  margin: 0;
+  color: var(--saino-text);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.saino-profile-detail-value .saino-profile-muted-value {
+  color: var(--saino-text-muted);
+  font-size: 13px;
+}
+
+.saino-profile-detail-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.saino-profile-entry-item + .saino-profile-entry-item {
+  padding-top: 10px;
+  border-top: 1px solid var(--saino-border);
+}
+
+.saino-profile-entry-title {
+  color: var(--saino-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.saino-profile-entry-sub {
+  margin-top: 2px;
+  color: var(--saino-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.saino-profile-entry-desc {
+  margin-top: 6px !important;
+  font-size: 13px !important;
+}
+
+/* Edit Mode stack & cards */
+
+.saino-profile-edit-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.saino-profile-edit-card {
+  padding: 16px;
+  border: 1px solid var(--saino-border);
+  border-radius: 15px;
+  background: var(--saino-surface-muted);
 }
 
 /* Forms */
@@ -341,7 +452,7 @@
   border: 1px solid var(--saino-border);
   border-radius: 10px;
   outline: none;
-  background: var(--saino-surface-muted);
+  background: var(--saino-surface);
   color: var(--saino-text);
   font-family: inherit;
   font-size: 13px;
@@ -455,14 +566,14 @@
 /* Section introductions */
 
 .saino-profile-section-intro {
-  margin: 0 0 18px;
+  margin: 0 0 14px;
 }
 
 .saino-profile-section-intro h3,
-.saino-experience-form h3 {
-  margin: 0 0 6px;
+.saino-experience-form h4 {
+  margin: 0 0 4px;
   color: var(--saino-text);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -470,7 +581,7 @@
   margin: 0;
   color: var(--saino-text-muted);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 /* Work and study form */
@@ -479,10 +590,10 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 17px;
+  padding: 15px;
   border: 1px solid var(--saino-border);
-  border-radius: 14px;
-  background: var(--saino-surface-muted);
+  border-radius: 13px;
+  background: var(--saino-surface);
 }
 
 /* Experience list */
@@ -491,7 +602,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .saino-experience-card {
@@ -604,9 +715,7 @@
 }
 
 [data-theme="dark"] .saino-profile-header,
-.dark .saino-profile-header,
-[data-theme="dark"] .saino-profile-tabs,
-.dark .saino-profile-tabs {
+.dark .saino-profile-header {
   background: var(--saino-surface);
 }
 
@@ -616,17 +725,8 @@
 .dark .saino-profile-form input:not([type="checkbox"]),
 .dark .saino-profile-form textarea,
 .dark .saino-profile-form select {
-  background: var(--saino-surface-muted);
-  color: var(--saino-text);
-}
-
-[data-theme="dark"] .saino-profile-form input:focus,
-[data-theme="dark"] .saino-profile-form textarea:focus,
-[data-theme="dark"] .saino-profile-form select:focus,
-.dark .saino-profile-form input:focus,
-.dark .saino-profile-form textarea:focus,
-.dark .saino-profile-form select:focus {
   background: var(--saino-surface);
+  color: var(--saino-text);
 }
 
 [data-theme="dark"] .saino-experience-card,
@@ -672,9 +772,10 @@
     font-size: 18px;
   }
 
-  .saino-profile-tabs {
-    gap: 6px;
-    padding: 10px 13px;
+  .saino-profile-action-compact {
+    min-height: 33px;
+    padding: 0 11px;
+    font-size: 11px;
   }
 
   .saino-profile-tabs button {
@@ -706,7 +807,7 @@
 
   .saino-profile-identity {
     margin-left: 3px;
-    margin-bottom: 19px;
+    margin-bottom: 16px;
   }
 
   .saino-profile-identity h3 {
