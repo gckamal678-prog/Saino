@@ -1,4 +1,3 @@
-
 /* =========================================================
    SAINO FEED UI
    Supabase Posts | Photo Crop | Edit | Delete | Pagination
@@ -74,19 +73,27 @@
 
     global.setTimeout(() => {
       item.remove();
-      if (!host.childElementCount) host.remove();
+
+      if (!host.childElementCount) {
+        host.remove();
+      }
     }, 3000);
   }
 
   function getUserId() {
     const user = auth()?.getUser?.();
-    if (user?.id) userId = String(user.id);
+
+    if (user?.id) {
+      userId = String(user.id);
+    }
+
     return userId;
   }
 
   function mediaURL(value) {
     try {
       const url = new URL(value, location.href);
+
       return ["https:", "http:"].includes(url.protocol)
         ? url.href
         : "";
@@ -97,12 +104,18 @@
 
   function date(value) {
     const d = new Date(value);
-    if (!Number.isFinite(d.getTime())) return "";
+
+    if (!Number.isFinite(d.getTime())) {
+      return "";
+    }
 
     try {
       return new Intl.DateTimeFormat(
         english() ? "en" : "ne",
-        { dateStyle: "medium", timeStyle: "short" }
+        {
+          dateStyle: "medium",
+          timeStyle: "short"
+        }
       ).format(d);
     } catch (_) {
       return d.toLocaleString();
@@ -137,11 +150,13 @@
     }
 
     toast(
-      t("Profile is unavailable.", "प्रोफाइल उपलब्ध छैन।"),
+      t(
+        "Profile is unavailable.",
+        "प्रोफाइल उपलब्ध छैन।"
+      ),
       true
     );
   }
-
 
   function closeDialog() {
     const dialog = document.querySelector(
@@ -149,7 +164,10 @@
     );
 
     if (dialog) {
-      dialog.close();
+      if (dialog.open) {
+        dialog.close();
+      }
+
       dialog.remove();
     }
 
@@ -160,10 +178,238 @@
     closeDialog();
 
     const dialog = document.createElement("dialog");
+
     dialog.className = "saino-feed-dialog";
 
+    const styles = `
+      .saino-feed-dialog {
+        box-sizing: border-box;
+        width: min(520px, calc(100% - 24px));
+        max-width: 520px;
+        max-height: 88dvh;
+        margin: auto;
+        padding: 0;
+        overflow: auto;
+        border: 1px solid var(--saino-border, #dce5df);
+        border-radius: 18px;
+        background: var(--saino-surface, #fff);
+        color: var(--saino-text, #24332e);
+        box-shadow: var(--saino-shadow, 0 18px 55px #0003);
+        font-family: inherit;
+      }
+
+      .saino-feed-dialog::backdrop {
+        background: rgb(0 0 0 / 55%);
+        backdrop-filter: blur(3px);
+      }
+
+      .saino-dialog-inner {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      .saino-dialog-heading {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 15px 17px;
+        border-bottom: 1px solid var(--saino-border);
+        background: var(--saino-surface);
+      }
+
+      .saino-dialog-heading h2 {
+        margin: 0;
+        color: var(--saino-text);
+        font-size: 17px;
+        font-weight: 750;
+      }
+
+      .saino-dialog-close {
+        display: grid;
+        width: 36px;
+        height: 36px;
+        flex: 0 0 36px;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: var(--saino-surface-muted);
+        color: var(--saino-text);
+        font-size: 24px;
+        cursor: pointer;
+      }
+
+      .saino-dialog-content {
+        min-width: 0;
+        padding: 17px;
+        color: var(--saino-text);
+      }
+
+      .saino-dialog-content p {
+        margin: 0;
+        line-height: 1.6;
+      }
+
+      .saino-dialog-content label {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 15px;
+        color: var(--saino-text);
+        font-size: 13px;
+        font-weight: 650;
+      }
+
+      .saino-dialog-content textarea,
+      .saino-dialog-content select,
+      .saino-dialog-content input {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        min-height: 42px;
+        padding: 10px 12px;
+        border: 1px solid var(--saino-border);
+        border-radius: 10px;
+        outline: none;
+        background: var(--saino-surface-muted);
+        color: var(--saino-text);
+        font: inherit;
+      }
+
+      .saino-dialog-content textarea {
+        min-height: 110px;
+        resize: vertical;
+      }
+
+      .saino-dialog-content input[type="range"] {
+        padding: 0;
+        accent-color: var(--saino-primary);
+      }
+
+      .saino-dialog-actions {
+        position: sticky;
+        bottom: 0;
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 9px;
+        padding: 13px 17px;
+        border-top: 1px solid var(--saino-border);
+        background: var(--saino-surface);
+      }
+
+      .saino-dialog-actions button {
+        min-height: 42px;
+        padding: 9px 16px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--saino-primary);
+        color: #fff;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .saino-dialog-actions button.secondary {
+        border: 1px solid var(--saino-border);
+        background: var(--saino-surface-muted);
+        color: var(--saino-text);
+      }
+
+      .saino-dialog-actions button.danger {
+        background: var(--saino-danger, #d94343);
+        color: #fff;
+      }
+
+      .saino-dialog-actions button:disabled {
+        opacity: .55;
+        cursor: not-allowed;
+      }
+
+      .saino-crop-stage {
+        display: flex;
+        width: 100%;
+        min-height: 180px;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border-radius: 12px;
+        background: #171b19;
+      }
+
+      .saino-crop-window {
+        position: relative;
+        flex: 0 0 auto;
+        max-width: 100%;
+        overflow: hidden;
+        border: 2px solid #fff;
+        border-radius: 3px;
+        background: #171b19;
+        touch-action: none;
+        user-select: none;
+        cursor: grab;
+      }
+
+      .saino-crop-window:active {
+        cursor: grabbing;
+      }
+
+      .saino-crop-window img {
+        position: absolute;
+        display: block;
+        max-width: none;
+        max-height: none;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .saino-crop-controls {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .saino-crop-controls label {
+        margin: 0;
+      }
+
+      .saino-crop-controls p {
+        margin: 0;
+        color: var(--saino-text-muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      @media (max-width: 480px) {
+        .saino-feed-dialog {
+          width: calc(100% - 16px);
+          max-height: 92dvh;
+          border-radius: 15px;
+        }
+
+        .saino-dialog-content {
+          padding: 13px;
+        }
+
+        .saino-crop-stage {
+          min-height: 150px;
+        }
+
+        .saino-dialog-actions button {
+          flex: 1 1 auto;
+        }
+      }
+    `;
+
     dialog.innerHTML = `
-      ${dialogStyles()}
+      <style>${styles}</style>
 
       <div class="saino-dialog-inner">
 
@@ -197,7 +443,9 @@
     });
 
     dialog.addEventListener("click", event => {
-      if (event.target === dialog) closeDialog();
+      if (event.target === dialog) {
+        closeDialog();
+      }
     });
 
     dialog.querySelector(
@@ -215,6 +463,7 @@
 
       const finish = value => {
         if (settled) return;
+
         settled = true;
         closeDialog();
         resolve(value);
@@ -248,9 +497,11 @@
         "[data-confirm]"
       ).addEventListener("click", () => finish(true));
 
-      dialog.addEventListener("close", () => finish(false), {
-        once: true
-      });
+      dialog.addEventListener(
+        "close",
+        () => finish(false),
+        { once: true }
+      );
     });
   }
 
