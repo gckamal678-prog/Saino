@@ -1,4 +1,3 @@
-
 /* Saino Group Management — complete group actions */
 (function (global) {
   "use strict";
@@ -1037,16 +1036,20 @@
       return;
     }
 
-    if (
-      action === "remove" &&
-      !global.confirm(
+    if (action === "remove") {
+      const confirmed = await global.SainoDialog.confirm(
         t(
           "Remove this member from the group?",
           "यो सदस्यलाई समूहबाट हटाउने?"
-        )
-      )
-    ) {
-      return;
+        ),
+        {
+          danger: true,
+          confirmText: t("Remove", "हटाउनुहोस्"),
+          cancelText: t("Cancel", "रद्द गर्नुहोस्")
+        }
+      );
+
+      if (!confirmed) return;
     }
 
     const groupId = String(activeGroup.id);
@@ -1126,11 +1129,16 @@
       return;
     }
 
-    const confirmed = global.confirm(
+    const confirmed = await global.SainoDialog.confirm(
       t(
         `Transfer group ownership to ${target.name || "this member"}? You will become an admin.`,
         `${target.name || "यो सदस्य"} लाई Group Owner बनाउने? तपाईं Admin बन्नुहुनेछ।`
-      )
+      ),
+      {
+        danger: true,
+        confirmText: t("Transfer", "हस्तान्तरण"),
+        cancelText: t("Cancel", "रद्द गर्नुहोस्")
+      }
     );
 
     if (!confirmed) return;
@@ -1210,16 +1218,19 @@
       return;
     }
 
-    if (
-      !global.confirm(
-        t(
-          "Are you sure you want to leave this group?",
-          "के तपाईं यो समूह छोड्न चाहनुहुन्छ?"
-        )
-      )
-    ) {
-      return;
-    }
+    const confirmed = await global.SainoDialog.confirm(
+      t(
+        "Are you sure you want to leave this group?",
+        "के तपाईं यो समूह छोड्न चाहनुहुन्छ?"
+      ),
+      {
+        danger: true,
+        confirmText: t("Leave group", "समूह छोड्नुहोस्"),
+        cancelText: t("Cancel", "रद्द गर्नुहोस्")
+      }
+    );
+
+    if (!confirmed) return;
 
     const groupId = String(activeGroup.id);
     const activeConversation =
