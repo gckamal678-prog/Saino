@@ -22,7 +22,6 @@
     receipts: "message_receipts",
     preferences: "chat_preferences",
     presence: "chat_presence",
-    profiles: "profiles"
   };
 
   const BUCKET = "chat-media";
@@ -129,15 +128,21 @@
     };
   }
 
+  /*
+   * PRIVACY-AWARE PROFILE CARDS
+   *
+   * Do not read profiles directly.
+   * get_profile_cards applies profile visibility rules.
+   */
+
   async function getProfiles(client, userIds) {
     const ids = uniqueIds(userIds);
 
     if (!ids.length) return {};
 
-    const { data, error } = await client
-      .from(TABLE.profiles)
-      .select("id,name,first_name,last_name,avatar_url")
-      .in("id", ids);
+    const { data, error } = await client.rpc("get_profile_cards", {
+      p_user_ids: ids
+    });
 
     if (error) throw error;
 
@@ -441,7 +446,6 @@
         }
       }
 
-      
       const selectedRows = visibleRows.slice(0, limit);
 
       // Load sender profiles in one query for the selected message batch.
@@ -2113,77 +2117,3 @@
   });
 
 })(window);
-
-async function deleteSelected(choice) {
-  const selected = selectedRows();
-
-  if (!selected.length || actionBusy) return;
-
-  actionBusy = true;
-  updateToolbar();
-
-  try {
-    const messenger = api();
-
-    if (!messenger?.deleteMessage) {
-      throw new Error(
-        t(
-          "Message service is unavailable.",
-          "Message सेवा उपलब्ध छैन।"
-        )
-      );
-    }
-
-    if (choice === "everyone") {
-      if (selected.length !== 1) {
-        throw new Error(
-          t(
-            "Delete for everyone is available for one message at a time.",
-            "सबैका लागि एकपटकमा एउटा सन्देश मात्र हटाउन मिल्छ।"
-          )
-        );
-      }
-
-      const result = await messenger.deleteMessage(
-        rowId(selected[0]),
-        true
-      );
-
-      if (!result?.ok) {
-        throw new Error(
-          result?.message ||
-          t("Could not delete message.", "सन्देश हटाउन सकिएन।")
-        );
-      }
-
-    } else {
-      for (const row of selected) {
-        const result = await messenger.deleteMessage(
-          rowId(row),
-          false
-        );
-
-        if (!result?.ok) {
-          throw new Error(
-            result?.message ||
-            t("Could not delete message.", "सन्देश हटाउन सकिएन।")
-          );
-        }
-      }
-    }
-
-    clearSelection();
-
-    await global.SainoApp?.refreshMessages?.();
-
-  } catch (error) {
-    notify(
-      error?.message ||
-      t("Could not delete message.", "सन्देश हटाउन सकिएन।")
-    );
-
-  } finally {
-    actionBusy = false;
-    updateToolbar();
-  }
-}
