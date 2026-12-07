@@ -1132,16 +1132,26 @@
     const story = group?.stories.find(item => item.id === storyId);
     if (!story || group.user.id !== userId()) return;
 
-    const caption = global.prompt(
+    const caption = await global.SainoDialog.prompt(
       tr("नयाँ Caption लेख्नुहोस्:", "Enter a new caption:"),
-      story.caption || ""
+      {
+        defaultValue: story.caption || "",
+        placeholder: tr("Caption लेख्नुहोस्...", "Enter caption..."),
+        confirmText: tr("Save", "सुरक्षित गर्नुहोस्"),
+        cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+      }
     );
+
     if (caption === null) return;
 
     try {
-      const result = await api().updateStory(storyId, { caption: caption.trim() });
+      const result = await api().updateStory(storyId, {
+        caption: caption.trim()
+      });
+
       resultData(result);
       story.caption = caption.trim();
+
       notify(T.edited(), "success");
       await showStory();
     } catch (error) {
@@ -1150,13 +1160,24 @@
   }
 
   async function deleteStory(storyId) {
-    if (!global.confirm(T.confirmDelete())) return;
+    const confirmed = await global.SainoDialog.confirm(
+      T.confirmDelete(),
+      {
+        danger: true,
+        confirmText: tr("Delete", "मेटाउनुहोस्"),
+        cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+      }
+    );
+
+    if (!confirmed) return;
 
     try {
       const result = await api().deleteStory(storyId);
+
       resultData(result);
       closeViewer();
       notify(T.deleted(), "success");
+
       await loadStories();
     } catch (error) {
       console.error("Story delete:", error);
