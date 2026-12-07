@@ -1978,22 +1978,29 @@
 
     if (action === "logout") {
       if (busy) return;
-const confirmed = await global.SainoDialog.confirm(
-  tr(
-    "This will sign out your account from all devices. Continue?",
-    "यसले तपाईंको खाता सबै डिभाइसबाट लगआउट गर्नेछ। अगाडि बढ्ने?"
-  ),
-  {
-    danger: true,
-    confirmText: tr("Log out everywhere", "सबैबाट लगआउट"),
-    cancelText: tr("Cancel", "रद्द गर्नुहोस्")
-  }
-);
 
-if (!confirmed) return;
+      const confirmed = await global.SainoDialog.confirm(
+        tr(
+          "Are you sure you want to log out?",
+          "के तपाईं लगआउट गर्न निश्चित हुनुहुन्छ?"
+        ),
+        {
+          danger: true,
+          confirmText: tr("Log out", "लगआउट"),
+          cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+        }
+      );
+
+      if (!confirmed) return;
 
       if (!auth()?.signOut) {
-        notify(tr("Sign-out service is unavailable.", "लगआउट सेवा उपलब्ध छैन।"), "error");
+        notify(
+          tr(
+            "Sign-out service is unavailable.",
+            "लगआउट सेवा उपलब्ध छैन।"
+          ),
+          "error"
+        );
         return;
       }
 
@@ -2004,20 +2011,36 @@ if (!confirmed) return;
         await auth().signOut();
         close();
       } catch (error) {
-        notify(error.message || tr("Could not log out.", "लगआउट हुन सकेन।"), "error");
+        notify(
+          error.message || tr(
+            "Could not log out.",
+            "लगआउट हुन सकेन।"
+          ),
+          "error"
+        );
       } finally {
         busy = false;
       }
+
       return;
     }
 
     if (action === "logout-everywhere") {
       if (busy) return;
 
-      if (!global.confirm(tr(
-        "This will sign out your account from all devices. Continue?",
-        "यसले तपाईंको खाता सबै डिभाइसबाट लगआउट गर्नेछ। अगाडि बढ्ने?"
-      ))) return;
+      const confirmed = await global.SainoDialog.confirm(
+        tr(
+          "This will sign out your account from all devices. Continue?",
+          "यसले तपाईंको खाता सबै डिभाइसबाट लगआउट गर्नेछ। अगाडि बढ्ने?"
+        ),
+        {
+          danger: true,
+          confirmText: tr("Log out everywhere", "सबैबाट लगआउट"),
+          cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+        }
+      );
+
+      if (!confirmed) return;
 
       if (!auth()?.signOutEverywhere) {
         notify(
