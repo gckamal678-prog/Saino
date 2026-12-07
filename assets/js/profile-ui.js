@@ -1298,9 +1298,16 @@
     if (action === "delete-experience") {
       const id = actionButton.dataset.id || "";
 
-      if (!global.confirm(
-        tr("Delete this detail?", "यो विवरण हटाउने हो?")
-      )) return;
+      const confirmed = await global.SainoDialog.confirm(
+  tr("Delete this detail?", "यो विवरण हटाउने हो?"),
+  {
+    danger: true,
+    confirmText: tr("Delete", "हटाउनुहोस्"),
+    cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+  }
+);
+
+if (!confirmed) return;
 
       actionButton.disabled = true;
 
