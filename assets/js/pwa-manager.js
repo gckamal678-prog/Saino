@@ -350,10 +350,15 @@
       "To install Saino, open your browser menu and choose 'Install app' or 'Add to Home screen'."
     );
 
+    if (typeof global.SainoDialog?.alert === "function") {
+      global.SainoDialog.alert(message, {
+        confirmText: text("ठीक छ", "OK")
+      });
+      return;
+    }
+
     if (typeof global.SainoApp?.showToast === "function") {
       global.SainoApp.showToast(message, "info");
-    } else {
-      global.alert(message);
     }
   }
 
