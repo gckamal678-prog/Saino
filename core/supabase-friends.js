@@ -2,8 +2,8 @@
 "use strict";
 
 /*
- * MERO SANSAR — SUPABASE FRIENDS
- * Version: 2.4.0
+ * SAINO — SUPABASE FRIENDS
+ * Version: 2.5.0
  *
  * Friends, requests, follows, blocks, suggestions
  * and relationship states.
@@ -15,7 +15,6 @@
   if (global.KSKSupabaseFriends) return;
 
   const TABLE = {
-    profiles: "profiles",
     requests: "friend_requests",
     friendships: "friendships",
     follows: "user_follows",
@@ -114,9 +113,13 @@
     return String(value || "")
       .trim()
       .replace(/\s+/g, " ")
-      .slice(0, 60)
-      .replace(/[\\%_]/g, "\\$&");
+      .slice(0, 60);
   }
+
+  /*
+   * PRIVACY-AWARE PROFILE CARDS
+   * Never read another user's profile directly.
+   */
 
   async function profilesByIds(c, ids) {
     const unique = [...new Set(
@@ -125,10 +128,9 @@
 
     if (!unique.length) return [];
 
-    const { data, error } = await c
-      .from(TABLE.profiles)
-      .select("id,name,first_name,last_name,avatar_url")
-      .in("id", unique);
+    const { data, error } = await c.rpc("get_profile_cards", {
+      p_user_ids: unique
+    });
 
     if (error) throw error;
 
@@ -137,7 +139,7 @@
       userId: p.id,
       name: p.name ||
         [p.first_name, p.last_name].filter(Boolean).join(" ") ||
-        "Mero Sansar User",
+        "Saino User",
       avatarUrl: p.avatar_url || null
     }));
   }
@@ -149,78 +151,35 @@
   async function searchUsers(searchText, options = {}) {
     const term = cleanTerm(searchText);
 
-    if (term.replace(/\\/g, "").length < 2) {
+    if (term.length < 2) {
       return fail("SEARCH_TOO_SHORT", "कम्तीमा २ अक्षर लेख्नुहोस्।");
     }
 
     const session = await ready();
     if (!session.ok) return session;
 
-    const { client: c, userId } = session.data;
+    const { client: c } = session.data;
     const limit = Math.min(20, Math.max(1, Number(options.limit) || 20));
 
     try {
-      const pattern = `%${term}%`;
-
-      const searches = [
-        c.from(TABLE.profiles)
-          .select("id,name,first_name,last_name,avatar_url")
-          .ilike("name", pattern)
-          .neq("id", userId)
-          .limit(limit),
-
-        c.from(TABLE.profiles)
-          .select("id,name,first_name,last_name,avatar_url")
-          .ilike("first_name", pattern)
-          .neq("id", userId)
-          .limit(limit),
-
-        c.from(TABLE.profiles)
-          .select("id,name,first_name,last_name,avatar_url")
-          .ilike("last_name", pattern)
-          .neq("id", userId)
-          .limit(limit)
-      ];
-
-      const words = term.split(" ");
-
-      if (words.length >= 2) {
-        searches.push(
-          c.from(TABLE.profiles)
-            .select("id,name,first_name,last_name,avatar_url")
-            .ilike("first_name", `%${words[0]}%`)
-            .ilike("last_name", `%${words.slice(1).join(" ")}%`)
-            .neq("id", userId)
-            .limit(limit)
-        );
-      }
-
-      const responses = await Promise.all(searches);
-      const failed = responses.find(x => x.error);
-
-      if (failed) throw failed.error;
-
-      const map = new Map();
-
-      responses.forEach(response => {
-        (response.data || []).forEach(profile => {
-          if (normalizeId(profile.id)) {
-            map.set(profile.id, profile);
-          }
-        });
+      const { data, error } = await c.rpc("search_profile_cards", {
+        p_search_term: term,
+        p_limit: limit
       });
 
-      const users = [...map.values()]
+      if (error) throw error;
+
+      const users = (data || [])
+        .filter(p => normalizeId(p.id))
         .map(p => ({
           id: p.id,
           userId: p.id,
           name: p.name ||
             [p.first_name, p.last_name].filter(Boolean).join(" ") ||
-            "Mero Sansar User",
+            "Saino User",
           avatarUrl: p.avatar_url || null
         }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .slice(0, limit);
+        .sort((a, b) => a.name.localeCompare(b.name));
 
       return result(true, "USERS_SEARCHED", users);
     } catch (error) {
@@ -332,7 +291,6 @@
 
   /* =======================================================
      SUGGESTED USERS
-     Uses privacy-aware Supabase RPC.
   ======================================================= */
 
   async function getSuggestedUsers(limit = 8) {
@@ -731,7 +689,7 @@
       if (!data?.length) return fail("BLOCK_NOT_FOUND", "Block सूचीमा भेटिएन।");
 
       notify("USER_UNBLOCKED");
-      return result(true, "USER_UNBLOCKED");
+      return result(true, "USER_UNBLOCKED", data);
     } catch (error) {
       return handleError(error);
     }
