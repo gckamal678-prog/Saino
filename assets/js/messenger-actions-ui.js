@@ -31,7 +31,12 @@
   const t = (en, ne) => english() ? en : ne;
 
   function notify(message) {
-    global.alert(message);
+    if (typeof global.SainoDialog?.alert === "function") {
+      void global.SainoDialog.alert(String(message ?? ""));
+      return;
+    }
+
+    console.warn("Saino dialog unavailable:", message);
   }
 
   function getHost() {
@@ -556,9 +561,14 @@
       return;
     }
 
-    const value = global.prompt(
+    const value = await global.SainoDialog.prompt(
       t("Edit message", "सन्देश सम्पादन गर्नुहोस्"),
-      message.text || ""
+      {
+        defaultValue: message.text || "",
+        placeholder: t("Enter message", "सन्देश लेख्नुहोस्"),
+        confirmText: t("Save", "सुरक्षित गर्नुहोस्"),
+        cancelText: t("Cancel", "रद्द गर्नुहोस्")
+      }
     );
 
     if (value === null) return;
@@ -608,10 +618,15 @@
       `${index + 1}. ${item.title || item.name || "Chat"}`
     ).join("\n");
 
-    const answer = global.prompt(
+    const answer = await global.SainoDialog.prompt(
       t("Forward to which chat?\n", "कुन च्याटमा पठाउने?\n") +
       choices +
-      t("\nEnter number:", "\nनम्बर लेख्नुहोस्:")
+      t("\nEnter number:", "\nनम्बर लेख्नुहोस्:"),
+      {
+        placeholder: t("Enter chat number", "च्याटको नम्बर लेख्नुहोस्"),
+        confirmText: t("Forward", "फर्वार्ड गर्नुहोस्"),
+        cancelText: t("Cancel", "रद्द गर्नुहोस्")
+      }
     );
 
     if (answer === null) return;
