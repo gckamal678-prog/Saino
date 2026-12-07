@@ -1121,10 +1121,19 @@ if (!api?.deleteComment) {
   );
 }
 
-if (!global.confirm(tr(
-  "Delete this comment?",
-  "यो टिप्पणी मेटाउने हो?"
-))) {
+const confirmed = await global.SainoDialog.confirm(
+  tr(
+    "Delete this comment?",
+    "यो टिप्पणी मेटाउने हो?"
+  ),
+  {
+    danger: true,
+    confirmText: tr("Delete", "मेटाउनुहोस्"),
+    cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+  }
+);
+
+if (!confirmed) {
   return;
 }
 
