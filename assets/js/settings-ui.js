@@ -1978,11 +1978,19 @@
 
     if (action === "logout") {
       if (busy) return;
+const confirmed = await global.SainoDialog.confirm(
+  tr(
+    "This will sign out your account from all devices. Continue?",
+    "यसले तपाईंको खाता सबै डिभाइसबाट लगआउट गर्नेछ। अगाडि बढ्ने?"
+  ),
+  {
+    danger: true,
+    confirmText: tr("Log out everywhere", "सबैबाट लगआउट"),
+    cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+  }
+);
 
-      if (!global.confirm(tr(
-        "Are you sure you want to log out?",
-        "के तपाईं लगआउट गर्न निश्चित हुनुहुन्छ?"
-      ))) return;
+if (!confirmed) return;
 
       if (!auth()?.signOut) {
         notify(tr("Sign-out service is unavailable.", "लगआउट सेवा उपलब्ध छैन।"), "error");
