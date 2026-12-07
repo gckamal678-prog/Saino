@@ -2,15 +2,15 @@
 "use strict";
 
 /*
- * MERO SANSAR — SUPABASE PROFILE ADAPTER
+ * SAINO — SUPABASE PROFILE ADAPTER
  *
+ * Responsibilities:
  * - Load own profile
- * - Load another user's public profile by ID
+ * - Load another user's privacy-filtered profile through RPC
  * - Update own profile only
- * - Manage private birthday settings through secure RPC
- * - Read another user's permitted birthday through secure RPC
- * - Manage work and study experiences with RLS
- * - Normalize Supabase profile rows
+ * - Manage birthday settings through secure RPC
+ * - Read permitted birthday through secure RPC
+ * - Manage work/study experiences through RLS
  */
 
 (function (global) {
@@ -56,10 +56,7 @@
     "only_me"
   ];
 
-  const EXPERIENCE_TYPES = [
-    "work",
-    "study"
-  ];
+  const EXPERIENCE_TYPES = ["work", "study"];
 
   const EXPERIENCE_VISIBILITIES = [
     "public",
@@ -75,26 +72,20 @@
     const auth = getAuth();
 
     if (!auth) {
-      throw new Error(
-        "Supabase Authentication सेवा उपलब्ध छैन।"
-      );
+      throw new Error("Supabase Authentication सेवा उपलब्ध छैन।");
     }
 
     const initialized = await auth.initialize();
 
     if (!initialized || !auth.isAuthenticated()) {
-      throw new Error(
-        "यो काम गर्न पहिले आफ्नो खातामा लगइन गर्नुहोस्।"
-      );
+      throw new Error("यो काम गर्न पहिले आफ्नो खातामा लगइन गर्नुहोस्।");
     }
 
     const client = auth.getClient();
     const user = auth.getUser();
 
     if (!client || !user?.id) {
-      throw new Error(
-        "प्रयोगकर्ता विवरण प्राप्त भएन।"
-      );
+      throw new Error("प्रयोगकर्ता विवरण प्राप्त भएन।");
     }
 
     return { client, user };
@@ -106,23 +97,16 @@
     return {
       id: row.id || "",
       userId: row.id || "",
-
       name: row.name || "",
-
       firstName: row.first_name || "",
       lastName: row.last_name || "",
-
       bio: row.bio || "",
       location: row.location || "",
-
       avatar: row.avatar_url || "",
       cover: row.cover_url || "",
-
       createdAt: row.created_at || "",
       updatedAt: row.updated_at || "",
-
-      onboardingCompleted:
-        Boolean(row.onboarding_completed)
+      onboardingCompleted: Boolean(row.onboarding_completed)
     };
   }
 
@@ -144,16 +128,12 @@
       typeof profile !== "object" ||
       Array.isArray(profile)
     ) {
-      throw new Error(
-        "प्रोफाइल विवरण सही छैन।"
-      );
+      throw new Error("प्रोफाइल विवरण सही छैन।");
     }
 
     const update = {};
 
-    if (
-      Object.prototype.hasOwnProperty.call(profile, "name")
-    ) {
+    if (Object.prototype.hasOwnProperty.call(profile, "name")) {
       update.name = cleanText(profile.name, "नाम", 60);
     }
 
@@ -189,9 +169,7 @@
       );
     }
 
-    if (
-      Object.prototype.hasOwnProperty.call(profile, "bio")
-    ) {
+    if (Object.prototype.hasOwnProperty.call(profile, "bio")) {
       update.bio = cleanText(profile.bio, "परिचय", 240);
     }
 
@@ -203,38 +181,28 @@
       );
     }
 
-    if (
-      Object.prototype.hasOwnProperty.call(profile, "avatar")
-    ) {
-      update.avatar_url =
-        String(profile.avatar || "").trim();
+    if (Object.prototype.hasOwnProperty.call(profile, "avatar")) {
+      update.avatar_url = String(profile.avatar || "").trim();
     }
 
     if (
       Object.prototype.hasOwnProperty.call(profile, "avatar_url")
     ) {
-      update.avatar_url =
-        String(profile.avatar_url || "").trim();
+      update.avatar_url = String(profile.avatar_url || "").trim();
     }
 
-    if (
-      Object.prototype.hasOwnProperty.call(profile, "cover")
-    ) {
-      update.cover_url =
-        String(profile.cover || "").trim();
+    if (Object.prototype.hasOwnProperty.call(profile, "cover")) {
+      update.cover_url = String(profile.cover || "").trim();
     }
 
     if (
       Object.prototype.hasOwnProperty.call(profile, "cover_url")
     ) {
-      update.cover_url =
-        String(profile.cover_url || "").trim();
+      update.cover_url = String(profile.cover_url || "").trim();
     }
 
     if (Object.keys(update).length === 0) {
-      throw new Error(
-        "अपडेट गर्न कुनै विवरण प्राप्त भएन।"
-      );
+      throw new Error("अपडेट गर्न कुनै विवरण प्राप्त भएन।");
     }
 
     return update;
@@ -249,9 +217,7 @@
 
     if (!date) {
       if (required) {
-        throw new Error(
-          `${fieldName} राख्नुहोस्।`
-        );
+        throw new Error(`${fieldName} राख्नुहोस्।`);
       }
 
       return null;
@@ -269,9 +235,7 @@
       Number.isNaN(parsed.getTime()) ||
       parsed.toISOString().slice(0, 10) !== date
     ) {
-      throw new Error(
-        `${fieldName} सही मिति हुनुपर्छ।`
-      );
+      throw new Error(`${fieldName} सही मिति हुनुपर्छ।`);
     }
 
     const now = new Date();
@@ -281,9 +245,7 @@
       String(now.getUTCDate()).padStart(2, "0");
 
     if (date > today) {
-      throw new Error(
-        `${fieldName} भविष्यको मिति हुन सक्दैन।`
-      );
+      throw new Error(`${fieldName} भविष्यको मिति हुन सक्दैन।`);
     }
 
     return date;
@@ -295,6 +257,9 @@
 
   /*
    * GET MY PROFILE
+   *
+   * Own profile remains a direct owner-scoped query.
+   * The profiles owner RLS policy protects this query.
    */
 
   async function getMyProfile() {
@@ -311,9 +276,7 @@
     const client = auth.getClient();
     const user = auth.getUser();
 
-    if (!client || !user?.id) {
-      return null;
-    }
+    if (!client || !user?.id) return null;
 
     const { data, error } = await client
       .from(TABLE)
@@ -322,11 +285,7 @@
       .maybeSingle();
 
     if (error) {
-      console.error(
-        "Supabase Profile Load Failed:",
-        error
-      );
-
+      console.error("Supabase Profile Load Failed:", error);
       throw error;
     }
 
@@ -334,16 +293,19 @@
   }
 
   /*
-   * GET ANOTHER USER'S PUBLIC PROFILE
+   * GET ANOTHER USER'S PRIVACY-FILTERED PROFILE
+   *
+   * IMPORTANT:
+   * Never read another user's profiles row directly.
+   * The database RPC applies photo/about visibility
+   * and block restrictions before returning the row.
    */
 
   async function getProfileById(userId) {
     const id = String(userId || "").trim();
 
     if (!id) {
-      throw new Error(
-        "प्रयोगकर्ताको ID उपलब्ध भएन।"
-      );
+      throw new Error("प्रयोगकर्ताको ID उपलब्ध भएन।");
     }
 
     const { client, user } =
@@ -353,24 +315,23 @@
       return getMyProfile();
     }
 
-    const { data, error } = await client
-      .from(TABLE)
-      .select(PROFILE_COLUMNS)
-      .eq("id", id)
-      .maybeSingle();
+    const { data, error } = await client.rpc(
+      "get_profile_privacy_data",
+      {
+        p_user_id: id
+      }
+    );
 
     if (error) {
-      console.error(
-        "Public Profile Load Failed:",
-        error
-      );
-
+      console.error("Private Profile Load Failed:", error);
       throw error;
     }
 
-    if (!data) return null;
+    const row = Array.isArray(data) ? data[0] : data;
 
-    return normalizeProfile(data);
+    if (!row) return null;
+
+    return normalizeProfile(row);
   }
 
   /*
@@ -391,11 +352,7 @@
       .maybeSingle();
 
     if (error) {
-      console.error(
-        "Supabase Profile Update Failed:",
-        error
-      );
-
+      console.error("Supabase Profile Update Failed:", error);
       throw error;
     }
 
@@ -421,34 +378,25 @@
    */
 
   async function getMyBirthdaySettings() {
-    const { client } =
-      await getAuthenticatedContext();
+    const { client } = await getAuthenticatedContext();
 
     const { data, error } = await client.rpc(
       "get_my_birthday_settings"
     );
 
     if (error) {
-      console.error(
-        "Birthday Settings Load Failed:",
-        error
-      );
-
+      console.error("Birthday Settings Load Failed:", error);
       throw error;
     }
 
-    const row = Array.isArray(data)
-      ? data[0]
-      : data;
+    const row = Array.isArray(data) ? data[0] : data;
 
     if (!row) return null;
 
     return {
       dateOfBirth: row.date_of_birth || "",
-      birthdayVisibility:
-        row.birthday_visibility || "only_me",
-      showBirthYear:
-        Boolean(row.show_birth_year)
+      birthdayVisibility: row.birthday_visibility || "only_me",
+      showBirthYear: Boolean(row.show_birth_year)
     };
   }
 
@@ -462,9 +410,7 @@
       typeof settings !== "object" ||
       Array.isArray(settings)
     ) {
-      throw new Error(
-        "जन्मदिन सेटिङ सही छैन।"
-      );
+      throw new Error("जन्मदिन सेटिङ सही छैन।");
     }
 
     const dateOfBirth = validateBirthDate(
@@ -477,12 +423,8 @@
       ""
     ).trim();
 
-    if (
-      !BIRTHDAY_VISIBILITIES.includes(birthdayVisibility)
-    ) {
-      throw new Error(
-        "जन्मदिन देखाउने गोपनीयता विकल्प सही छैन।"
-      );
+    if (!BIRTHDAY_VISIBILITIES.includes(birthdayVisibility)) {
+      throw new Error("जन्मदिन देखाउने गोपनीयता विकल्प सही छैन।");
     }
 
     if (typeof settings.showBirthYear !== "boolean") {
@@ -491,8 +433,7 @@
       );
     }
 
-    const { client } =
-      await getAuthenticatedContext();
+    const { client } = await getAuthenticatedContext();
 
     const { data, error } = await client.rpc(
       "update_my_birthday_settings",
@@ -504,11 +445,7 @@
     );
 
     if (error) {
-      console.error(
-        "Birthday Settings Update Failed:",
-        error
-      );
-
+      console.error("Birthday Settings Update Failed:", error);
       throw error;
     }
 
@@ -541,13 +478,10 @@
     const id = String(userId || "").trim();
 
     if (!id) {
-      throw new Error(
-        "प्रयोगकर्ताको ID उपलब्ध भएन।"
-      );
+      throw new Error("प्रयोगकर्ताको ID उपलब्ध भएन।");
     }
 
-    const { client } =
-      await getAuthenticatedContext();
+    const { client } = await getAuthenticatedContext();
 
     const { data, error } = await client.rpc(
       "get_profile_birthday",
@@ -557,17 +491,11 @@
     );
 
     if (error) {
-      console.error(
-        "Profile Birthday Load Failed:",
-        error
-      );
-
+      console.error("Profile Birthday Load Failed:", error);
       throw error;
     }
 
-    const row = Array.isArray(data)
-      ? data[0]
-      : data;
+    const row = Array.isArray(data) ? data[0] : data;
 
     if (!row) return null;
 
@@ -599,19 +527,14 @@
     return {
       id: row.id || "",
       userId: row.user_id || "",
-
       type: row.experience_type || "",
-
       organizationName: row.organization_name || "",
       roleTitle: row.role_title || "",
       description: row.description || "",
-
       startDate: row.start_date || "",
       endDate: row.end_date || "",
-
       isCurrent: Boolean(row.is_current),
       visibility: row.visibility || "only_me",
-
       createdAt: row.created_at || "",
       updatedAt: row.updated_at || ""
     };
@@ -627,9 +550,7 @@
       typeof experience !== "object" ||
       Array.isArray(experience)
     ) {
-      throw new Error(
-        "Work/Study विवरण सही छैन।"
-      );
+      throw new Error("Work/Study विवरण सही छैन।");
     }
 
     const type = String(
@@ -640,9 +561,7 @@
     ).trim().toLowerCase();
 
     if (!EXPERIENCE_TYPES.includes(type)) {
-      throw new Error(
-        "विवरण Work वा Study हुनुपर्छ।"
-      );
+      throw new Error("विवरण Work वा Study हुनुपर्छ।");
     }
 
     const organizationName = cleanText(
@@ -662,9 +581,7 @@
     );
 
     if (!organizationName || !roleTitle) {
-      throw new Error(
-        "संस्था र पद/तहको विवरण आवश्यक छ।"
-      );
+      throw new Error("संस्था र पद/तहको विवरण आवश्यक छ।");
     }
 
     const description = cleanText(
@@ -689,11 +606,7 @@
           "अन्त्य मिति"
         );
 
-    if (
-      startDate &&
-      endDate &&
-      endDate < startDate
-    ) {
+    if (startDate && endDate && endDate < startDate) {
       throw new Error(
         "अन्त्य मिति सुरु मितिभन्दा अगाडिको हुन सक्दैन।"
       );
@@ -703,12 +616,8 @@
       experience.visibility || "only_me"
     ).trim();
 
-    if (
-      !EXPERIENCE_VISIBILITIES.includes(visibility)
-    ) {
-      throw new Error(
-        "गोपनीयता विकल्प सही छैन।"
-      );
+    if (!EXPERIENCE_VISIBILITIES.includes(visibility)) {
+      throw new Error("गोपनीयता विकल्प सही छैन।");
     }
 
     return {
@@ -740,9 +649,7 @@
       const normalizedType = String(type).trim().toLowerCase();
 
       if (!EXPERIENCE_TYPES.includes(normalizedType)) {
-        throw new Error(
-          "विवरण Work वा Study हुनुपर्छ।"
-        );
+        throw new Error("विवरण Work वा Study हुनुपर्छ।");
       }
 
       query = query.eq("experience_type", normalizedType);
@@ -758,11 +665,7 @@
       });
 
     if (error) {
-      console.error(
-        "My Experiences Load Failed:",
-        error
-      );
-
+      console.error("My Experiences Load Failed:", error);
       throw error;
     }
 
@@ -782,13 +685,10 @@
     const id = String(userId || "").trim();
 
     if (!id) {
-      throw new Error(
-        "प्रयोगकर्ताको ID उपलब्ध भएन।"
-      );
+      throw new Error("प्रयोगकर्ताको ID उपलब्ध भएन।");
     }
 
-    const { client } =
-      await getAuthenticatedContext();
+    const { client } = await getAuthenticatedContext();
 
     let query = client
       .from(EXPERIENCE_TABLE)
@@ -799,9 +699,7 @@
       const normalizedType = String(type).trim().toLowerCase();
 
       if (!EXPERIENCE_TYPES.includes(normalizedType)) {
-        throw new Error(
-          "विवरण Work वा Study हुनुपर्छ।"
-        );
+        throw new Error("विवरण Work वा Study हुनुपर्छ।");
       }
 
       query = query.eq("experience_type", normalizedType);
@@ -817,11 +715,7 @@
       });
 
     if (error) {
-      console.error(
-        "Profile Experiences Load Failed:",
-        error
-      );
-
+      console.error("Profile Experiences Load Failed:", error);
       throw error;
     }
 
@@ -850,11 +744,7 @@
       .single();
 
     if (error) {
-      console.error(
-        "Experience Insert Failed:",
-        error
-      );
-
+      console.error("Experience Insert Failed:", error);
       throw error;
     }
 
@@ -880,9 +770,7 @@
     const experienceId = String(id || "").trim();
 
     if (!experienceId) {
-      throw new Error(
-        "विवरणको ID उपलब्ध भएन।"
-      );
+      throw new Error("विवरणको ID उपलब्ध भएन।");
     }
 
     const { client, user } =
@@ -902,11 +790,7 @@
       .maybeSingle();
 
     if (error) {
-      console.error(
-        "Experience Update Failed:",
-        error
-      );
-
+      console.error("Experience Update Failed:", error);
       throw error;
     }
 
@@ -938,9 +822,7 @@
     const experienceId = String(id || "").trim();
 
     if (!experienceId) {
-      throw new Error(
-        "विवरणको ID उपलब्ध भएन।"
-      );
+      throw new Error("विवरणको ID उपलब्ध भएन।");
     }
 
     const { client, user } =
@@ -955,11 +837,7 @@
       .maybeSingle();
 
     if (error) {
-      console.error(
-        "Experience Delete Failed:",
-        error
-      );
-
+      console.error("Experience Delete Failed:", error);
       throw error;
     }
 
@@ -1012,8 +890,6 @@
     normalizeExperience
   });
 
-  console.info(
-    "KSK Supabase Profile Adapter loaded."
-  );
+  console.info("KSK Supabase Profile Adapter loaded.");
 
 })(window);
