@@ -1,5 +1,5 @@
 
-/* Saino — Separate Message and Other Notification Sounds */
+/* Saino — Notification Sound, Vibration and Cloud Preference Sync */
 (function (global) {
   "use strict";
 
@@ -50,7 +50,18 @@
       other: ""
     },
     recent: new Map(),
-    dbPromise: null
+    dbPromise: null,
+
+    // Cloud preferences default to enabled until loaded.
+    cloudPreferences: {
+      in_app_sound_enabled: true,
+      in_app_vibration_enabled: true
+    },
+
+    cloudUserId: "",
+    cloudLoadVersion: 0,
+    cloudLoaded: false,
+    cloudLoading: null
   };
 
   const soundKey = category =>
@@ -91,6 +102,161 @@
     }
   }
 
+  function getAuth() {
+    return global.KSKSupabaseAuth || null;
+  }
+
+  function getSettingsAdapter() {
+    return global.KSKSupabaseSettings || null;
+  }
+
+  function getCurrentUserId() {
+    try {
+      return String(getAuth()?.getUser?.()?.id || "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function isCloudSoundEnabled() {
+    return state.cloudPreferences.in_app_sound_enabled !== false;
+  }
+
+  function isCloudVibrationEnabled() {
+    return state.cloudPreferences.in_app_vibration_enabled !== false;
+  }
+
+  function resetCloudPreferences() {
+    state.cloudPreferences = {
+      in_app_sound_enabled: true,
+      in_app_vibration_enabled: true
+    };
+
+    state.cloudUserId = "";
+    state.cloudLoaded = false;
+    state.cloudLoading = null;
+    state.cloudLoadVersion++;
+
+    clearAudio();
+  }
+
+  function applyCloudPreferences(data) {
+    if (!data || typeof data !== "object") return false;
+
+    const next = {
+      in_app_sound_enabled:
+        data.in_app_sound_enabled !== false,
+
+      in_app_vibration_enabled:
+        data.in_app_vibration_enabled !== false
+    };
+
+    state.cloudPreferences = next;
+    state.cloudLoaded = true;
+
+    if (!isCloudSoundEnabled() || state.mode !== "sound") {
+      clearAudio();
+    }
+
+    notifyPreferenceChange();
+    return true;
+  }
+
+  async function loadCloudPreferences() {
+    const auth = getAuth();
+    const settings = getSettingsAdapter();
+
+    if (!auth || !settings) return false;
+
+    const version = ++state.cloudLoadVersion;
+
+    try {
+      await auth.initialize();
+
+      const user = auth.getUser();
+      const userId = String(user?.id || "");
+
+      if (!userId) {
+        resetCloudPreferences();
+        return false;
+      }
+
+      if (version !== state.cloudLoadVersion) {
+        return false;
+      }
+
+      if (state.cloudUserId !== userId) {
+        state.cloudUserId = userId;
+        state.cloudLoaded = false;
+
+        state.cloudPreferences = {
+          in_app_sound_enabled: true,
+          in_app_vibration_enabled: true
+        };
+      }
+
+      const result = await settings.loadNotificationPreferences();
+
+      // Ignore stale responses after logout or account switching.
+      if (
+        version !== state.cloudLoadVersion ||
+        getCurrentUserId() !== userId
+      ) {
+        return false;
+      }
+
+      const data = result?.data || null;
+
+      if (data) {
+        applyCloudPreferences(data);
+      } else {
+        applyCloudPreferences({
+          in_app_sound_enabled: true,
+          in_app_vibration_enabled: true
+        });
+      }
+
+      state.cloudUserId = userId;
+      return true;
+    } catch (error) {
+      console.warn(
+        "Saino cloud notification preferences could not load:",
+        error
+      );
+
+      return false;
+    }
+  }
+
+  function scheduleCloudPreferenceReload() {
+    loadCloudPreferences();
+  }
+
+  function handleAuthReady() {
+    scheduleCloudPreferenceReload();
+  }
+
+  function handleAuthChange(event) {
+    const user = event?.detail?.user || getAuth()?.getUser?.() || null;
+    const userId = String(user?.id || "");
+
+    if (!userId) {
+      resetCloudPreferences();
+      notifyPreferenceChange();
+      return;
+    }
+
+    if (state.cloudUserId && state.cloudUserId !== userId) {
+      resetCloudPreferences();
+    }
+
+    scheduleCloudPreferenceReload();
+  }
+
+  function handleCloudPreferenceSaved() {
+    scheduleCloudPreferenceReload();
+  }
+
   function openDatabase() {
     if (state.dbPromise) return state.dbPromise;
 
@@ -119,6 +285,10 @@
       request.onblocked = () => reject(
         new Error("Sound storage अर्को tab मा व्यस्त छ।")
       );
+    });
+
+    state.dbPromise.catch(() => {
+      state.dbPromise = null;
     });
 
     return state.dbPromise;
@@ -205,7 +375,9 @@
       /\.(mp3|wav|ogg|aac|m4a|webm|3gp|flac)$/i.test(name);
 
     if (!allowedType && !allowedExt) {
-      throw new Error("MP3, WAV, OGG, M4A वा AAC अडियो फाइल मात्र राख्न मिल्छ।");
+      throw new Error(
+        "MP3, WAV, OGG, M4A वा AAC अडियो फाइल मात्र राख्न मिल्छ।"
+      );
     }
 
     const db = await openDatabase();
@@ -223,9 +395,11 @@
       });
 
       tx.oncomplete = resolve;
+
       tx.onerror = () => reject(
         tx.error || new Error("आफ्नो आवाज सुरक्षित गर्न सकिएन।")
       );
+
       tx.onabort = () => reject(
         tx.error || new Error("आवाज सुरक्षित गर्ने काम रद्द भयो।")
       );
@@ -250,7 +424,9 @@
       const blob = await readCustomSound(category);
 
       if (!blob) {
-        throw new Error("आफ्नो आवाज भेटिएन। फेरि फाइल छान्नुहोस्।");
+        throw new Error(
+          "आफ्नो आवाज भेटिएन। फेरि फाइल छान्नुहोस्।"
+        );
       }
 
       if (!state.customUrls[category]) {
@@ -260,7 +436,10 @@
       return state.customUrls[category];
     }
 
-    return (SOUND_OPTIONS[selected] || SOUND_OPTIONS["water-drop"]).url;
+    return (
+      SOUND_OPTIONS[selected] ||
+      SOUND_OPTIONS["water-drop"]
+    ).url;
   }
 
   async function unlock() {
@@ -271,14 +450,23 @@
   async function play(category = "other") {
     category = validCategory(category);
 
-    if (state.mode !== "sound" || !state.unlocked) {
+    if (
+      state.mode !== "sound" ||
+      !state.unlocked ||
+      !isCloudSoundEnabled()
+    ) {
       return false;
     }
 
     try {
       const source = await getAudioSource(category);
 
-      if (state.mode !== "sound" || !state.unlocked) {
+      // Re-check after asynchronous custom sound loading.
+      if (
+        state.mode !== "sound" ||
+        !state.unlocked ||
+        !isCloudSoundEnabled()
+      ) {
         return false;
       }
 
@@ -288,6 +476,7 @@
 
       state.audio = audio;
       state.audioCategory = category;
+
       audio.preload = "auto";
       audio.volume = 0.72;
 
@@ -299,15 +488,34 @@
       }, { once: true });
 
       await audio.play();
+
+      // Preference may have changed while play() was pending.
+      if (
+        state.mode !== "sound" ||
+        !isCloudSoundEnabled()
+      ) {
+        if (state.audio === audio) clearAudio();
+        return false;
+      }
+
       return true;
     } catch (error) {
-      console.warn("Saino notification sound could not play:", error);
+      console.warn(
+        "Saino notification sound could not play:",
+        error
+      );
+
       return false;
     }
   }
 
   function vibrate() {
-    if (state.mode !== "vibration") return false;
+    if (
+      state.mode !== "vibration" ||
+      !isCloudVibrationEnabled()
+    ) {
+      return false;
+    }
 
     try {
       if (typeof global.navigator?.vibrate === "function") {
@@ -325,37 +533,60 @@
 
     const settings = {
       mode: state.mode,
+
       message: {
         sound: state.sounds.message,
-        customSoundAvailable: Boolean(state.customBlobs.message)
+        customSoundAvailable: Boolean(
+          state.customBlobs.message
+        )
       },
+
       other: {
         sound: state.sounds.other,
-        customSoundAvailable: Boolean(state.customBlobs.other)
+        customSoundAvailable: Boolean(
+          state.customBlobs.other
+        )
       },
+
       soundOptions: Object.keys(SOUND_OPTIONS).map(id => ({
         id,
         label: SOUND_OPTIONS[id].label
-      }))
+      })),
+
+      cloud: {
+        loaded: state.cloudLoaded,
+        soundEnabled: isCloudSoundEnabled(),
+        vibrationEnabled: isCloudVibrationEnabled()
+      }
     };
 
     // Backward-compatible fields for older settings UI.
     settings.sound = state.sounds[selectedCategory];
-    settings.customSoundAvailable =
-      Boolean(state.customBlobs[selectedCategory]);
+
+    settings.customSoundAvailable = Boolean(
+      state.customBlobs[selectedCategory]
+    );
 
     return Object.freeze(settings);
   }
 
   function notifyPreferenceChange() {
-    global.dispatchEvent(new CustomEvent(
-      "saino:notification-preferences-change",
-      { detail: getSettings() }
-    ));
+    try {
+      global.dispatchEvent(new CustomEvent(
+        "saino:notification-preferences-change",
+        { detail: getSettings() }
+      ));
+    } catch (error) {
+      console.warn(
+        "Saino notification preference event failed:",
+        error
+      );
+    }
   }
 
   function setMode(mode) {
     state.mode = validMode(String(mode || ""));
+
     writeStorage(MODE_KEY, state.mode);
 
     if (state.mode !== "sound") {
@@ -368,18 +599,26 @@
 
   function setSound(sound, category = "other") {
     category = validCategory(category);
+
     const value = String(sound || "");
 
     if (!validSound(value)) {
       throw new Error("छानिएको आवाज उपलब्ध छैन।");
     }
 
-    if (value === "custom" && !state.customBlobs[category]) {
-      throw new Error("पहिले यो प्रकारको आफ्नै आवाज अपलोड गर्नुहोस्।");
+    if (
+      value === "custom" &&
+      !state.customBlobs[category]
+    ) {
+      throw new Error(
+        "पहिले यो प्रकारको आफ्नै आवाज अपलोड गर्नुहोस्।"
+      );
     }
 
     state.sounds[category] = value;
+
     writeStorage(soundKey(category), value);
+
     clearAudio();
     notifyPreferenceChange();
 
@@ -394,13 +633,17 @@
 
       await new Promise((resolve, reject) => {
         const tx = db.transaction(DB_STORE, "readwrite");
+
         tx.objectStore(DB_STORE).delete(customId(category));
 
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
       });
     } catch (error) {
-      console.warn("Saino custom sound could not be removed:", error);
+      console.warn(
+        "Saino custom sound could not be removed:",
+        error
+      );
     }
 
     state.customBlobs[category] = null;
@@ -409,7 +652,11 @@
       state.sounds[category] = "water-drop";
     }
 
-    writeStorage(soundKey(category), state.sounds[category]);
+    writeStorage(
+      soundKey(category),
+      state.sounds[category]
+    );
+
     clearCustomUrl(category);
     notifyPreferenceChange();
 
@@ -431,17 +678,24 @@
   }
 
   function isMessageType(type) {
-    return /message|chat|messenger/i.test(String(type || ""));
+    return /message|chat|messenger/i.test(
+      String(type || "")
+    );
   }
 
   function rememberEvent(id) {
     id = String(id || "");
-    if (!id || state.recent.has(id)) return false;
+
+    if (!id || state.recent.has(id)) {
+      return false;
+    }
 
     state.recent.set(id, Date.now());
 
     while (state.recent.size > 400) {
-      state.recent.delete(state.recent.keys().next().value);
+      state.recent.delete(
+        state.recent.keys().next().value
+      );
     }
 
     return true;
@@ -458,11 +712,12 @@
     }
 
     const item = detail.item;
-    if (!item?.id || isMessageType(item.type)) return;
 
-    const currentUserId = String(
-      global.KSKSupabaseAuth?.getUser?.()?.id || ""
-    );
+    if (!item?.id || isMessageType(item.type)) {
+      return;
+    }
+
+    const currentUserId = getCurrentUserId();
 
     if (!currentUserId) return;
 
@@ -480,7 +735,9 @@
       return;
     }
 
-    if (!rememberEvent(`notification:${item.id}`)) return;
+    if (!rememberEvent(`notification:${item.id}`)) {
+      return;
+    }
 
     if (state.mode === "sound") {
       play("other");
@@ -492,8 +749,8 @@
   function handleIncomingMessage(event) {
     const detail = event?.detail || {};
 
-    // Only a newly inserted message is an incoming message alert.
-    // UPDATE events (edit) and DELETE events must never play a sound.
+    // Only a newly inserted message is an incoming alert.
+    // UPDATE and DELETE events must never play a sound.
     if (
       detail.action !== "realtime-message" ||
       detail.eventType !== "INSERT"
@@ -501,10 +758,12 @@
       return;
     }
 
-    const message = detail.message || detail.messageData || {};
-    const currentUserId = String(
-      global.KSKSupabaseAuth?.getUser?.()?.id || ""
-    );
+    const message =
+      detail.message ||
+      detail.messageData ||
+      {};
+
+    const currentUserId = getCurrentUserId();
 
     const senderId = String(
       message.senderId ||
@@ -513,12 +772,19 @@
       ""
     );
 
-    if (!currentUserId || !senderId || senderId === currentUserId) {
+    if (
+      !currentUserId ||
+      !senderId ||
+      senderId === currentUserId
+    ) {
       return;
     }
 
     const messageId = message.id;
-    if (!rememberEvent(`message:${messageId}`)) return;
+
+    if (!rememberEvent(`message:${messageId}`)) {
+      return;
+    }
 
     if (state.mode === "sound") {
       play("message");
@@ -531,15 +797,24 @@
     unlock();
   }
 
-  state.mode = validMode(readStorage(MODE_KEY, "sound"));
+  // Restore local sound settings.
+  state.mode = validMode(
+    readStorage(MODE_KEY, "sound")
+  );
 
-  // Migrate the previous single-sound preference to Other Notifications.
-  const oldSound = readStorage("saino.notification.sound", "water-drop");
+  // Migrate the previous single-sound preference
+  // to Other Notifications.
+  const oldSound = readStorage(
+    "saino.notification.sound",
+    "water-drop"
+  );
 
   for (const category of CATEGORIES) {
     const saved = readStorage(
       soundKey(category),
-      category === "other" ? oldSound : "water-drop"
+      category === "other"
+        ? oldSound
+        : "water-drop"
     );
 
     state.sounds[category] = validSound(saved)
@@ -551,6 +826,7 @@
   readCustomSound("message");
   readCustomSound("other");
 
+  // User interaction unlocks browser audio.
   document.addEventListener(
     "pointerdown",
     onFirstInteraction,
@@ -563,6 +839,7 @@
     { once: true }
   );
 
+  // Incoming notification events.
   global.addEventListener(
     "ksk:notification-cloud-change",
     handleOtherNotification
@@ -573,6 +850,28 @@
     handleIncomingMessage
   );
 
+  // Supabase authentication lifecycle.
+  global.addEventListener(
+    "ksk:auth-ready",
+    handleAuthReady
+  );
+
+  global.addEventListener(
+    "ksk:auth-change",
+    handleAuthChange
+  );
+
+  // Settings UI dispatches this after a successful
+  // Supabase notification preference save.
+  global.addEventListener(
+    "saino:cloud-notification-preferences-saved",
+    handleCloudPreferenceSaved
+  );
+
+  // Also load preferences when this file is initialized
+  // after the authentication event has already happened.
+  loadCloudPreferences();
+
   global.SainoNotificationSound = Object.freeze({
     getSettings,
     setMode,
@@ -582,6 +881,9 @@
     unlock,
     preview,
     play,
+
+    loadCloudPreferences,
+
     test: () => preview("other"),
     playTest: () => preview("other")
   });
