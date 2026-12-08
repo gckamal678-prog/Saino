@@ -160,7 +160,7 @@
     }
 
     if (sdkPromise) return sdkPromise;
-
+     
     sdkPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
 
@@ -1711,7 +1711,7 @@ function initializeClient() {
      PUBLIC API
   ======================================================= */
 
-  global.KSKSupabaseAuth = Object.freeze({
+    global.KSKSupabaseAuth = Object.freeze({
     initialize,
 
     getClient() {
@@ -1736,7 +1736,8 @@ function initializeClient() {
     signIn,
 
     // Account security
-        changeEmail,
+    changeEmail,
+    changePassword,
 
     // Multi-factor authentication
     getMFAStatus,
@@ -1756,3 +1757,4 @@ function initializeClient() {
       return renderPanel(true);
     }
   });
+})(window);
