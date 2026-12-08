@@ -89,6 +89,11 @@
   let pushStatus = null;
   let birthdaySettings = null;
   let birthdayLoadError = "";
+  let blockedUsers = [];
+  let hiddenStories = [];
+  let privacyListsLoading = false;
+  let privacyListsError = "";
+  let privacyListsRequestId = 0;
 
   let saveQueue = Promise.resolve();
   let settingsRevision = 0;
@@ -1132,6 +1137,8 @@ function renderPrivacy(node) {
         <h3>${tr("Birthday privacy", "जन्ममिति गोपनीयता")}</h3>
         <p class="saino-settings-notice">${esc(birthdayLoadError)}</p>
       </section>
+
+      ${renderPrivacyLists()}
     `;
     return;
   }
@@ -1141,6 +1148,8 @@ function renderPrivacy(node) {
       <div class="saino-settings-loading">
         ${tr("Loading privacy settings…", "गोपनीयता सेटिङ लोड हुँदैछ…")}
       </div>
+
+      ${renderPrivacyLists()}
     `;
     return;
   }
@@ -1350,6 +1359,8 @@ function renderPrivacy(node) {
       )}
     </section>
 
+    ${renderPrivacyLists()}
+
     <p class="saino-settings-hint">
       ${tr(
         "These options are stored in your account. Related database policies and application services must enforce them for complete privacy.",
@@ -1359,6 +1370,157 @@ function renderPrivacy(node) {
   `;
 }
 
+  function privacyProfileName(profile, fallback) {
+    const fullName = [
+      profile?.first_name,
+      profile?.last_name
+    ].filter(Boolean).join(" ").trim();
+
+    return String(
+      profile?.name ||
+      fullName ||
+      fallback ||
+      tr("Saino user", "Saino प्रयोगकर्ता")
+    );
+  }
+
+  function renderPrivacyLists() {
+    const renderRows = (rows, kind) => {
+      if (!rows.length) {
+        return `<p class="saino-settings-description">${
+          kind === "blocked"
+            ? tr("No blocked users.", "कुनै Block गरिएको प्रयोगकर्ता छैन।")
+            : tr("No hidden stories.", "लुकाइएको Story छैन।")
+        }</p>`;
+      }
+
+      return rows.map(row => {
+        const isBlocked = kind === "blocked";
+        const profileData = row.profile || {};
+        const targetId = isBlocked
+          ? row.blocked_id
+          : row.hidden_user_id;
+
+        const name = privacyProfileName(profileData, targetId);
+
+        return `
+          <div class="saino-settings-row">
+            <div>
+              <strong>${esc(name)}</strong>
+            </div>
+
+            <button
+              type="button"
+              class="saino-settings-primary"
+              data-settings-action="${isBlocked ? "unblock-user" : "unhide-story"}"
+              data-target-user-id="${esc(targetId)}"
+            >
+              ${isBlocked
+                ? tr("Unblock", "Unblock")
+                : tr("Unhide", "फेरि देखाउने")}
+            </button>
+          </div>
+        `;
+      }).join("");
+    };
+
+    if (privacyListsLoading) {
+      return `
+        <section class="saino-settings-section">
+          <h3>${tr("Blocked users", "Block गरिएका प्रयोगकर्ता")}</h3>
+          <p class="saino-settings-description">
+            ${tr("Loading…", "लोड हुँदैछ…")}
+          </p>
+        </section>
+      `;
+    }
+
+    if (privacyListsError) {
+      return `
+        <section class="saino-settings-section">
+          <p class="saino-settings-notice">${esc(privacyListsError)}</p>
+
+          <button
+            type="button"
+            class="saino-settings-primary"
+            data-settings-action="reload-privacy-lists"
+          >
+            ${tr("Try again", "फेरि प्रयास गर्नुहोस्")}
+          </button>
+        </section>
+      `;
+    }
+
+    return `
+      <section class="saino-settings-section">
+        <h3>${tr("Blocked users", "Block गरिएका प्रयोगकर्ता")}</h3>
+        ${renderRows(blockedUsers, "blocked")}
+      </section>
+
+      <section class="saino-settings-section">
+        <h3>${tr("Hidden stories", "लुकाइएका Story")}</h3>
+        ${renderRows(hiddenStories, "hidden")}
+      </section>
+    `;
+  }
+
+  async function refreshPrivacyLists() {
+    const requestId = ++privacyListsRequestId;
+    const expectedUserId = currentUserId();
+
+    privacyListsLoading = true;
+    privacyListsError = "";
+    render();
+
+    try {
+      const settingsApi = api();
+
+      if (
+        !settingsApi?.loadBlockedUsers ||
+        !settingsApi?.loadHiddenStories
+      ) {
+        throw new Error(
+          tr(
+            "Privacy management service is unavailable.",
+            "गोपनीयता व्यवस्थापन सेवा उपलब्ध छैन।"
+          )
+        );
+      }
+
+      const [blocked, hidden] = await Promise.all([
+        settingsApi.loadBlockedUsers(),
+        settingsApi.loadHiddenStories()
+      ]);
+
+      if (
+        requestId !== privacyListsRequestId ||
+        currentUserId() !== expectedUserId
+      ) return;
+
+      blockedUsers = Array.isArray(blocked) ? blocked : [];
+      hiddenStories = Array.isArray(hidden) ? hidden : [];
+
+    } catch (error) {
+      if (
+        requestId !== privacyListsRequestId ||
+        currentUserId() !== expectedUserId
+      ) return;
+
+      privacyListsError = error?.message || tr(
+        "Could not load privacy lists.",
+        "गोपनीयता सूची लोड गर्न सकिएन।"
+      );
+
+    } finally {
+      if (
+        requestId === privacyListsRequestId &&
+        currentUserId() === expectedUserId
+      ) {
+        privacyListsLoading = false;
+        render();
+      }
+    }
+  }
 
   function renderSecurity(node) {
     node.innerHTML = `
@@ -2043,6 +2205,7 @@ function renderPrivacy(node) {
         refreshPushStatus();
       } else if (activeTab === "privacy") {
         refreshBirthdaySettings();
+        refreshPrivacyLists();
       }
 
       return;
@@ -2052,6 +2215,60 @@ function renderPrivacy(node) {
     if (!actionButton) return;
 
     const action = actionButton.dataset.settingsAction;
+
+    if (action === "reload-privacy-lists") {
+      refreshPrivacyLists();
+      return;
+    }
+
+    if (
+      action === "unblock-user" ||
+      action === "unhide-story"
+    ) {
+      if (busy) return;
+
+      const targetId = actionButton.dataset.targetUserId;
+      if (!targetId) return;
+
+      busy = true;
+      actionButton.disabled = true;
+
+      try {
+        if (action === "unblock-user") {
+          await api().unblockUser(targetId);
+
+          notify(
+            tr("User unblocked.", "प्रयोगकर्ता Unblock भयो।")
+          );
+        } else {
+          await api().unhideStoryFromUser(targetId);
+
+          notify(
+            tr("Story is visible again.", "Story फेरि देखिने भयो।")
+          );
+        }
+
+        await refreshPrivacyLists();
+
+      } catch (error) {
+        notify(
+          error?.message || tr(
+            "Could not update privacy list.",
+            "गोपनीयता सूची परिवर्तन गर्न सकिएन।"
+          ),
+          "error"
+        );
+
+      } finally {
+        busy = false;
+
+        if (actionButton.isConnected) {
+          actionButton.disabled = false;
+        }
+      }
+
+      return;
+    }
 
     if (action === "close") {
       close();
