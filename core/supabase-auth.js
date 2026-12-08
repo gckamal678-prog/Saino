@@ -1653,26 +1653,25 @@ function initializeClient() {
 
     signUp,
     signIn,
+
+    // Account security
+    changePassword,
+
+    // Multi-factor authentication
     getMFAStatus,
     enrollMFA,
     verifyMFAEnrollment,
     verifyMFAChallenge,
     disableMFA,
+
+    // Session management
     signOut,
     signOutEverywhere,
+
+    // Password recovery
     resetPassword,
 
     render() {
       return renderPanel(true);
     }
   });
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initialize, {
-      once: true
-    });
-  } else {
-    initialize();
-  }
-
-})(window);
