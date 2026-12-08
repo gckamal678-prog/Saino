@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ne">
 <head>
@@ -43,6 +42,7 @@
     <!-- Profile, Settings, Groups, Navigation, Story -->
     <link rel="stylesheet" href="assets/css/profile.css">
     <link rel="stylesheet" href="assets/css/settings.css">
+    <link rel="stylesheet" href="assets/css/settings-enhancements.css">
     <link rel="stylesheet" href="assets/css/group-management.css">
     <link rel="stylesheet" href="assets/css/navigation.css">
     <link rel="stylesheet" href="assets/css/story.css">
@@ -59,14 +59,14 @@
         aria-live="polite">
     </main>
 
-<!-- Language -->
-<script src="assets/js/i18n.js"></script>
+    <!-- Language -->
+    <script src="assets/js/i18n.js"></script>
 
-<!-- Shared Dialog -->
-<script src="assets/js/saino-dialog.js"></script>
+    <!-- Shared Dialog -->
+    <script src="assets/js/saino-dialog.js"></script>
 
-<!-- Supabase Core -->
-<script src="core/supabase-auth.js"></script>
+    <!-- Supabase Core -->
+    <script src="core/supabase-auth.js"></script>
     <script src="core/supabase-stories.js"></script>
     <script src="core/supabase-profile.js"></script>
     <script src="core/supabase-friends.js"></script>
@@ -92,7 +92,8 @@
 
     <!-- Profile and Settings -->
     <script src="assets/js/profile-ui.js"></script>
-    <script src="assets/js/settings-ui.js?v=20261204-2"></script>
+    <script src="assets/js/settings-ui.js?v=20261208-1"></script>
+    <script src="assets/js/settings-enhancements.js?v=20261208-1"></script>
     <script src="assets/js/group-management-ui.js"></script>
 
     <!-- Messenger -->
@@ -119,10 +120,10 @@
     <!-- Navigation -->
     <script src="assets/js/navigation.js"></script>
 
-    <!-- Public Profile: must load after Navigation and Supabase -->
+    <!-- Public Profile -->
     <script src="assets/js/public-profile-ui.js?v=20261205-1"></script>
 
-    <!-- PWA: Install + Update Popup -->
+    <!-- PWA -->
     <script src="assets/js/pwa-manager.js"></script>
 
     <!-- Service Worker -->
@@ -159,7 +160,7 @@
             })
             .catch(function (error) {
                 console.error(
-                    "Saino Service Worker registration failed:",
+                    "Saino: Service Worker registration failed:",
                     error
                 );
             });
