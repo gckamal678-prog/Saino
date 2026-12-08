@@ -1677,16 +1677,6 @@
         user.id
       );
 
-      /*
-       * Global presence is allowed only when the user's
-       * global online status is visible to everyone.
-       * The database also enforces this rule.
-       */
-      if (privacy.online !== "everyone") {
-        await stopGlobalPresence();
-        return false;
-      }
-
       if (
         globalPresenceChannel &&
         globalPresenceClient === client &&
@@ -1717,6 +1707,7 @@
         () => {
           if (globalPresenceChannel !== channel) return;
 
+          // आफ्नै status लुकाए पनि अरूको सार्वजनिक status देखाउने।
           notify("global-presence-sync", {
             state: channel.presenceState()
           });
@@ -1744,39 +1735,56 @@
         }
 
         channel.subscribe(async status => {
+          if (settled) return;
+
           if (globalPresenceChannel !== channel) {
             finish(false);
             return;
           }
 
           if (status === "SUBSCRIBED") {
-            try {
-              const tracked = await channel.track({
-                userId: user.id,
-                onlineAt: new Date().toISOString()
-              });
+            /*
+             * अरूको Presence सुन्ने अनुमति र आफ्नो Presence
+             * publish गर्ने अनुमति अलग-अलग हुन्।
+             */
+            if (privacy.online === "everyone") {
+              try {
+                const tracked = await channel.track({
+                  userId: user.id,
+                  onlineAt: new Date().toISOString()
+                });
 
-              if (globalPresenceChannel !== channel) {
-                finish(false);
-                return;
+                if (globalPresenceChannel !== channel) {
+                  finish(false);
+                  return;
+                }
+
+                if (
+                  tracked === "ok" ||
+                  tracked === undefined
+                ) {
+                  await updateLastSeen();
+                } else {
+                  console.warn(
+                    "Global presence tracking was not accepted:",
+                    tracked
+                  );
+                }
+              } catch (trackError) {
+                console.warn(
+                  "Global presence tracking unavailable; peer presence remains active:",
+                  trackError
+                );
               }
-
-              await updateLastSeen();
-
-              finish(
-                tracked === "ok" ||
-                tracked === undefined
-              );
-
-            } catch (error) {
-              console.warn(
-                "Global Presence track:",
-                error
-              );
-
-              finish(false);
             }
 
+            if (globalPresenceChannel !== channel) {
+              finish(false);
+              return;
+            }
+
+            // आफ्नै tracking बन्द भए पनि listening channel खुला रहन्छ।
+            finish(true);
             return;
           }
 
