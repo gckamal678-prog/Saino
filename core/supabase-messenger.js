@@ -76,12 +76,17 @@
 
     const client = auth.getClient?.();
     const user = auth.getUser?.();
+    const session = auth.getSession?.();
 
-    if (!client || !user?.id) {
-      throw new Error("लगइन Session प्राप्त भएन।");
+    if (!client || !user?.id || !session?.access_token) {
+      throw new Error("मान्य लगइन Session प्राप्त भएन।");
     }
 
-    return { client, user };
+    return {
+      client,
+      user,
+      session
+    };
   }
 
   function notify(action, detail = {}) {
@@ -1197,18 +1202,27 @@
     try {
       const { client } = await getContext();
 
-      const { data, error } = await client
-        .from(TABLE.receipts)
-        .select("message_id,user_id,delivered_at,read_at")
-        .eq("message_id", messageId);
+      const id = String(messageId || "").trim();
+
+      if (!id) {
+        throw new Error("Message ID उपलब्ध छैन।");
+      }
+
+      const { data, error } = await client.rpc(
+        "get_message_receipts_for_messages",
+        {
+          p_message_ids: [id]
+        }
+      );
 
       if (error) throw error;
 
       return result(
         true,
         "RECEIPTS_LOADED",
-        data || []
+        safeArray(data)
       );
+
     } catch (error) {
       return result(
         false,
@@ -1285,22 +1299,52 @@
       throw new Error("फाइल छान्नुहोस्।");
     }
 
+    if (!Number.isFinite(file.size) || file.size <= 0) {
+      throw new Error("मान्य फाइल छान्नुहोस्।");
+    }
+
     if (file.size > MAX_FILE_SIZE) {
       throw new Error("फाइल 50 MB भन्दा सानो हुनुपर्छ।");
     }
 
-    const allowed = [
-      "image/",
-      "video/",
-      "audio/",
+    const mime = String(file.type || "").toLowerCase();
+
+    const allowedExact = [
       "application/pdf",
       "application/msword",
-      "application/vnd.openxmlformats-officedocument"
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     ];
 
-    if (!allowed.some(type => file.type.startsWith(type))) {
-      throw new Error("यो फाइल प्रकार पठाउन अनुमति छैन।");
+    const allowedPrefix = [
+      "image/",
+      "video/"
+    ];
+
+    const allowed =
+      allowedPrefix.some(prefix => mime.startsWith(prefix)) ||
+      allowedExact.includes(mime);
+
+    if (!allowed) {
+      throw new Error(
+        "फोटो, भिडियो, PDF वा Word फाइल मात्र पठाउन मिल्छ।"
+      );
     }
+
+    if (
+      mime.startsWith("image/") &&
+      !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)
+    ) {
+      throw new Error("यो फोटो प्रकार समर्थित छैन।");
+    }
+
+    if (
+      mime.startsWith("video/") &&
+      !["video/mp4", "video/webm", "video/quicktime"].includes(mime)
+    ) {
+      throw new Error("यो भिडियो प्रकार समर्थित छैन।");
+    }
+
+    return true;
   }
 
   async function uploadMedia(
@@ -1308,17 +1352,48 @@
     file,
     type
   ) {
+    let uploadedPath = "";
+
     try {
       const { client, user } = await getContext();
 
+      const id = String(conversationId || "").trim();
+
+      if (!id) {
+        throw new Error("Conversation ID उपलब्ध छैन।");
+      }
+
       validateFile(file);
+
+      const mime = String(file.type || "").toLowerCase();
+
+      const inferredType = mime.startsWith("image/")
+        ? "image"
+        : mime.startsWith("video/")
+          ? "video"
+          : "file";
+
+      const messageType = type || inferredType;
+
+      if (!["image", "video", "file"].includes(messageType)) {
+        throw new Error("यो Media प्रकार समर्थित छैन।");
+      }
+
+      if (
+        (messageType === "image" && !mime.startsWith("image/")) ||
+        (messageType === "video" && !mime.startsWith("video/")) ||
+        (messageType === "file" &&
+          (mime.startsWith("image/") || mime.startsWith("video/")))
+      ) {
+        throw new Error("फाइल र Media प्रकार मिलेन।");
+      }
 
       const safeName = String(file.name || "upload")
         .replace(/[^a-zA-Z0-9._-]/g, "_")
         .slice(0, 100);
 
       const path = [
-        conversationId,
+        id,
         user.id,
         Date.now() + "_" + safeName
       ].join("/");
@@ -1332,28 +1407,53 @@
         .upload(path, file, {
           cacheControl: "3600",
           upsert: false,
-          contentType: file.type || "application/octet-stream"
+          contentType: mime
         });
 
       if (uploadError) throw uploadError;
 
-      const messageType = type ||
-        (file.type.startsWith("image/") ? "image" :
-          file.type.startsWith("video/") ? "video" :
-            file.type.startsWith("audio/") ? "voice" : "file");
+      uploadedPath = upload?.path || path;
 
       const message = await insertMessage(client, user, {
-        conversationId,
+        conversationId: id,
         content: "",
         type: messageType,
-        mediaPath: upload.path || path,
+        mediaPath: uploadedPath,
         mediaName: file.name || safeName,
-        mediaMime: file.type || "",
+        mediaMime: mime,
         mediaSize: file.size
       });
 
-      return result(true, "MEDIA_SENT", message);
+      return result(
+        true,
+        "MEDIA_SENT",
+        message
+      );
+
     } catch (error) {
+      /*
+       * If message creation fails after upload,
+       * remove the unused Storage object.
+       */
+      if (uploadedPath) {
+        try {
+          const auth = getAuth();
+          const client = auth?.getClient?.();
+
+          if (client) {
+            await client
+              .storage
+              .from(BUCKET)
+              .remove([uploadedPath]);
+          }
+        } catch (cleanupError) {
+          console.warn(
+            "Messenger orphan media cleanup:",
+            cleanupError
+          );
+        }
+      }
+
       return result(
         false,
         "MEDIA_SEND_FAILED",
@@ -1491,8 +1591,44 @@
   }
 
   /* =========================================
-     PRESENCE + TYPING
+     PRESENCE + TYPING + PRIVATE REALTIME
   ========================================= */
+
+  async function getMessengerPrivacy(client, userId) {
+    const { data, error } = await client
+      .from("user_privacy_preferences")
+      .select(
+        "online_status_visibility,last_seen_visibility,typing_indicator_enabled"
+      )
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    return {
+      online:
+        data?.online_status_visibility || "friends",
+      lastSeen:
+        data?.last_seen_visibility || "friends",
+      typing:
+        data?.typing_indicator_enabled !== false
+    };
+  }
+
+  async function ensureRealtimeAuth(client, session) {
+    const token = session?.access_token;
+
+    if (!token) {
+      throw new Error("Realtime Session Token उपलब्ध छैन।");
+    }
+
+    if (!client?.realtime?.setAuth) {
+      throw new Error("Supabase Realtime उपलब्ध छैन।");
+    }
+
+    await client.realtime.setAuth(token);
+    return true;
+  }
 
   async function updateLastSeen() {
     try {
@@ -1518,8 +1654,8 @@
       if (error) throw error;
 
       lastPresenceWrite = now;
-
       return true;
+
     } catch (error) {
       console.warn("Presence update:", error);
       return false;
@@ -1528,9 +1664,28 @@
 
   async function startGlobalPresence() {
     try {
-      if (global.navigator?.onLine === false) return false;
+      if (global.navigator?.onLine === false) {
+        return false;
+      }
 
-      const { client, user } = await getContext();
+      const { client, user, session } = await getContext();
+
+      await ensureRealtimeAuth(client, session);
+
+      const privacy = await getMessengerPrivacy(
+        client,
+        user.id
+      );
+
+      /*
+       * Global presence is allowed only when the user's
+       * global online status is visible to everyone.
+       * The database also enforces this rule.
+       */
+      if (privacy.online !== "everyone") {
+        await stopGlobalPresence();
+        return false;
+      }
 
       if (
         globalPresenceChannel &&
@@ -1548,18 +1703,25 @@
         "ksk-global-presence",
         {
           config: {
-            presence: { key: user.id }
+            private: true,
+            presence: {
+              key: user.id
+            }
           }
         }
       );
 
-      channel.on("presence", { event: "sync" }, () => {
-        if (globalPresenceChannel !== channel) return;
+      channel.on(
+        "presence",
+        { event: "sync" },
+        () => {
+          if (globalPresenceChannel !== channel) return;
 
-        notify("global-presence-sync", {
-          state: channel.presenceState()
-        });
-      });
+          notify("global-presence-sync", {
+            state: channel.presenceState()
+          });
+        }
+      );
 
       globalPresenceChannel = channel;
       globalPresenceClient = client;
@@ -1567,20 +1729,17 @@
 
       const readyPromise = new Promise(resolve => {
         let settled = false;
-        let timeoutId = global.setTimeout(
+
+        const timeoutId = global.setTimeout(
           () => finish(false),
           15000
         );
 
         function finish(value) {
           if (settled) return;
+
           settled = true;
-
-          if (timeoutId !== null) {
-            global.clearTimeout(timeoutId);
-            timeoutId = null;
-          }
-
+          global.clearTimeout(timeoutId);
           resolve(value);
         }
 
@@ -1608,8 +1767,13 @@
                 tracked === "ok" ||
                 tracked === undefined
               );
+
             } catch (error) {
-              console.warn("Global Presence track:", error);
+              console.warn(
+                "Global Presence track:",
+                error
+              );
+
               finish(false);
             }
 
@@ -1617,9 +1781,13 @@
           }
 
           if (
-            ["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)
+            ["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"]
+              .includes(status)
           ) {
-            notify("global-presence-sync", { state: {} });
+            notify("global-presence-sync", {
+              state: {}
+            });
+
             finish(false);
           }
         });
@@ -1650,13 +1818,18 @@
     globalPresenceUserId = "";
     globalPresenceReady = null;
 
-    notify("global-presence-sync", { state: {} });
+    notify("global-presence-sync", {
+      state: {}
+    });
 
     if (old && client?.removeChannel) {
       try {
         await client.removeChannel(old);
       } catch (error) {
-        console.warn("Global Presence cleanup:", error);
+        console.warn(
+          "Global Presence cleanup:",
+          error
+        );
       }
     }
 
@@ -1671,7 +1844,23 @@
         throw new Error("Conversation ID उपलब्ध छैन।");
       }
 
-      const { client, user } = await getContext();
+      if (global.navigator?.onLine === false) {
+        return false;
+      }
+
+      const { client, user, session } = await getContext();
+
+      await ensureRealtimeAuth(client, session);
+
+      const privacy = await getMessengerPrivacy(
+        client,
+        user.id
+      );
+
+      if (privacy.online === "nobody") {
+        await stopPresence();
+        return false;
+      }
 
       if (
         presenceChannel &&
@@ -1687,31 +1876,49 @@
         "ksk-chat-presence-" + id,
         {
           config: {
-            presence: { key: user.id }
+            private: true,
+            presence: {
+              key: user.id
+            }
           }
         }
       );
 
       channel
-        .on("presence", { event: "sync" }, () => {
-          notify("presence-sync", {
-            conversationId: id,
-            state: channel.presenceState()
-          });
-        })
-        .on("broadcast", { event: "typing" }, payload => {
-          const detail = payload?.payload || {};
+        .on(
+          "presence",
+          { event: "sync" },
+          () => {
+            if (presenceChannel !== channel) return;
 
-          if (!detail.userId || detail.userId === user.id) {
-            return;
+            notify("presence-sync", {
+              conversationId: id,
+              state: channel.presenceState()
+            });
           }
+        )
+        .on(
+          "broadcast",
+          { event: "typing" },
+          payload => {
+            if (presenceChannel !== channel) return;
 
-          notify("typing-change", {
-            conversationId: id,
-            userId: detail.userId,
-            typing: Boolean(detail.typing)
-          });
-        });
+            const detail = payload?.payload || {};
+
+            if (
+              !detail.userId ||
+              detail.userId === user.id
+            ) {
+              return;
+            }
+
+            notify("typing-change", {
+              conversationId: id,
+              userId: detail.userId,
+              typing: Boolean(detail.typing)
+            });
+          }
+        );
 
       presenceChannel = channel;
       activePresenceConversation = id;
@@ -1719,14 +1926,25 @@
       presenceReady = new Promise(resolve => {
         let settled = false;
 
-        const finish = value => {
-          if (!settled) {
-            settled = true;
-            resolve(value);
-          }
-        };
+        const timeoutId = global.setTimeout(
+          () => finish(false),
+          15000
+        );
+
+        function finish(value) {
+          if (settled) return;
+
+          settled = true;
+          global.clearTimeout(timeoutId);
+          resolve(value);
+        }
 
         channel.subscribe(async status => {
+          if (presenceChannel !== channel) {
+            finish(false);
+            return;
+          }
+
           if (status === "SUBSCRIBED") {
             try {
               const tracked = await channel.track({
@@ -1734,18 +1952,33 @@
                 onlineAt: new Date().toISOString()
               });
 
+              if (presenceChannel !== channel) {
+                finish(false);
+                return;
+              }
+
               await updateLastSeen();
 
               finish(
                 tracked === "ok" ||
                 tracked === undefined
               );
+
             } catch (error) {
-              console.warn("Presence track:", error);
+              console.warn(
+                "Conversation Presence track:",
+                error
+              );
+
               finish(false);
             }
-          } else if (
-            ["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)
+
+            return;
+          }
+
+          if (
+            ["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"]
+              .includes(status)
           ) {
             finish(false);
           }
@@ -1759,6 +1992,7 @@
       }
 
       return ready;
+
     } catch (error) {
       console.warn("Presence channel:", error);
       return false;
@@ -1766,7 +2000,8 @@
   }
 
   async function stopPresence() {
-    const client = getAuth()?.getClient?.();
+    const auth = getAuth();
+    const client = auth?.getClient?.();
     const old = presenceChannel;
 
     presenceChannel = null;
@@ -1776,7 +2011,12 @@
     if (old && client?.removeChannel) {
       try {
         await client.removeChannel(old);
-      } catch (_) {}
+      } catch (error) {
+        console.warn(
+          "Conversation Presence cleanup:",
+          error
+        );
+      }
     }
 
     return true;
@@ -1790,6 +2030,23 @@
       const id = String(conversationId || "").trim();
 
       if (!id) return false;
+
+      const { client, user, session } = await getContext();
+
+      await ensureRealtimeAuth(client, session);
+
+      const privacy = await getMessengerPrivacy(
+        client,
+        user.id
+      );
+
+      if (!privacy.typing) {
+        return false;
+      }
+
+      if (privacy.online === "nobody") {
+        return false;
+      }
 
       if (
         !presenceChannel ||
@@ -1814,8 +2071,6 @@
         return false;
       }
 
-      const { user } = await getContext();
-
       const response = await channel.send({
         type: "broadcast",
         event: "typing",
@@ -1830,6 +2085,7 @@
         response === "ok" ||
         response === undefined
       );
+
     } catch (error) {
       console.warn("Typing event:", error);
       return false;
@@ -1842,7 +2098,9 @@
 
   async function stopRealtime() {
     const old = realtimeChannel;
-    const client = realtimeClient || getAuth()?.getClient?.();
+    const client =
+      realtimeClient ||
+      getAuth()?.getClient?.();
 
     realtimeChannel = null;
     realtimeClient = null;
@@ -1852,7 +2110,10 @@
       try {
         await client.removeChannel(old);
       } catch (error) {
-        console.warn("Realtime cleanup:", error);
+        console.warn(
+          "Messenger Realtime cleanup:",
+          error
+        );
       }
     }
 
@@ -1877,28 +2138,31 @@
         return false;
       }
 
-      const { client, user } = context;
-
-      if (
-        realtimeChannel &&
-        realtimeClient === client &&
-        realtimeUserId === user.id
-      ) {
-        await startGlobalPresence();
-        return true;
-      }
-
-      await stopRealtime();
-
-      let channel = null;
-      let timeoutId = null;
+      const { client, user, session } = context;
 
       try {
+        await ensureRealtimeAuth(client, session);
+
+        if (
+          realtimeChannel &&
+          realtimeClient === client &&
+          realtimeUserId === user.id
+        ) {
+          await startGlobalPresence();
+          return true;
+        }
+
+        await stopRealtime();
+
+        let channel = null;
+        let timeoutId = null;
+
         const subscribed = await new Promise(resolve => {
           let settled = false;
 
           const finish = value => {
             if (settled) return;
+
             settled = true;
 
             if (timeoutId !== null) {
@@ -1909,46 +2173,104 @@
             resolve(value);
           };
 
-          channel = client
-            .channel("ksk-messages-" + user.id)
-            .on("postgres_changes", {
-              event: "*",
-              schema: "public",
-              table: TABLE.messages
-            }, payload => {
-              notify("realtime-message", {
-                eventType: payload?.eventType || "",
-                message: payload?.new || payload?.old || null
-              });
-            })
-            .on("postgres_changes", {
-              event: "*",
-              schema: "public",
-              table: TABLE.receipts
-            }, payload => {
-              notify("realtime-receipt", {
-                eventType: payload?.eventType || "",
-                receipt: payload?.new || payload?.old || null
-              });
-            })
-            .on("postgres_changes", {
-              event: "*",
-              schema: "public",
-              table: TABLE.members
-            }, payload => {
-              notify("realtime-members", {
-                eventType: payload?.eventType || "",
-                member: payload?.new || payload?.old || null
-              });
-            });
+          channel = client.channel(
+            "ksk-messages-" + user.id,
+            {
+              config: {
+                private: true
+              }
+            }
+          );
+
+          channel
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: TABLE.messages
+              },
+              payload => {
+                notify("realtime-message", {
+                  eventType: payload?.eventType || "",
+                  message: payload?.new || payload?.old || null
+                });
+              }
+            )
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: TABLE.receipts
+              },
+              payload => {
+                notify("realtime-receipt", {
+                  eventType: payload?.eventType || "",
+                  receipt: payload?.new || payload?.old || null
+                });
+              }
+            )
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: TABLE.members
+              },
+              payload => {
+                notify("realtime-members", {
+                  eventType: payload?.eventType || "",
+                  member: payload?.new || payload?.old || null
+                });
+              }
+            )
+            .on(
+              "postgres_changes",
+              {
+                event: "UPDATE",
+                schema: "public",
+                table: "user_privacy_preferences",
+                filter: "user_id=eq." + user.id
+              },
+              async () => {
+                if (
+                  realtimeChannel !== channel ||
+                  realtimeUserId !== user.id
+                ) {
+                  return;
+                }
+
+                notify("messenger-privacy-changed", {
+                  userId: user.id
+                });
+
+                await stopPresence();
+                await stopGlobalPresence();
+
+                await startGlobalPresence();
+
+                if (activePresenceConversation) {
+                  await startPresence(
+                    activePresenceConversation
+                  );
+                }
+              }
+            );
 
           realtimeChannel = channel;
           realtimeClient = client;
           realtimeUserId = user.id;
 
           timeoutId = global.setTimeout(() => {
-            console.warn("Messenger Realtime: subscription timeout");
-            notify("realtime-error", { status: "TIMED_OUT" });
+            console.warn(
+              "Messenger Realtime: subscription timeout"
+            );
+
+            notify("realtime-error", {
+              status: "TIMED_OUT"
+            });
+
             finish(false);
           }, 15000);
 
@@ -1959,17 +2281,27 @@
               notify("realtime-connected", {
                 userId: user.id
               });
+
               finish(true);
               return;
             }
 
             if (
-              status === "CHANNEL_ERROR" ||
-              status === "TIMED_OUT" ||
-              status === "CLOSED"
+              [
+                "CHANNEL_ERROR",
+                "TIMED_OUT",
+                "CLOSED"
+              ].includes(status)
             ) {
-              console.warn("Messenger Realtime:", status);
-              notify("realtime-error", { status });
+              console.warn(
+                "Messenger Realtime:",
+                status
+              );
+
+              notify("realtime-error", {
+                status
+              });
+
               finish(false);
             }
           });
@@ -1986,7 +2318,10 @@
             try {
               await client.removeChannel(channel);
             } catch (error) {
-              console.warn("Realtime failed-channel cleanup:", error);
+              console.warn(
+                "Realtime failed-channel cleanup:",
+                error
+              );
             }
           }
 
@@ -1995,16 +2330,20 @@
 
         await updateLastSeen();
         await startGlobalPresence();
+
         return true;
 
       } catch (error) {
-        console.error("Messenger Realtime:", error);
+        console.error(
+          "Messenger Realtime:",
+          error
+        );
 
-        if (realtimeChannel === channel) {
-          realtimeChannel = null;
-          realtimeClient = null;
-          realtimeUserId = "";
-        }
+        const channel = realtimeChannel;
+
+        realtimeChannel = null;
+        realtimeClient = null;
+        realtimeUserId = "";
 
         if (channel && client.removeChannel) {
           try {
