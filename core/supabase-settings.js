@@ -5,11 +5,12 @@
    SAINO — SUPABASE SETTINGS ADAPTER
 
    Responsibilities:
-   - Existing user_settings JSON settings
+   - User settings
    - Notification preferences
    - Privacy preferences
    - Chat preferences
-   - Hidden stories
+   - Hidden stories management
+   - Blocked users management
    - Authenticated-user ownership
 ========================================================= */
 
@@ -23,7 +24,9 @@
     notifications: "user_notification_preferences",
     privacy: "user_privacy_preferences",
     chat: "user_chat_settings",
-    hiddenStories: "user_hidden_stories"
+    hiddenStories: "user_hidden_stories",
+    blocks: "user_blocks",
+    profiles: "profiles"
   });
 
   const ALLOWED_FIELDS = Object.freeze({
@@ -74,6 +77,9 @@
     ]
   });
 
+  const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
   let initialized = false;
 
   function isObject(value) {
@@ -86,6 +92,16 @@
 
   function normalizeSettings(value) {
     return isObject(value) ? value : {};
+  }
+
+  function validateUserId(value) {
+    const id = String(value || "").trim();
+
+    if (!UUID_PATTERN.test(id)) {
+      throw new TypeError("A valid user ID is required.");
+    }
+
+    return id;
   }
 
   function filterFields(section, values) {
@@ -283,6 +299,40 @@
   }
 
   /* =======================================================
+     SHARED PROFILE LOOKUP
+  ======================================================= */
+
+  async function loadUserProfiles(client, userIds) {
+    const ids = [...new Set(
+      (Array.isArray(userIds) ? userIds : [])
+        .map(id => String(id || "").trim())
+        .filter(id => UUID_PATTERN.test(id))
+    )];
+
+    if (!ids.length) return [];
+
+    const { data, error } = await client
+      .from(TABLES.profiles)
+      .select("id, name, first_name, last_name, avatar_url")
+      .in("id", ids);
+
+    if (error) throw error;
+
+    return Array.isArray(data) ? data : [];
+  }
+
+  function attachProfiles(rows, profiles, idField) {
+    const profileMap = new Map(
+      profiles.map(profile => [profile.id, profile])
+    );
+
+    return rows.map(row => ({
+      ...row,
+      profile: profileMap.get(row[idField]) || null
+    }));
+  }
+
+  /* =======================================================
      HIDDEN STORIES
   ======================================================= */
 
@@ -297,16 +347,18 @@
 
     if (error) throw error;
 
-    return Array.isArray(data) ? data : [];
+    const rows = Array.isArray(data) ? data : [];
+
+    const profiles = await loadUserProfiles(
+      client,
+      rows.map(row => row.hidden_user_id)
+    );
+
+    return attachProfiles(rows, profiles, "hidden_user_id");
   }
 
   async function hideStoryFromUser(hiddenUserId) {
-    const targetId = String(hiddenUserId || "").trim();
-
-    if (!targetId) {
-      throw new TypeError("A valid user ID is required.");
-    }
-
+    const targetId = validateUserId(hiddenUserId);
     const { client, user } = await getContext();
 
     if (targetId === user.id) {
@@ -331,19 +383,87 @@
   }
 
   async function unhideStoryFromUser(hiddenUserId) {
-    const targetId = String(hiddenUserId || "").trim();
-
-    if (!targetId) {
-      throw new TypeError("A valid user ID is required.");
-    }
-
+    const targetId = validateUserId(hiddenUserId);
     const { client, user } = await getContext();
+
+    if (targetId === user.id) {
+      throw new Error("Invalid hidden story target.");
+    }
 
     const { error } = await client
       .from(TABLES.hiddenStories)
       .delete()
       .eq("owner_id", user.id)
       .eq("hidden_user_id", targetId);
+
+    if (error) throw error;
+
+    return true;
+  }
+
+  /* =======================================================
+     BLOCKED USERS
+  ======================================================= */
+
+  async function loadBlockedUsers() {
+    const { client, user } = await getContext();
+
+    const { data, error } = await client
+      .from(TABLES.blocks)
+      .select("blocked_id, created_at")
+      .eq("blocker_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const rows = Array.isArray(data) ? data : [];
+
+    const profiles = await loadUserProfiles(
+      client,
+      rows.map(row => row.blocked_id)
+    );
+
+    return attachProfiles(rows, profiles, "blocked_id");
+  }
+
+  async function blockUser(blockedUserId) {
+    const targetId = validateUserId(blockedUserId);
+    const { client, user } = await getContext();
+
+    if (targetId === user.id) {
+      throw new Error("You cannot block your own account.");
+    }
+
+    const { data, error } = await client
+      .from(TABLES.blocks)
+      .upsert(
+        {
+          blocker_id: user.id,
+          blocked_id: targetId
+        },
+        { onConflict: "blocker_id,blocked_id" }
+      )
+      .select("blocker_id, blocked_id, created_at")
+      .single();
+
+    if (error) throw error;
+
+    return data;
+  }
+
+  async function unblockUser(blockedUserId) {
+    const targetId = validateUserId(blockedUserId);
+    const { client, user } = await getContext();
+
+    if (targetId === user.id) {
+      throw new Error("Invalid blocked user.");
+    }
+
+    const { error } = await client
+      .from(TABLES.blocks)
+      .delete()
+      .eq("blocker_id", user.id)
+      .eq("blocked_id", targetId);
 
     if (error) throw error;
 
@@ -372,6 +492,10 @@
     loadHiddenStories,
     hideStoryFromUser,
     unhideStoryFromUser,
+
+    loadBlockedUsers,
+    blockUser,
+    unblockUser,
 
     isInitialized() {
       return initialized;
