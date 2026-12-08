@@ -1,19 +1,6 @@
 
 "use strict";
 
-/* =========================================================
-   SAINO — SUPABASE SETTINGS ADAPTER
-
-   Responsibilities:
-   - User settings
-   - Notification preferences
-   - Privacy preferences
-   - Chat preferences
-   - Hidden stories management
-   - Blocked users management
-   - Authenticated-user ownership
-========================================================= */
-
 (function (global) {
   "use strict";
 
@@ -32,6 +19,7 @@
     notifications: [
       "messages_enabled",
       "friend_requests_enabled",
+      "followers_enabled",
       "reactions_enabled",
       "comments_enabled",
       "group_notifications_enabled",
@@ -45,7 +33,6 @@
       "quiet_hours_end",
       "quiet_hours_timezone"
     ],
-
     privacy: [
       "profile_photo_visibility",
       "about_visibility",
@@ -64,7 +51,6 @@
       "search_engine_indexing",
       "tag_review_required"
     ],
-
     chat: [
       "wallpaper",
       "media_visibility_in_gallery",
@@ -79,14 +65,35 @@
   const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+  const BOOLEAN_FIELDS = new Set([
+    "messages_enabled",
+    "friend_requests_enabled",
+    "followers_enabled",
+    "reactions_enabled",
+    "comments_enabled",
+    "group_notifications_enabled",
+    "birthday_reminders_enabled",
+    "email_notifications_enabled",
+    "in_app_sound_enabled",
+    "in_app_vibration_enabled",
+    "notification_previews_enabled",
+    "quiet_hours_enabled",
+    "read_receipts_enabled",
+    "typing_indicator_enabled",
+    "discoverable_by_email",
+    "discoverable_by_phone",
+    "search_engine_indexing",
+    "tag_review_required",
+    "media_visibility_in_gallery",
+    "emoji_shortcuts_enabled"
+  ]);
+
   let initialized = false;
 
   function isObject(value) {
-    return (
-      value !== null &&
+    return value !== null &&
       typeof value === "object" &&
-      !Array.isArray(value)
-    );
+      !Array.isArray(value);
   }
 
   function normalizeSettings(value) {
@@ -103,6 +110,45 @@
     return id;
   }
 
+  function validateClock(value, field) {
+    const time = String(value || "").trim();
+
+    if (!/^\d{2}:\d{2}(:\d{2})?$/.test(time)) {
+      throw new TypeError(`${field} must be a valid time.`);
+    }
+
+    const [hours, minutes, seconds = "00"] =
+      time.split(":").map(Number);
+
+    if (
+      hours > 23 ||
+      minutes > 59 ||
+      seconds > 59
+    ) {
+      throw new TypeError(`${field} is outside the valid time range.`);
+    }
+
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  }
+
+  function validateTimezone(value) {
+    const timezone = String(value || "").trim();
+
+    if (!timezone || timezone.length > 80) {
+      throw new TypeError("A valid timezone is required.");
+    }
+
+    try {
+      new Intl.DateTimeFormat("en", {
+        timeZone: timezone
+      });
+    } catch (_) {
+      throw new TypeError("Invalid IANA timezone.");
+    }
+
+    return timezone;
+  }
+
   function filterFields(section, values) {
     if (!isObject(values)) {
       throw new TypeError("Preferences must be a valid object.");
@@ -117,9 +163,40 @@
     const result = {};
 
     for (const key of allowed) {
-      if (Object.prototype.hasOwnProperty.call(values, key)) {
-        result[key] = values[key];
+      if (!Object.prototype.hasOwnProperty.call(values, key)) {
+        continue;
       }
+
+      let value = values[key];
+
+      if (BOOLEAN_FIELDS.has(key) && typeof value !== "boolean") {
+        throw new TypeError(`${key} must be true or false.`);
+      }
+
+      if (
+        key === "quiet_hours_start" ||
+        key === "quiet_hours_end"
+      ) {
+        value = validateClock(value, key);
+      }
+
+      if (key === "quiet_hours_timezone") {
+        value = validateTimezone(value);
+      }
+
+      if (key === "disappearing_messages_seconds") {
+        value = Number(value);
+
+        if (
+          !Number.isInteger(value) ||
+          value < 0 ||
+          value > 2592000
+        ) {
+          throw new TypeError("Invalid disappearing message duration.");
+        }
+      }
+
+      result[key] = value;
     }
 
     if (!Object.keys(result).length) {
@@ -158,10 +235,6 @@
     return true;
   }
 
-  /* =======================================================
-     LEGACY USER SETTINGS
-  ======================================================= */
-
   async function loadMySettings() {
     const { client, user } = await getContext();
 
@@ -195,15 +268,13 @@
 
     const { client, user } = await getContext();
 
-    const payload = {
-      user_id: user.id,
-      settings: normalizeSettings(settings),
-      updated_at: new Date().toISOString()
-    };
-
     const { data, error } = await client
       .from(TABLES.settings)
-      .upsert(payload, { onConflict: "user_id" })
+      .upsert({
+        user_id: user.id,
+        settings: normalizeSettings(settings),
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" })
       .select("settings, updated_at")
       .single();
 
@@ -215,10 +286,6 @@
       exists: true
     };
   }
-
-  /* =======================================================
-     NOTIFICATION / PRIVACY / CHAT PREFERENCES
-  ======================================================= */
 
   async function loadPreference(section) {
     const table = TABLES[section];
@@ -253,53 +320,38 @@
     const fields = filterFields(section, values);
     const { client, user } = await getContext();
 
-    const payload = {
-      user_id: user.id,
-      ...fields,
-      updated_at: new Date().toISOString()
-    };
-
     const { data, error } = await client
       .from(table)
-      .upsert(payload, { onConflict: "user_id" })
+      .upsert({
+        user_id: user.id,
+        ...fields,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" })
       .select("*")
       .single();
 
     if (error) throw error;
 
-    return {
-      data,
-      exists: true
-    };
+    return { data, exists: true };
   }
 
-  async function loadNotificationPreferences() {
-    return loadPreference("notifications");
-  }
+  const loadNotificationPreferences =
+    () => loadPreference("notifications");
 
-  async function saveNotificationPreferences(values) {
-    return savePreference("notifications", values);
-  }
+  const saveNotificationPreferences =
+    values => savePreference("notifications", values);
 
-  async function loadPrivacyPreferences() {
-    return loadPreference("privacy");
-  }
+  const loadPrivacyPreferences =
+    () => loadPreference("privacy");
 
-  async function savePrivacyPreferences(values) {
-    return savePreference("privacy", values);
-  }
+  const savePrivacyPreferences =
+    values => savePreference("privacy", values);
 
-  async function loadChatSettings() {
-    return loadPreference("chat");
-  }
+  const loadChatSettings =
+    () => loadPreference("chat");
 
-  async function saveChatSettings(values) {
-    return savePreference("chat", values);
-  }
-
-  /* =======================================================
-     PRIVACY-SAFE RELATED PROFILE LOOKUP
-  ======================================================= */
+  const saveChatSettings =
+    values => savePreference("chat", values);
 
   async function loadUserProfiles(client, userIds) {
     const ids = [...new Set(
@@ -336,10 +388,6 @@
     }));
   }
 
-  /* =======================================================
-     HIDDEN STORIES
-  ======================================================= */
-
   async function loadHiddenStories() {
     const { client, user } = await getContext();
 
@@ -371,18 +419,14 @@
 
     const { data, error } = await client
       .from(TABLES.hiddenStories)
-      .upsert(
-        {
-          owner_id: user.id,
-          hidden_user_id: targetId
-        },
-        { onConflict: "owner_id,hidden_user_id" }
-      )
+      .upsert({
+        owner_id: user.id,
+        hidden_user_id: targetId
+      }, { onConflict: "owner_id,hidden_user_id" })
       .select("owner_id, hidden_user_id, created_at")
       .single();
 
     if (error) throw error;
-
     return data;
   }
 
@@ -401,13 +445,8 @@
       .eq("hidden_user_id", targetId);
 
     if (error) throw error;
-
     return true;
   }
-
-  /* =======================================================
-     BLOCKED USERS
-  ======================================================= */
 
   async function loadBlockedUsers() {
     const { client, user } = await getContext();
@@ -440,18 +479,14 @@
 
     const { data, error } = await client
       .from(TABLES.blocks)
-      .upsert(
-        {
-          blocker_id: user.id,
-          blocked_id: targetId
-        },
-        { onConflict: "blocker_id,blocked_id" }
-      )
+      .upsert({
+        blocker_id: user.id,
+        blocked_id: targetId
+      }, { onConflict: "blocker_id,blocked_id" })
       .select("blocker_id, blocked_id, created_at")
       .single();
 
     if (error) throw error;
-
     return data;
   }
 
@@ -470,17 +505,11 @@
       .eq("blocked_id", targetId);
 
     if (error) throw error;
-
     return true;
   }
 
-  /* =======================================================
-     PUBLIC API
-  ======================================================= */
-
   global.KSKSupabaseSettings = Object.freeze({
     initialize,
-
     loadMySettings,
     saveMySettings,
 
