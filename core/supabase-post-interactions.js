@@ -79,20 +79,81 @@
     );
   }
 
-  function normalizeComment(row) {
+  /*
+   * COMMENT NORMALIZATION
+   *
+   * Avatar is never read from a historical comment snapshot.
+   * It is supplied only by the privacy-filtered profile RPC.
+   */
+
+  function normalizeComment(row, authorMap = new Map()) {
     if (!row) return null;
+
+    const userId = String(row.user_id || "");
+    const authorProfile = authorMap.get(userId);
 
     return {
       id: String(row.id || ""),
       postId: String(row.post_id || ""),
-      userId: String(row.user_id || ""),
+      userId,
       parentId: row.parent_id || null,
       text: String(row.content || ""),
-      author: String(row.author_name || "Saino सदस्य"),
-      avatar: String(row.author_avatar_url || ""),
+      author: String(
+        row.author_name ||
+        authorProfile?.name ||
+        "Saino सदस्य"
+      ),
+      avatar: String(authorProfile?.avatar_url || ""),
       createdAt: row.created_at || ""
     };
   }
+
+  /*
+   * COMMENT AUTHOR PRIVACY LOOKUP
+   *
+   * Never query profiles directly for another user.
+   * If the RPC is unavailable, comments still load
+   * with an empty avatar rather than exposing snapshots.
+   */
+
+  async function getCommentAuthorMap(client, rows) {
+    const userIds = [...new Set(
+      (Array.isArray(rows) ? rows : [])
+        .map(row => String(row?.user_id || "").trim())
+        .filter(Boolean)
+    )];
+
+    if (!userIds.length) return new Map();
+
+    try {
+      const { data, error } = await client.rpc(
+        "get_profile_cards",
+        {
+          p_user_ids: userIds
+        }
+      );
+
+      if (error) throw error;
+
+      return new Map(
+        (Array.isArray(data) ? data : [])
+          .filter(row => row?.id)
+          .map(row => [String(row.id), row])
+      );
+
+    } catch (error) {
+      console.warn(
+        "Comment author privacy lookup failed:",
+        error
+      );
+
+      return new Map();
+    }
+  }
+
+  /*
+   * POST REACTION STATE
+   */
 
   async function getPostStates(postIds) {
     try {
@@ -169,7 +230,10 @@
       return result(true, "POST_STATES_LOADED", states);
 
     } catch (error) {
-      console.error("Post interaction state load failed:", error);
+      console.error(
+        "Post interaction state load failed:",
+        error
+      );
 
       return result(
         false,
@@ -179,6 +243,10 @@
       );
     }
   }
+
+  /*
+   * CREATE / UPDATE / REMOVE REACTION
+   */
 
   async function toggleReaction(postId, emoji) {
     try {
@@ -250,7 +318,10 @@
       );
 
     } catch (error) {
-      console.error("Post reaction update failed:", error);
+      console.error(
+        "Post reaction update failed:",
+        error
+      );
 
       return result(
         false,
@@ -264,6 +335,10 @@
   async function toggleLike(postId) {
     return toggleReaction(postId, LIKE_EMOJI);
   }
+
+  /*
+   * SAVE / UNSAVE POST
+   */
 
   async function toggleSave(postId) {
     try {
@@ -293,7 +368,11 @@
 
         if (error) throw error;
 
-        return result(true, "POST_UNSAVED", { saved: false });
+        return result(
+          true,
+          "POST_UNSAVED",
+          { saved: false }
+        );
       }
 
       const { error } = await client
@@ -305,10 +384,17 @@
 
       if (error) throw error;
 
-      return result(true, "POST_SAVED", { saved: true });
+      return result(
+        true,
+        "POST_SAVED",
+        { saved: true }
+      );
 
     } catch (error) {
-      console.error("Post save update failed:", error);
+      console.error(
+        "Post save update failed:",
+        error
+      );
 
       return result(
         false,
@@ -318,6 +404,13 @@
       );
     }
   }
+
+  /*
+   * LOAD COMMENTS
+   *
+   * The avatar snapshot column is intentionally
+   * excluded from SELECT.
+   */
 
   async function getComments(postId, options = {}) {
     try {
@@ -329,7 +422,10 @@
 
       const { client } = await getContext();
 
-      const requested = Number(options.limit || COMMENT_PAGE_SIZE);
+      const requested = Number(
+        options.limit || COMMENT_PAGE_SIZE
+      );
+
       const limit = Math.min(
         50,
         Math.max(
@@ -343,7 +439,7 @@
       const { data, error } = await client
         .from(COMMENTS)
         .select(
-          "id,post_id,user_id,parent_id,content,author_name,author_avatar_url,created_at"
+          "id,post_id,user_id,parent_id,content,author_name,created_at"
         )
         .eq("post_id", id)
         .order("created_at", { ascending: false })
@@ -351,15 +447,29 @@
 
       if (error) throw error;
 
-      const comments = (data || [])
-        .map(normalizeComment)
+      const rows = Array.isArray(data) ? data : [];
+
+      const authorMap = await getCommentAuthorMap(
+        client,
+        rows
+      );
+
+      const comments = rows
+        .map(row => normalizeComment(row, authorMap))
         .filter(Boolean)
         .reverse();
 
-      return result(true, "COMMENTS_LOADED", comments);
+      return result(
+        true,
+        "COMMENTS_LOADED",
+        comments
+      );
 
     } catch (error) {
-      console.error("Post comments load failed:", error);
+      console.error(
+        "Post comments load failed:",
+        error
+      );
 
       return result(
         false,
@@ -369,6 +479,12 @@
       );
     }
   }
+
+  /*
+   * ADD COMMENT
+   *
+   * Never store avatar_url in a comment row.
+   */
 
   async function addComment(postId, value) {
     try {
@@ -394,7 +510,9 @@
       const profile =
         await global.KSKSupabaseProfile?.getMyProfile?.();
 
-      const authorName = String(profile?.name || "").trim();
+      const authorName = String(
+        profile?.name || ""
+      ).trim();
 
       if (!authorName) {
         throw new Error(
@@ -409,24 +527,31 @@
           user_id: user.id,
           parent_id: null,
           content,
-          author_name: authorName.slice(0, 120),
-          author_avatar_url: profile?.avatar || null
+          author_name: authorName.slice(0, 120)
         })
         .select(
-          "id,post_id,user_id,parent_id,content,author_name,author_avatar_url,created_at"
+          "id,post_id,user_id,parent_id,content,author_name,created_at"
         )
         .single();
 
       if (error) throw error;
 
+      const authorMap = await getCommentAuthorMap(
+        client,
+        [data]
+      );
+
       return result(
         true,
         "COMMENT_CREATED",
-        normalizeComment(data)
+        normalizeComment(data, authorMap)
       );
 
     } catch (error) {
-      console.error("Post comment create failed:", error);
+      console.error(
+        "Post comment create failed:",
+        error
+      );
 
       return result(
         false,
@@ -436,6 +561,10 @@
       );
     }
   }
+
+  /*
+   * DELETE OWN COMMENT
+   */
 
   async function deleteComment(commentId) {
     try {
@@ -463,10 +592,17 @@
         );
       }
 
-      return result(true, "COMMENT_DELETED", { id });
+      return result(
+        true,
+        "COMMENT_DELETED",
+        { id }
+      );
 
     } catch (error) {
-      console.error("Post comment delete failed:", error);
+      console.error(
+        "Post comment delete failed:",
+        error
+      );
 
       return result(
         false,
@@ -476,6 +612,10 @@
       );
     }
   }
+
+  /*
+   * REALTIME RETRY
+   */
 
   function scheduleRealtimeRetry(generation) {
     if (
@@ -487,7 +627,10 @@
 
     const delay = Math.min(
       30000,
-      1500 * Math.pow(2, Math.min(realtimeRetryAttempt, 5))
+      1500 * Math.pow(
+        2,
+        Math.min(realtimeRetryAttempt, 5)
+      )
     );
 
     realtimeRetryAttempt += 1;
@@ -504,19 +647,27 @@
   }
 
   async function removeRealtimeChannel(channel, client) {
-    if (!channel || !client?.removeChannel) return true;
+    if (!channel || !client?.removeChannel) {
+      return true;
+    }
 
     try {
       await client.removeChannel(channel);
       return true;
+
     } catch (error) {
       console.warn(
         "Post interaction realtime cleanup failed:",
         error
       );
+
       return false;
     }
   }
+
+  /*
+   * STOP REALTIME
+   */
 
   async function stopRealtime() {
     realtimeGeneration += 1;
@@ -535,10 +686,17 @@
     realtimeClient = null;
     realtimeUserId = "";
 
-    await removeRealtimeChannel(oldChannel, oldClient);
+    await removeRealtimeChannel(
+      oldChannel,
+      oldClient
+    );
 
     return true;
   }
+
+  /*
+   * START REALTIME
+   */
 
   async function startRealtime() {
     if (realtimeStartPromise) {
@@ -553,10 +711,12 @@
 
       try {
         context = await getContext();
+
       } catch (_) {
         if (generation === realtimeGeneration) {
           await stopRealtime();
         }
+
         return false;
       }
 
@@ -581,7 +741,10 @@
       realtimeClient = null;
       realtimeUserId = "";
 
-      await removeRealtimeChannel(oldChannel, oldClient);
+      await removeRealtimeChannel(
+        oldChannel,
+        oldClient
+      );
 
       if (generation !== realtimeGeneration) {
         return false;
@@ -591,8 +754,12 @@
       let timeoutId = null;
 
       try {
-        if (typeof client.realtime?.setAuth === "function") {
-          await client.realtime.setAuth(session.access_token);
+        if (
+          typeof client.realtime?.setAuth === "function"
+        ) {
+          await client.realtime.setAuth(
+            session.access_token
+          );
         }
 
         if (generation !== realtimeGeneration) {
@@ -616,7 +783,9 @@
               table: REACTIONS
             },
             payload => {
-              if (generation !== realtimeGeneration) return;
+              if (generation !== realtimeGeneration) {
+                return;
+              }
 
               const postId =
                 payload?.new?.post_id ||
@@ -626,12 +795,15 @@
               if (!postId) return;
 
               global.dispatchEvent(
-                new CustomEvent("ksk:post-interactions-change", {
-                  detail: {
-                    type: "reaction",
-                    postId: String(postId)
+                new CustomEvent(
+                  "ksk:post-interactions-change",
+                  {
+                    detail: {
+                      type: "reaction",
+                      postId: String(postId)
+                    }
                   }
-                })
+                )
               );
             }
           );
@@ -670,7 +842,10 @@
               realtimeRetryAttempt = 0;
 
               if (realtimeRetryTimer !== null) {
-                global.clearTimeout(realtimeRetryTimer);
+                global.clearTimeout(
+                  realtimeRetryTimer
+                );
+
                 realtimeRetryTimer = null;
               }
 
@@ -688,15 +863,23 @@
           });
         });
 
-        if (!subscribed || generation !== realtimeGeneration) {
+        if (
+          !subscribed ||
+          generation !== realtimeGeneration
+        ) {
           if (realtimeChannel === channel) {
             realtimeChannel = null;
             realtimeClient = null;
             realtimeUserId = "";
           }
 
-          await removeRealtimeChannel(channel, client);
+          await removeRealtimeChannel(
+            channel,
+            client
+          );
+
           scheduleRealtimeRetry(generation);
+
           return false;
         }
 
@@ -714,7 +897,11 @@
           realtimeUserId = "";
         }
 
-        await removeRealtimeChannel(channel, client);
+        await removeRealtimeChannel(
+          channel,
+          client
+        );
+
         scheduleRealtimeRetry(generation);
 
         return false;
@@ -731,21 +918,31 @@
     return startPromise;
   }
 
-  global.addEventListener("ksk:auth-change", event => {
-    if (event.detail?.user?.id) {
-      startRealtime();
-    } else {
-      stopRealtime();
-    }
-  });
+  /*
+   * AUTH / NETWORK LIFECYCLE
+   */
 
-  global.addEventListener("ksk:auth-ready", event => {
-    if (event.detail?.user?.id) {
-      startRealtime();
-    } else {
-      stopRealtime();
+  global.addEventListener(
+    "ksk:auth-change",
+    event => {
+      if (event.detail?.user?.id) {
+        startRealtime();
+      } else {
+        stopRealtime();
+      }
     }
-  });
+  );
+
+  global.addEventListener(
+    "ksk:auth-ready",
+    event => {
+      if (event.detail?.user?.id) {
+        startRealtime();
+      } else {
+        stopRealtime();
+      }
+    }
+  );
 
   global.addEventListener("online", () => {
     if (realtimeRetryTimer !== null) {
@@ -766,6 +963,10 @@
     stopRealtime();
   });
 
+  /*
+   * PUBLIC API
+   */
+
   global.KSKSupabasePostInteractions = Object.freeze({
     initialize: async () => {
       const initialized =
@@ -774,6 +975,7 @@
       if (!initialized) return false;
 
       await startRealtime();
+
       return true;
     },
 
@@ -789,6 +991,8 @@
     stopRealtime
   });
 
-  console.info("KSK Supabase Post Interactions loaded.");
+  console.info(
+    "KSK Supabase Post Interactions loaded."
+  );
 
 })(window);
