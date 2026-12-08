@@ -475,13 +475,16 @@ notifications: {
     chat: "saveChatSettings"
   };
 
-  async function savePreference(section, key, value, control) {
+    async function savePreference(section, key, value, control) {
     const method = PREFERENCE_METHODS[section];
     const expectedUserId = currentUserId();
 
     if (!method || !expectedUserId || expectedUserId !== userId) {
       notify(
-        tr("Please reload your settings and try again.", "सेटिङ फेरि खोलेर प्रयास गर्नुहोस्।"),
+        tr(
+          "Please reload your settings and try again.",
+          "सेटिङ फेरि खोलेर प्रयास गर्नुहोस्।"
+        ),
         "error"
       );
       return;
@@ -503,20 +506,52 @@ notifications: {
         throw new Error("Settings save service is unavailable.");
       }
 
-      await saver.call(api(), { [key]: value });
+      const result = await saver.call(api(), { [key]: value });
 
       if (currentUserId() !== expectedUserId) return;
 
-      if (section === "chat" && key === "wallpaper") {
-        global.dispatchEvent(new CustomEvent("saino:chat-wallpaper-change", {
-          detail: { wallpaper: value }
-        }));
+      if (section === "notifications") {
+        const saved = result?.data || {};
+
+        preferences.notifications = {
+          ...preferences.notifications,
+          ...saved,
+          [key]: value
+        };
+
+        global.dispatchEvent(
+          new CustomEvent(
+            "saino:cloud-notification-preferences-saved",
+            {
+              detail: {
+                userId: expectedUserId,
+                key,
+                value
+              }
+            }
+          )
+        );
       }
 
-      notify(tr("Setting saved.", "सेटिङ सुरक्षित भयो।"));
+      if (section === "chat" && key === "wallpaper") {
+        global.dispatchEvent(
+          new CustomEvent("saino:chat-wallpaper-change", {
+            detail: { wallpaper: value }
+          })
+        );
+      }
+
+      notify(
+        tr("Setting saved.", "सेटिङ सुरक्षित भयो।")
+      );
+
       if (
         section === "notifications" &&
-        key === "quiet_hours_enabled"
+        (
+          key === "quiet_hours_enabled" ||
+          key === "in_app_sound_enabled" ||
+          key === "in_app_vibration_enabled"
+        )
       ) {
         render();
       }
@@ -525,14 +560,20 @@ notifications: {
         preferences[section][key] = previous;
 
         notify(
-          error?.message || tr("Could not save setting.", "सेटिङ सुरक्षित भएन।"),
+          error?.message ||
+            tr(
+              "Could not save setting.",
+              "सेटिङ सुरक्षित भएन।"
+            ),
           "error"
         );
 
         render();
       }
     } finally {
-      if (control?.isConnected) control.disabled = false;
+      if (control?.isConnected) {
+        control.disabled = false;
+      }
     }
   }
 
