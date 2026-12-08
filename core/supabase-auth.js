@@ -687,7 +687,6 @@
 
     return true;
   }
-
   /* =======================================================
      CHANGE PASSWORD
   ======================================================= */
@@ -748,6 +747,88 @@
     dispatchAuthChange();
     return true;
   }
+
+  /* =======================================================
+     CHANGE EMAIL
+  ======================================================= */
+
+  async function changeEmail(currentPassword, newEmail) {
+    const api = await initializeClient();
+
+    if (!isAuthenticated() || !session?.user?.email) {
+      throw new Error(t(
+        "इमेल परिवर्तन गर्न पहिले लगइन गर्नुहोस्।",
+        "Please sign in before changing your email."
+      ));
+    }
+
+    if (!currentPassword) {
+      throw new Error(t(
+        "हालको पासवर्ड लेख्नुहोस्।",
+        "Enter your current password."
+      ));
+    }
+
+    const normalizedEmail = String(newEmail || "")
+      .trim()
+      .toLowerCase();
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(normalizedEmail)) {
+      throw new Error(t(
+        "कृपया मान्य इमेल ठेगाना लेख्नुहोस्।",
+        "Please enter a valid email address."
+      ));
+    }
+
+    if (
+      normalizedEmail ===
+      String(session.user.email).trim().toLowerCase()
+    ) {
+      throw new Error(t(
+        "यो तपाईंको हालकै इमेल हो।",
+        "This is already your current email address."
+      ));
+    }
+
+    const verification = await api.auth.signInWithPassword({
+      email: session.user.email,
+      password: currentPassword
+    });
+
+    if (verification.error) throw verification.error;
+
+    if (!verification.data?.session) {
+      throw new Error(t(
+        "पासवर्ड पुष्टि हुन सकेन। फेरि लगइन गरेर प्रयास गर्नुहोस्।",
+        "Password verification did not create a session. Please sign in again."
+      ));
+    }
+
+    session = verification.data.session;
+
+    const result = await api.auth.updateUser({
+      email: normalizedEmail
+    });
+
+    if (result.error) throw result.error;
+
+    if (result.data?.user && session) {
+      session = {
+        ...session,
+        user: result.data.user
+      };
+    }
+
+    dispatchAuthChange();
+
+    return {
+      confirmationRequired: true,
+      email: normalizedEmail
+    };
+  }
+
 
   /* =======================================================
      UPDATE PASSWORD AFTER RESET LINK
@@ -1655,7 +1736,7 @@ function initializeClient() {
     signIn,
 
     // Account security
-    changePassword,
+        changeEmail,
 
     // Multi-factor authentication
     getMFAStatus,
