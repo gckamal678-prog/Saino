@@ -1857,11 +1857,6 @@
         user.id
       );
 
-      if (privacy.online === "nobody") {
-        await stopPresence();
-        return false;
-      }
-
       if (
         presenceChannel &&
         activePresenceConversation === id &&
@@ -1891,6 +1886,7 @@
           () => {
             if (presenceChannel !== channel) return;
 
+            // Hiding our own status must not hide other members' status.
             notify("presence-sync", {
               conversationId: id,
               state: channel.presenceState()
@@ -1940,39 +1936,57 @@
         }
 
         channel.subscribe(async status => {
+          if (settled) return;
+
           if (presenceChannel !== channel) {
             finish(false);
             return;
           }
 
           if (status === "SUBSCRIBED") {
-            try {
-              const tracked = await channel.track({
-                userId: user.id,
-                onlineAt: new Date().toISOString()
-              });
+            /*
+             * Presence tracking and typing broadcasts have separate
+             * privacy permissions in the database.
+             * A denied/failed track must not disable the typing channel.
+             */
+            if (privacy.online !== "nobody") {
+              try {
+                const tracked = await channel.track({
+                  userId: user.id,
+                  onlineAt: new Date().toISOString()
+                });
 
-              if (presenceChannel !== channel) {
-                finish(false);
-                return;
+                if (presenceChannel !== channel) {
+                  finish(false);
+                  return;
+                }
+
+                if (
+                  tracked === "ok" ||
+                  tracked === undefined
+                ) {
+                  await updateLastSeen();
+                } else {
+                  console.warn(
+                    "Presence tracking was not accepted:",
+                    tracked
+                  );
+                }
+              } catch (trackError) {
+                console.warn(
+                  "Presence tracking unavailable; typing channel remains active:",
+                  trackError
+                );
               }
-
-              await updateLastSeen();
-
-              finish(
-                tracked === "ok" ||
-                tracked === undefined
-              );
-
-            } catch (error) {
-              console.warn(
-                "Conversation Presence track:",
-                error
-              );
-
-              finish(false);
             }
 
+            if (presenceChannel !== channel) {
+              finish(false);
+              return;
+            }
+
+            // SUBSCRIBED is enough for authorized typing broadcasts.
+            finish(true);
             return;
           }
 
