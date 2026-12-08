@@ -51,7 +51,6 @@
     "media_path",
     "media_mime_type",
     "author_name",
-    "author_avatar_url",
     "visibility",
     "created_at",
     "updated_at"
@@ -212,8 +211,7 @@
     }
 
     return {
-      name: name.slice(0, 120),
-      avatar: String(profile.avatar || "").trim()
+      name: name.slice(0, 120)
     };
   }
 
@@ -310,29 +308,27 @@
       return avatarMap;
     }
 
-    try {
-      const { data, error } = await client
-        .from("profiles")
-        .select("id,avatar_url")
-        .in("id", userIds);
+    const { data, error } = await client.rpc(
+      "get_profile_cards",
+      { p_user_ids: userIds }
+    );
 
-      if (error) throw error;
-
-      (data || []).forEach(profile => {
-        const id = String(profile?.id || "").trim();
-        const avatar = String(profile?.avatar_url || "").trim();
-
-        if (id && avatar) {
-          avatarMap.set(id, avatar);
-        }
-      });
-
-    } catch (error) {
+    if (error) {
       console.warn(
-        "Author avatar lookup failed; using post snapshots:",
+        "Privacy-filtered author avatar lookup failed:",
         error
       );
+      return avatarMap;
     }
+
+    (Array.isArray(data) ? data : []).forEach(profile => {
+      const id = String(profile?.id || "").trim();
+      const avatar = String(profile?.avatar_url || "").trim();
+
+      if (id && avatar) {
+        avatarMap.set(id, avatar);
+      }
+    });
 
     return avatarMap;
   }
@@ -365,13 +361,14 @@
 
     const authorId = String(row.user_id || "").trim();
 
-    const currentAvatar = avatarMap instanceof Map
-      ? avatarMap.get(authorId)
-      : "";
+    const effectiveAvatarMap = avatarMap instanceof Map
+      ? avatarMap
+      : await getAuthorAvatarMap([row], client);
 
-    const authorAvatar =
-      currentAvatar ||
-      String(row.author_avatar_url || "").trim();
+    const currentAvatar = effectiveAvatarMap.get(authorId);
+
+    // Historical post snapshots must never override current photo privacy.
+    const authorAvatar = currentAvatar || "";
 
     return {
       id: row.id,
@@ -909,7 +906,6 @@
         media_path: media?.path || null,
         media_mime_type: media?.mimeType || null,
         author_name: profile.name,
-        author_avatar_url: profile.avatar || null,
         visibility
       };
 
