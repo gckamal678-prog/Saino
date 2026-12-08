@@ -2044,10 +2044,6 @@
         return false;
       }
 
-      if (privacy.online === "nobody") {
-        return false;
-      }
-
       if (
         !presenceChannel ||
         activePresenceConversation !== id
@@ -2241,6 +2237,9 @@
                   return;
                 }
 
+                const currentConversation =
+                  activePresenceConversation;
+
                 notify("messenger-privacy-changed", {
                   userId: user.id
                 });
@@ -2250,10 +2249,8 @@
 
                 await startGlobalPresence();
 
-                if (activePresenceConversation) {
-                  await startPresence(
-                    activePresenceConversation
-                  );
+                if (currentConversation) {
+                  await startPresence(currentConversation);
                 }
               }
             );
