@@ -1523,53 +1523,46 @@ function renderPrivacy(node) {
   }
 
   function renderSecurity(node) {
-    node.innerHTML = `
-      <section class="saino-settings-section">
-        <h3>${tr("Password and security", "पासवर्ड र सुरक्षा")}</h3>
+  node.innerHTML = `
+    <section class="saino-settings-section">
+      <h3>${tr("Password and security", "पासवर्ड र सुरक्षा")}</h3>
 
-        <p class="saino-settings-description">
-          ${tr(
-            "Send a password reset link to your registered email address.",
-            "दर्ता गरिएको इमेलमा पासवर्ड परिवर्तन गर्ने लिंक पठाउनुहोस्।"
-          )}
-        </p>
+      <p class="saino-settings-description">
+        ${tr(
+          "Send a password reset link to your registered email address.",
+          "दर्ता गरिएको इमेलमा पासवर्ड परिवर्तन गर्ने लिंक पठाउनुहोस्।"
+        )}
+      </p>
 
-        <button
-          type="button"
-          class="saino-settings-primary"
-          data-settings-action="reset-password"
-        >
-          ${tr("Send password reset link", "पासवर्ड परिवर्तन लिंक पठाउनुहोस्")}
-        </button>
+      <button
+        type="button"
+        class="saino-settings-primary"
+        data-settings-action="reset-password"
+      >
+        ${tr("Send password reset link", "पासवर्ड परिवर्तन लिंक पठाउनुहोस्")}
+      </button>
+    </section>
 
-        <div class="saino-settings-section">
-          <h3>${tr("Active sessions", "लगइन भएका डिभाइसहरू")}</h3>
+    <section class="saino-settings-section">
+      <h3>${tr("Sign out everywhere", "सबै डिभाइसबाट लगआउट")}</h3>
 
-          <p class="saino-settings-description">
-            ${tr(
-              "Sign out your account from all devices, including this one.",
-              "यो डिभाइससहित तपाईंको खाता लगइन भएका सबै डिभाइसबाट लगआउट गर्नुहोस्।"
-            )}
-          </p>
+      <p class="saino-settings-description">
+        ${tr(
+          "Sign out your account from all devices, including this one.",
+          "यो डिभाइससहित तपाईंको खाता लगइन भएका सबै डिभाइसबाट लगआउट गर्नुहोस्।"
+        )}
+      </p>
 
-          <button
-            type="button"
-            class="saino-settings-primary"
-            data-settings-action="logout-everywhere"
-          >
-            ${tr("Log out all devices", "सबै डिभाइसबाट लगआउट")}
-          </button>
-        </div>
-
-        <p class="saino-settings-hint">
-          ${tr(
-            "Two-factor authentication, app lock and session management require additional secure authentication integration.",
-            "Two-factor, App Lock र Session व्यवस्थापनका लागि थप सुरक्षित Authentication जडान आवश्यक छ।"
-          )}
-        </p>
-      </section>
-    `;
-  }
+      <button
+        type="button"
+        class="saino-settings-primary"
+        data-settings-action="logout-everywhere"
+      >
+        ${tr("Log out all devices", "सबै डिभाइसबाट लगआउट")}
+      </button>
+    </section>
+  `;
+}
 
   function renderAbout(node) {
     node.innerHTML = `
