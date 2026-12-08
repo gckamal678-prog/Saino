@@ -1,4 +1,3 @@
-
 /* Saino Post Interactions — reactions, comments and saved posts. */
 (function (global) {
   "use strict";
@@ -18,8 +17,12 @@
   const COMMENT_PAGE_SIZE = 20;
 
   let realtimeChannel = null;
+  let realtimeClient = null;
   let realtimeUserId = "";
-  let realtimeStarting = false;
+  let realtimeStartPromise = null;
+  let realtimeGeneration = 0;
+  let realtimeRetryTimer = null;
+  let realtimeRetryAttempt = 0;
 
   function result(ok, code, data = null, message = "") {
     return { ok, code, data, message };
@@ -47,12 +50,13 @@
 
     const client = auth.getClient();
     const user = auth.getUser();
+    const session = auth.getSession?.();
 
-    if (!client || !user?.id) {
+    if (!client || !user?.id || !session?.access_token) {
       throw new Error("लगइन Session प्राप्त भएन। फेरि प्रयास गर्नुहोस्।");
     }
 
-    return { client, user };
+    return { client, user, session };
   }
 
   function cleanPostIds(postIds) {
@@ -473,108 +477,258 @@
     }
   }
 
+  function scheduleRealtimeRetry(generation) {
+    if (
+      generation !== realtimeGeneration ||
+      realtimeRetryTimer !== null
+    ) {
+      return false;
+    }
+
+    const delay = Math.min(
+      30000,
+      1500 * Math.pow(2, Math.min(realtimeRetryAttempt, 5))
+    );
+
+    realtimeRetryAttempt += 1;
+
+    realtimeRetryTimer = global.setTimeout(() => {
+      realtimeRetryTimer = null;
+
+      if (generation !== realtimeGeneration) return;
+
+      startRealtime();
+    }, delay);
+
+    return true;
+  }
+
+  async function removeRealtimeChannel(channel, client) {
+    if (!channel || !client?.removeChannel) return true;
+
+    try {
+      await client.removeChannel(channel);
+      return true;
+    } catch (error) {
+      console.warn(
+        "Post interaction realtime cleanup failed:",
+        error
+      );
+      return false;
+    }
+  }
+
   async function stopRealtime() {
-    const client = global.KSKSupabaseAuth?.getClient?.();
-    const old = realtimeChannel;
+    realtimeGeneration += 1;
+    realtimeStartPromise = null;
+    realtimeRetryAttempt = 0;
+
+    if (realtimeRetryTimer !== null) {
+      global.clearTimeout(realtimeRetryTimer);
+      realtimeRetryTimer = null;
+    }
+
+    const oldChannel = realtimeChannel;
+    const oldClient = realtimeClient;
 
     realtimeChannel = null;
+    realtimeClient = null;
     realtimeUserId = "";
 
-    if (old && client?.removeChannel) {
-      try {
-        await client.removeChannel(old);
-      } catch (error) {
-        console.warn(
-          "Post interaction realtime cleanup failed:",
-          error
-        );
-      }
-    }
+    await removeRealtimeChannel(oldChannel, oldClient);
 
     return true;
   }
 
   async function startRealtime() {
-    if (realtimeStarting) return false;
-
-    let context;
-
-    try {
-      context = await getContext();
-    } catch (_) {
-      await stopRealtime();
-      return false;
+    if (realtimeStartPromise) {
+      return realtimeStartPromise;
     }
 
-    const { client, user } = context;
+    const generation = realtimeGeneration;
+    let startPromise;
 
-    if (
-      realtimeChannel &&
-      realtimeUserId === user.id
-    ) {
-      return true;
-    }
+    startPromise = (async () => {
+      let context;
 
-    realtimeStarting = true;
-
-    try {
-      await stopRealtime();
-
-      const channel = client
-        .channel("saino-post-interactions-live")
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: REACTIONS
-          },
-          payload => {
-            global.dispatchEvent(
-              new CustomEvent("ksk:post-interactions-change", {
-                detail: {
-                  type: "reaction",
-                  postId:
-                    payload?.new?.post_id ||
-                    payload?.old?.post_id ||
-                    ""
-                }
-              })
-            );
-          }
-        );
-
-      realtimeChannel = channel;
-      realtimeUserId = user.id;
-
-      await channel.subscribe(status => {
-        if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT"
-        ) {
-          console.warn(
-            "Post interaction realtime status:",
-            status
-          );
+      try {
+        context = await getContext();
+      } catch (_) {
+        if (generation === realtimeGeneration) {
+          await stopRealtime();
         }
-      });
+        return false;
+      }
 
-      return true;
+      const { client, user, session } = context;
 
-    } catch (error) {
-      console.warn(
-        "Post interaction realtime could not start:",
-        error
-      );
+      if (generation !== realtimeGeneration) {
+        return false;
+      }
+
+      if (
+        realtimeChannel &&
+        realtimeClient === client &&
+        realtimeUserId === user.id
+      ) {
+        return true;
+      }
+
+      const oldChannel = realtimeChannel;
+      const oldClient = realtimeClient;
 
       realtimeChannel = null;
+      realtimeClient = null;
       realtimeUserId = "";
 
-      return false;
+      await removeRealtimeChannel(oldChannel, oldClient);
 
-    } finally {
-      realtimeStarting = false;
-    }
+      if (generation !== realtimeGeneration) {
+        return false;
+      }
+
+      let channel = null;
+      let timeoutId = null;
+
+      try {
+        if (typeof client.realtime?.setAuth === "function") {
+          await client.realtime.setAuth(session.access_token);
+        }
+
+        if (generation !== realtimeGeneration) {
+          return false;
+        }
+
+        channel = client
+          .channel(
+            "saino-post-interactions-live",
+            {
+              config: {
+                private: true
+              }
+            }
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: REACTIONS
+            },
+            payload => {
+              if (generation !== realtimeGeneration) return;
+
+              const postId =
+                payload?.new?.post_id ||
+                payload?.old?.post_id ||
+                "";
+
+              if (!postId) return;
+
+              global.dispatchEvent(
+                new CustomEvent("ksk:post-interactions-change", {
+                  detail: {
+                    type: "reaction",
+                    postId: String(postId)
+                  }
+                })
+              );
+            }
+          );
+
+        realtimeChannel = channel;
+        realtimeClient = client;
+        realtimeUserId = user.id;
+
+        const subscribed = await new Promise(resolve => {
+          let settled = false;
+
+          const finish = value => {
+            if (settled) return;
+
+            settled = true;
+
+            if (timeoutId !== null) {
+              global.clearTimeout(timeoutId);
+              timeoutId = null;
+            }
+
+            resolve(value);
+          };
+
+          timeoutId = global.setTimeout(() => {
+            finish(false);
+          }, 15000);
+
+          channel.subscribe(status => {
+            if (generation !== realtimeGeneration) {
+              finish(false);
+              return;
+            }
+
+            if (status === "SUBSCRIBED") {
+              realtimeRetryAttempt = 0;
+
+              if (realtimeRetryTimer !== null) {
+                global.clearTimeout(realtimeRetryTimer);
+                realtimeRetryTimer = null;
+              }
+
+              finish(true);
+              return;
+            }
+
+            if (
+              status === "CHANNEL_ERROR" ||
+              status === "TIMED_OUT" ||
+              status === "CLOSED"
+            ) {
+              finish(false);
+            }
+          });
+        });
+
+        if (!subscribed || generation !== realtimeGeneration) {
+          if (realtimeChannel === channel) {
+            realtimeChannel = null;
+            realtimeClient = null;
+            realtimeUserId = "";
+          }
+
+          await removeRealtimeChannel(channel, client);
+          scheduleRealtimeRetry(generation);
+          return false;
+        }
+
+        return true;
+
+      } catch (error) {
+        console.warn(
+          "Post interaction realtime could not start:",
+          error
+        );
+
+        if (realtimeChannel === channel) {
+          realtimeChannel = null;
+          realtimeClient = null;
+          realtimeUserId = "";
+        }
+
+        await removeRealtimeChannel(channel, client);
+        scheduleRealtimeRetry(generation);
+
+        return false;
+      }
+
+    })().finally(() => {
+      if (realtimeStartPromise === startPromise) {
+        realtimeStartPromise = null;
+      }
+    });
+
+    realtimeStartPromise = startPromise;
+
+    return startPromise;
   }
 
   global.addEventListener("ksk:auth-change", event => {
@@ -591,6 +745,25 @@
     } else {
       stopRealtime();
     }
+  });
+
+  global.addEventListener("online", () => {
+    if (realtimeRetryTimer !== null) {
+      global.clearTimeout(realtimeRetryTimer);
+      realtimeRetryTimer = null;
+    }
+
+    startRealtime();
+  });
+
+  global.addEventListener("pageshow", event => {
+    if (event?.persisted) {
+      startRealtime();
+    }
+  });
+
+  global.addEventListener("pagehide", () => {
+    stopRealtime();
   });
 
   global.KSKSupabasePostInteractions = Object.freeze({
