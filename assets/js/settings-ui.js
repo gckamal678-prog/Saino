@@ -1125,158 +1125,240 @@
     `;
   }
 
-  function renderPrivacy(node) {
-    if (birthdayLoadError) {
-      node.innerHTML = `
-        <section class="saino-settings-section">
-          <h3>${tr("Birthday privacy", "जन्ममिति गोपनीयता")}</h3>
-          <p class="saino-settings-notice">${esc(birthdayLoadError)}</p>
-        </section>
-      `;
-      return;
-    }
-
-    if (!birthdaySettings) {
-      node.innerHTML = `
-        <div class="saino-settings-loading">
-          ${tr("Loading privacy settings…", "गोपनीयता सेटिङ लोड हुँदैछ…")}
-        </div>
-      `;
-      return;
-    }
-
-    const p = preferences.privacy;
-    const hasBirthday = Boolean(birthdaySettings.dateOfBirth);
-    const today = localDateString();
-
+function renderPrivacy(node) {
+  if (birthdayLoadError) {
     node.innerHTML = `
       <section class="saino-settings-section">
         <h3>${tr("Birthday privacy", "जन्ममिति गोपनीयता")}</h3>
-
-        <label class="saino-settings-field">
-          <span>${tr("Date of birth", "जन्ममिति")}</span>
-          <input
-            type="date"
-            data-settings-birthday-date
-            value="${esc(birthdaySettings.dateOfBirth || "")}"
-            max="${today}"
-            autocomplete="bday"
-          >
-        </label>
-
-        <label class="saino-settings-field">
-          <span>${tr("Who can see your birthday?", "जन्मदिन कसले देख्न पाउने?")}</span>
-
-          <select data-settings-birthday-visibility ${hasBirthday ? "" : "disabled"}>
-            <option value="only_me" ${birthdaySettings.birthdayVisibility === "only_me" ? "selected" : ""}>${tr("Only me", "मात्र म")}</option>
-            <option value="friends" ${birthdaySettings.birthdayVisibility === "friends" ? "selected" : ""}>${tr("Friends", "साथीहरू")}</option>
-            <option value="public" ${birthdaySettings.birthdayVisibility === "public" ? "selected" : ""}>${tr("Everyone", "सबैले")}</option>
-          </select>
-        </label>
-
-        ${toggleField("legacy-birthday", "showBirthYear",
-          tr("Show birth year", "जन्म वर्ष देखाउने"),
-          "", birthdaySettings.showBirthYear)}
+        <p class="saino-settings-notice">${esc(birthdayLoadError)}</p>
       </section>
-
-      <section class="saino-settings-section">
-        <h3>${tr("Profile visibility", "प्रोफाइल कसले देख्ने")}</h3>
-
-        ${selectField("privacy", "profile_photo_visibility",
-          tr("Profile photo", "प्रोफाइल फोटो"),
-          ["public", "friends", "only_me"],
-          p.profile_photo_visibility)}
-
-        ${selectField("privacy", "about_visibility",
-          tr("About information", "About विवरण"),
-          ["public", "friends", "only_me"],
-          p.about_visibility)}
-
-        ${selectField("privacy", "friends_list_visibility",
-          tr("Friends list", "साथी सूची"),
-          ["public", "friends", "only_me"],
-          p.friends_list_visibility)}
-
-        ${selectField("privacy", "default_post_visibility",
-          tr("Default post audience", "पोस्टको Default दर्शक"),
-          ["public", "friends", "only_me"],
-          p.default_post_visibility)}
-
-        ${selectField("privacy", "story_visibility",
-          tr("Story audience", "Story दर्शक"),
-          ["public", "friends", "close_friends", "custom"],
-          p.story_visibility)}
-      </section>
-
-      <section class="saino-settings-section">
-        <h3>${tr("Connections and interactions", "सम्पर्क र अन्तरक्रिया")}</h3>
-
-        ${selectField("privacy", "friend_requests_from",
-          tr("Friend requests from", "मित्र अनुरोध कसबाट"),
-          ["everyone", "friends_of_friends", "nobody"],
-          p.friend_requests_from)}
-
-        ${selectField("privacy", "messages_from",
-          tr("Messages from", "सन्देश कसबाट"),
-          ["everyone", "friends", "nobody"],
-          p.messages_from)}
-
-        ${selectField("privacy", "tags_from",
-          tr("Tags and mentions from", "Tag र Mention कसबाट"),
-          ["everyone", "friends", "nobody"],
-          p.tags_from)}
-      </section>
-
-      <section class="saino-settings-section">
-        <h3>${tr("Activity and visibility", "गतिविधि र दृश्यता")}</h3>
-
-        ${selectField("privacy", "online_status_visibility",
-          tr("Online status", "Online स्थिति"),
-          ["everyone", "friends", "nobody"],
-          p.online_status_visibility)}
-
-        ${selectField("privacy", "last_seen_visibility",
-          tr("Last seen", "Last Seen"),
-          ["everyone", "friends", "nobody"],
-          p.last_seen_visibility)}
-
-        ${toggleField("privacy", "read_receipts_enabled",
-          tr("Read receipts", "Read Receipt"),
-          "", p.read_receipts_enabled)}
-
-        ${toggleField("privacy", "typing_indicator_enabled",
-          tr("Typing indicator", "Typing संकेत"),
-          "", p.typing_indicator_enabled)}
-      </section>
-
-      <section class="saino-settings-section">
-        <h3>${tr("Discovery and review", "खोज र समीक्षा")}</h3>
-
-        ${toggleField("privacy", "discoverable_by_email",
-          tr("Find me by email", "इमेलबाट मलाई खोज्न मिल्ने"),
-          "", p.discoverable_by_email)}
-
-        ${toggleField("privacy", "discoverable_by_phone",
-          tr("Find me by phone", "फोनबाट मलाई खोज्न मिल्ने"),
-          "", p.discoverable_by_phone)}
-
-        ${toggleField("privacy", "search_engine_indexing",
-          tr("Search engine visibility", "Search Engine मा देखिने"),
-          "", p.search_engine_indexing)}
-
-        ${toggleField("privacy", "tag_review_required",
-          tr("Review tags before appearing", "Tag देखिनुअघि समीक्षा गर्ने"),
-          "", p.tag_review_required)}
-      </section>
-
-      <p class="saino-settings-hint">
-        ${tr(
-          "These privacy preferences are saved to your account. Each related profile, feed, story and messaging query must enforce them before they provide complete privacy protection.",
-          "यी गोपनीयता प्राथमिकता खातामा सुरक्षित हुन्छन्। पूर्ण सुरक्षा लागू गर्न Profile, Feed, Story र Messaging का Database नियमले पनि यी मानहरू लागू गर्नुपर्छ।"
-        )}
-      </p>
     `;
+    return;
   }
+
+  if (!birthdaySettings) {
+    node.innerHTML = `
+      <div class="saino-settings-loading">
+        ${tr("Loading privacy settings…", "गोपनीयता सेटिङ लोड हुँदैछ…")}
+      </div>
+    `;
+    return;
+  }
+
+  const p = preferences.privacy;
+  const hasBirthday = Boolean(birthdaySettings.dateOfBirth);
+  const today = localDateString();
+
+  // Only values accepted by the current Supabase constraints.
+  const visibility = ["public", "friends", "only_me"];
+  const requestOptions = ["everyone", "friends_of_friends", "nobody"];
+  const interactionOptions = ["everyone", "friends", "nobody"];
+
+  // Normalize legacy/invalid values for display.
+  const storyValue = visibility.includes(p.story_visibility)
+    ? p.story_visibility
+    : "friends";
+
+  const messageValue = ["friends", "nobody"].includes(p.messages_from)
+    ? p.messages_from
+    : "friends";
+
+  node.innerHTML = `
+    <section class="saino-settings-section">
+      <h3>${tr("Birthday privacy", "जन्ममिति गोपनीयता")}</h3>
+
+      <label class="saino-settings-field">
+        <span>${tr("Date of birth", "जन्ममिति")}</span>
+        <input
+          type="date"
+          data-settings-birthday-date
+          value="${esc(birthdaySettings.dateOfBirth || "")}"
+          max="${today}"
+          autocomplete="bday"
+        >
+      </label>
+
+      <label class="saino-settings-field">
+        <span>${tr("Who can see your birthday?", "जन्मदिन कसले देख्न पाउने?")}</span>
+        <select data-settings-birthday-visibility
+          ${hasBirthday ? "" : "disabled"}>
+          <option value="only_me"
+            ${birthdaySettings.birthdayVisibility === "only_me" ? "selected" : ""}>
+            ${tr("Only me", "मात्र म")}
+          </option>
+          <option value="friends"
+            ${birthdaySettings.birthdayVisibility === "friends" ? "selected" : ""}>
+            ${tr("Friends", "साथीहरू")}
+          </option>
+          <option value="public"
+            ${birthdaySettings.birthdayVisibility === "public" ? "selected" : ""}>
+            ${tr("Everyone", "सबैले")}
+          </option>
+        </select>
+      </label>
+
+      ${toggleField(
+        "legacy-birthday",
+        "showBirthYear",
+        tr("Show birth year", "जन्म वर्ष देखाउने"),
+        "",
+        birthdaySettings.showBirthYear
+      )}
+    </section>
+
+    <section class="saino-settings-section">
+      <h3>${tr("Profile visibility", "प्रोफाइल कसले देख्ने")}</h3>
+
+      ${selectField(
+        "privacy",
+        "profile_photo_visibility",
+        tr("Profile photo", "प्रोफाइल फोटो"),
+        visibility,
+        p.profile_photo_visibility
+      )}
+
+      ${selectField(
+        "privacy",
+        "about_visibility",
+        tr("About information", "About विवरण"),
+        visibility,
+        p.about_visibility
+      )}
+
+      ${selectField(
+        "privacy",
+        "friends_list_visibility",
+        tr("Friends list", "साथी सूची"),
+        visibility,
+        p.friends_list_visibility
+      )}
+
+      ${selectField(
+        "privacy",
+        "default_post_visibility",
+        tr("Default post audience", "पोस्टको Default दर्शक"),
+        visibility,
+        p.default_post_visibility
+      )}
+
+      ${selectField(
+        "privacy",
+        "story_visibility",
+        tr("Story audience", "Story दर्शक"),
+        visibility,
+        storyValue
+      )}
+    </section>
+
+    <section class="saino-settings-section">
+      <h3>${tr("Connections and interactions", "सम्पर्क र अन्तरक्रिया")}</h3>
+
+      ${selectField(
+        "privacy",
+        "friend_requests_from",
+        tr("Friend requests from", "मित्र अनुरोध कसबाट"),
+        requestOptions,
+        p.friend_requests_from
+      )}
+
+      ${selectField(
+        "privacy",
+        "messages_from",
+        tr("Messages from", "सन्देश कसबाट"),
+        ["friends", "nobody"],
+        messageValue
+      )}
+
+      ${selectField(
+        "privacy",
+        "tags_from",
+        tr("Tags and mentions from", "Tag र Mention कसबाट"),
+        interactionOptions,
+        p.tags_from
+      )}
+    </section>
+
+    <section class="saino-settings-section">
+      <h3>${tr("Activity and visibility", "गतिविधि र दृश्यता")}</h3>
+
+      ${selectField(
+        "privacy",
+        "online_status_visibility",
+        tr("Online status", "Online स्थिति"),
+        interactionOptions,
+        p.online_status_visibility
+      )}
+
+      ${selectField(
+        "privacy",
+        "last_seen_visibility",
+        tr("Last seen", "Last Seen"),
+        interactionOptions,
+        p.last_seen_visibility
+      )}
+
+      ${toggleField(
+        "privacy",
+        "read_receipts_enabled",
+        tr("Read receipts", "Read Receipt"),
+        "",
+        p.read_receipts_enabled
+      )}
+
+      ${toggleField(
+        "privacy",
+        "typing_indicator_enabled",
+        tr("Typing indicator", "Typing संकेत"),
+        "",
+        p.typing_indicator_enabled
+      )}
+    </section>
+
+    <section class="saino-settings-section">
+      <h3>${tr("Discovery and review", "खोज र समीक्षा")}</h3>
+
+      ${toggleField(
+        "privacy",
+        "discoverable_by_email",
+        tr("Find me by email", "इमेलबाट मलाई खोज्न मिल्ने"),
+        "",
+        p.discoverable_by_email
+      )}
+
+      ${toggleField(
+        "privacy",
+        "discoverable_by_phone",
+        tr("Find me by phone", "फोनबाट मलाई खोज्न मिल्ने"),
+        "",
+        p.discoverable_by_phone
+      )}
+
+      ${toggleField(
+        "privacy",
+        "search_engine_indexing",
+        tr("Search engine visibility", "Search Engine मा देखिने"),
+        "",
+        p.search_engine_indexing
+      )}
+
+      ${toggleField(
+        "privacy",
+        "tag_review_required",
+        tr("Review tags before appearing", "Tag देखिनुअघि समीक्षा गर्ने"),
+        "",
+        p.tag_review_required
+      )}
+    </section>
+
+    <p class="saino-settings-hint">
+      ${tr(
+        "These options are stored in your account. Related database policies and application services must enforce them for complete privacy.",
+        "यी विकल्प खातामा सुरक्षित हुन्छन्। पूर्ण गोपनीयताका लागि सम्बन्धित Database Policy र App सेवाले पनि लागू गर्नुपर्छ।"
+      )}
+    </p>
+  `;
+}
+
 
   function renderSecurity(node) {
     node.innerHTML = `
