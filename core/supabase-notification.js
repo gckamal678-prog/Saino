@@ -1,4 +1,3 @@
-
 "use strict";
 
 /*
@@ -491,6 +490,14 @@
       let timeoutId = null;
 
       try {
+        if (typeof client.realtime?.setAuth === "function") {
+          await client.realtime.setAuth();
+        }
+
+        if (generation !== realtimeGeneration) {
+          return false;
+        }
+
         const subscribed = await new Promise(resolve => {
           let settled = false;
 
@@ -508,7 +515,14 @@
           };
 
           channel = client
-            .channel(REALTIME_CHANNEL + ":" + userId)
+            .channel(
+              REALTIME_CHANNEL + ":" + userId,
+              {
+                config: {
+                  private: true
+                }
+              }
+            )
             .on(
               "postgres_changes",
               {
