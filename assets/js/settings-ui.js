@@ -29,22 +29,31 @@
   const THEME_KEY = "saino.theme";
 
   const DEFAULTS = {
-    notifications: {
-      messages_enabled: true,
-      friend_requests_enabled: true,
-      reactions_enabled: true,
-      comments_enabled: true,
-      group_notifications_enabled: true,
-      birthday_reminders_enabled: true,
-      email_notifications_enabled: false,
-      in_app_sound_enabled: true,
-      in_app_vibration_enabled: true,
-      notification_previews_enabled: true,
-      quiet_hours_enabled: false,
-      quiet_hours_start: "22:00:00",
-      quiet_hours_end: "07:00:00",
-      quiet_hours_timezone: "UTC"
-    },
+    
+notifications: {
+  messages_enabled: true,
+  friend_requests_enabled: true,
+  followers_enabled: true,
+  reactions_enabled: true,
+  comments_enabled: true,
+  group_notifications_enabled: true,
+  birthday_reminders_enabled: true,
+  email_notifications_enabled: false,
+  in_app_sound_enabled: true,
+  in_app_vibration_enabled: true,
+  notification_previews_enabled: true,
+  quiet_hours_enabled: false,
+  quiet_hours_start: "22:00:00",
+  quiet_hours_end: "07:00:00",
+  quiet_hours_timezone: (() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch (_) {
+      return "UTC";
+    }
+  })()
+},
+
 
     privacy: {
       profile_photo_visibility: "public",
