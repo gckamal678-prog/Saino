@@ -25,8 +25,7 @@
     privacy: "user_privacy_preferences",
     chat: "user_chat_settings",
     hiddenStories: "user_hidden_stories",
-    blocks: "user_blocks",
-    profiles: "profiles"
+    blocks: "user_blocks"
   });
 
   const ALLOWED_FIELDS = Object.freeze({
@@ -299,7 +298,7 @@
   }
 
   /* =======================================================
-     SHARED PROFILE LOOKUP
+     PRIVACY-SAFE RELATED PROFILE LOOKUP
   ======================================================= */
 
   async function loadUserProfiles(client, userIds) {
@@ -311,14 +310,19 @@
 
     if (!ids.length) return [];
 
-    const { data, error } = await client
-      .from(TABLES.profiles)
-      .select("id, name, first_name, last_name, avatar_url")
-      .in("id", ids);
+    const { data, error } = await client.rpc(
+      "get_settings_related_profiles",
+      { p_user_ids: ids }
+    );
 
     if (error) throw error;
 
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data)
+      ? data.map(profile => ({
+          ...profile,
+          avatar_url: ""
+        }))
+      : [];
   }
 
   function attachProfiles(rows, profiles, idField) {
