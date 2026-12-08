@@ -791,244 +791,255 @@
     `;
   }
 
-  function renderNotifications(node) {
-    const p = preferences.notifications;
-    const soundApi = global.SainoNotificationSound;
+  
+function renderNotifications(node) {
+  const p = preferences.notifications;
+  const soundApi = global.SainoNotificationSound;
 
-    const soundSettings = soundApi?.getSettings?.() || {
-      mode: "sound",
-      message: { sound: "water-drop", customSoundAvailable: false },
-      other: { sound: "water-drop", customSoundAvailable: false },
-      soundOptions: []
-    };
+  const soundSettings = soundApi?.getSettings?.() || {
+    mode: "sound",
+    message: { sound: "water-drop", customSoundAvailable: false },
+    other: { sound: "water-drop", customSoundAvailable: false },
+    soundOptions: []
+  };
 
-    const options = Array.isArray(soundSettings.soundOptions)
-      ? soundSettings.soundOptions
-      : [];
+  const options = Array.isArray(soundSettings.soundOptions)
+    ? soundSettings.soundOptions
+    : [];
 
-    const supported = Boolean(
-      pushStatus?.ok &&
-      pushStatus.data &&
-      pushStatus.data.subscribed !== undefined
-    );
+  const supported = Boolean(
+    pushStatus?.ok &&
+    pushStatus.data &&
+    pushStatus.data.subscribed !== undefined
+  );
 
-    const subscribed = Boolean(pushStatus?.data?.subscribed);
+  const subscribed = Boolean(pushStatus?.data?.subscribed);
 
-    const soundCategory = (category, title, item) => {
-      const selected = item?.sound || "water-drop";
-      const custom = Boolean(item?.customSoundAvailable);
+  const soundCategory = (category, title, item) => {
+    const selected = item?.sound || "water-drop";
+    const custom = Boolean(item?.customSoundAvailable);
 
-      return `
-        <section class="saino-settings-sound-category">
-          <h4>${title}</h4>
+    return `
+      <section class="saino-settings-sound-category">
+        <h4>${title}</h4>
 
-          <label class="saino-settings-field">
-            <span>${tr("Choose sound", "आवाज छान्नुहोस्")}</span>
+        <label class="saino-settings-field">
+          <span>${tr("Choose sound", "आवाज छान्नुहोस्")}</span>
 
-            <select
-              data-settings-sound
-              data-sound-category="${category}"
-              ${soundApi ? "" : "disabled"}
-            >
-              ${options.map(option => `
-                <option value="${esc(option.id)}"
-                  ${selected === option.id ? "selected" : ""}>
-                  ${esc(option.label)}
-                </option>
-              `).join("")}
-
-              ${custom || selected === "custom" ? `
-                <option value="custom" ${selected === "custom" ? "selected" : ""}>
-                  ${tr("My custom sound", "मेरो आफ्नै आवाज")}
-                </option>
-              ` : ""}
-            </select>
-          </label>
-
-          <input
-            type="file"
-            accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm,.flac"
-            data-settings-custom-sound
+          <select
+            data-settings-sound
             data-sound-category="${category}"
-            hidden
             ${soundApi ? "" : "disabled"}
           >
+            ${options.map(option => `
+              <option value="${esc(option.id)}"
+                ${selected === option.id ? "selected" : ""}>
+                ${esc(option.label)}
+              </option>
+            `).join("")}
 
-          <div class="saino-settings-row">
-            <button
-              type="button"
-              class="saino-settings-primary"
-              data-settings-action="choose-custom-sound"
-              data-sound-category="${category}"
-              ${soundApi ? "" : "disabled"}
-            >
-              ${tr("Choose audio file", "आवाजको फाइल छान्नुहोस्")}
-            </button>
-
-            ${custom ? `
-              <button
-                type="button"
-                data-settings-action="remove-custom-sound"
-                data-sound-category="${category}"
-              >
-                ${tr("Remove", "हटाउनुहोस्")}
-              </button>
+            ${custom || selected === "custom" ? `
+              <option value="custom" ${selected === "custom" ? "selected" : ""}>
+                ${tr("My custom sound", "मेरो आफ्नै आवाज")}
+              </option>
             ` : ""}
-          </div>
-        </section>
-      `;
-    };
+          </select>
+        </label>
 
-    node.innerHTML = `
-      <section class="saino-settings-section">
-        <h3>${tr("Push notifications", "Push सूचनाहरू")}</h3>
+        <input
+          type="file"
+          accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm,.flac"
+          data-settings-custom-sound
+          data-sound-category="${category}"
+          hidden
+          ${soundApi ? "" : "disabled"}
+        >
 
-        ${!supported ? `
-          <div class="saino-settings-notice">
-            ${esc(pushStatus?.message || tr(
-              "Push status is not available.",
-              "Push को अवस्था उपलब्ध छैन।"
-            ))}
-          </div>
-        ` : `
-          <div class="saino-settings-row">
-            <div>
-              <strong>${tr("Browser notifications", "ब्राउजर सूचना")}</strong>
-              <p>${subscribed
-                ? tr("Enabled", "चालु छ")
-                : tr("Disabled", "बन्द छ")}</p>
-            </div>
+        <div class="saino-settings-row">
+          <button
+            type="button"
+            class="saino-settings-primary"
+            data-settings-action="choose-custom-sound"
+            data-sound-category="${category}"
+            ${soundApi ? "" : "disabled"}
+          >
+            ${tr("Choose audio file", "आवाजको फाइल छान्नुहोस्")}
+          </button>
 
+          ${custom ? `
             <button
               type="button"
-              class="saino-settings-primary"
-              data-settings-action="toggle-push"
-              ${busy ? "disabled" : ""}
+              data-settings-action="remove-custom-sound"
+              data-sound-category="${category}"
             >
-              ${subscribed
-                ? tr("Turn off", "बन्द गर्नुहोस्")
-                : tr("Turn on", "चालु गर्नुहोस्")}
+              ${tr("Remove", "हटाउनुहोस्")}
             </button>
-          </div>
-        `}
+          ` : ""}
+        </div>
       </section>
+    `;
+  };
 
-      <section class="saino-settings-section">
-        <h3>${tr("Notification types", "सूचनाका प्रकार")}</h3>
+  node.innerHTML = `
+    <section class="saino-settings-section">
+      <h3>${tr("Push notifications", "Push सूचनाहरू")}</h3>
 
-        ${toggleField("notifications", "messages_enabled",
-          tr("Messages", "सन्देश"), "", p.messages_enabled)}
-
-        ${toggleField("notifications", "friend_requests_enabled",
-          tr("Friend requests", "मित्र अनुरोध"), "", p.friend_requests_enabled)}
-
-        ${toggleField("notifications", "reactions_enabled",
-          tr("Reactions", "प्रतिक्रिया"), "", p.reactions_enabled)}
-
-        ${toggleField("notifications", "comments_enabled",
-          tr("Comments", "टिप्पणी"), "", p.comments_enabled)}
-
-        ${toggleField("notifications", "group_notifications_enabled",
-          tr("Groups", "समूह"), "", p.group_notifications_enabled)}
-
-        ${toggleField("notifications", "birthday_reminders_enabled",
-          tr("Birthday reminders", "जन्मदिन सम्झना"), "", p.birthday_reminders_enabled)}
-
-        ${toggleField("notifications", "email_notifications_enabled",
-          tr("Email notifications", "इमेल सूचना"), "", p.email_notifications_enabled)}
-      </section>
-
-      <section class="saino-settings-section">
-        <h3>${tr("Notification preferences", "सूचना प्राथमिकता")}</h3>
-
-        ${toggleField("notifications", "notification_previews_enabled",
-          tr("Show message previews", "सन्देशको Preview देखाउने"),
-          "", p.notification_previews_enabled)}
-
-        ${toggleField("notifications", "in_app_sound_enabled",
-          tr("In-app sound", "एपभित्र आवाज"),
-          "", p.in_app_sound_enabled)}
-
-        ${toggleField("notifications", "in_app_vibration_enabled",
-          tr("Vibration", "कम्पन"),
-          "", p.in_app_vibration_enabled)}
-
-        ${toggleField("notifications", "quiet_hours_enabled",
-          tr("Quiet hours", "शान्त समय"),
-          tr("Pause eligible notifications during selected hours.", "छानिएको समयमा लागू हुने सूचनाहरू रोक्ने।"),
-          p.quiet_hours_enabled)}
-
-        <div class="saino-settings-quiet-hours">
-          <div class="saino-settings-quiet-hours-heading">
-            <strong>${tr("Quiet hours schedule", "शान्त समय तालिका")}</strong>
-            <span>${p.quiet_hours_enabled
-              ? tr("Enabled", "चालु")
-              : tr("Disabled", "बन्द")}</span>
+      ${!supported ? `
+        <div class="saino-settings-notice">
+          ${esc(pushStatus?.message || tr(
+            "Push status is not available.",
+            "Push को अवस्था उपलब्ध छैन।"
+          ))}
+        </div>
+      ` : `
+        <div class="saino-settings-row">
+          <div>
+            <strong>${tr("Browser notifications", "ब्राउजर सूचना")}</strong>
+            <p>${subscribed
+              ? tr("Enabled", "चालु छ")
+              : tr("Disabled", "बन्द छ")}</p>
           </div>
 
-          <div class="saino-settings-quiet-hours-times">
-            <label class="saino-settings-field">
-              <span>${tr("Start time", "सुरु हुने समय")}</span>
-              <input
-                type="time"
-                data-pref-section="notifications"
-                data-pref-key="quiet_hours_start"
-                value="${esc((p.quiet_hours_start || "22:00").slice(0,5))}"
-                ${p.quiet_hours_enabled ? "" : "disabled"}
-              >
-            </label>
+          <button
+            type="button"
+            class="saino-settings-primary"
+            data-settings-action="toggle-push"
+            ${busy ? "disabled" : ""}
+          >
+            ${subscribed
+              ? tr("Turn off", "बन्द गर्नुहोस्")
+              : tr("Turn on", "चालु गर्नुहोस्")}
+          </button>
+        </div>
+      `}
+    </section>
 
-            <label class="saino-settings-field">
-              <span>${tr("End time", "समाप्त हुने समय")}</span>
-              <input
-                type="time"
-                data-pref-section="notifications"
-                data-pref-key="quiet_hours_end"
-                value="${esc((p.quiet_hours_end || "07:00").slice(0,5))}"
-                ${p.quiet_hours_enabled ? "" : "disabled"}
-              >
-            </label>
-          </div>
+    <section class="saino-settings-section">
+      <h3>${tr("Notification types", "सूचनाका प्रकार")}</h3>
 
+      ${toggleField("notifications", "messages_enabled",
+        tr("Messages", "सन्देश"), "", p.messages_enabled)}
+
+      ${toggleField("notifications", "friend_requests_enabled",
+        tr("Friend requests", "मित्र अनुरोध"), "", p.friend_requests_enabled)}
+
+      ${toggleField("notifications", "followers_enabled",
+        tr("New followers", "नयाँ फलोअर"), "", p.followers_enabled)}
+
+      ${toggleField("notifications", "reactions_enabled",
+        tr("Reactions", "प्रतिक्रिया"), "", p.reactions_enabled)}
+
+      ${toggleField("notifications", "comments_enabled",
+        tr("Comments", "टिप्पणी"), "", p.comments_enabled)}
+
+      ${toggleField("notifications", "group_notifications_enabled",
+        tr("Groups", "समूह"), "", p.group_notifications_enabled)}
+
+      ${toggleField("notifications", "birthday_reminders_enabled",
+        tr("Birthday reminders", "जन्मदिन सम्झना"), "", p.birthday_reminders_enabled)}
+
+      ${toggleField("notifications", "email_notifications_enabled",
+        tr("Email notifications", "इमेल सूचना"), "", p.email_notifications_enabled)}
+    </section>
+
+    <section class="saino-settings-section">
+      <h3>${tr("Notification preferences", "सूचना प्राथमिकता")}</h3>
+
+      ${toggleField("notifications", "notification_previews_enabled",
+        tr("Show message previews", "सन्देशको Preview देखाउने"),
+        "", p.notification_previews_enabled)}
+
+      ${toggleField("notifications", "in_app_sound_enabled",
+        tr("In-app sound", "एपभित्र आवाज"),
+        "", p.in_app_sound_enabled)}
+
+      ${toggleField("notifications", "in_app_vibration_enabled",
+        tr("Vibration", "कम्पन"),
+        "", p.in_app_vibration_enabled)}
+
+      ${toggleField("notifications", "quiet_hours_enabled",
+        tr("Quiet hours", "शान्त समय"),
+        tr("Pause eligible push notifications during selected hours.",
+          "छानिएको समयमा लागू हुने Push सूचनाहरू रोक्ने।"),
+        p.quiet_hours_enabled)}
+
+      <div class="saino-settings-quiet-hours">
+        <div class="saino-settings-quiet-hours-heading">
+          <strong>${tr("Quiet hours schedule", "शान्त समय तालिका")}</strong>
+          <span>${p.quiet_hours_enabled
+            ? tr("Enabled", "चालु")
+            : tr("Disabled", "बन्द")}</span>
+        </div>
+
+        <div class="saino-settings-quiet-hours-times">
           <label class="saino-settings-field">
-            <span>${tr("Timezone", "समय क्षेत्र")}</span>
+            <span>${tr("Start time", "सुरु हुने समय")}</span>
             <input
-              type="text"
-              maxlength="80"
+              type="time"
               data-pref-section="notifications"
-              data-pref-key="quiet_hours_timezone"
-              value="${esc(p.quiet_hours_timezone || "UTC")}"
+              data-pref-key="quiet_hours_start"
+              value="${esc((p.quiet_hours_start || "22:00").slice(0, 5))}"
               ${p.quiet_hours_enabled ? "" : "disabled"}
             >
           </label>
 
-          <p class="saino-settings-hint">
-            ${tr(
-              "This schedule is saved as a preference. The server notification worker must enforce it to pause push delivery.",
-              "यो तालिका सुरक्षित हुन्छ। Push सूचना रोक्न Server Notification प्रणालीले पनि यसलाई लागू गर्नुपर्छ।"
-            )}
-          </p>
+          <label class="saino-settings-field">
+            <span>${tr("End time", "समाप्त हुने समय")}</span>
+            <input
+              type="time"
+              data-pref-section="notifications"
+              data-pref-key="quiet_hours_end"
+              value="${esc((p.quiet_hours_end || "07:00").slice(0, 5))}"
+              ${p.quiet_hours_enabled ? "" : "disabled"}
+            >
+          </label>
         </div>
-      </section>
-
-      <section class="saino-settings-section">
-        <h3>${tr("Notification sound", "सूचनाको आवाज")}</h3>
 
         <label class="saino-settings-field">
-          <span>${tr("Alert style", "सूचनाको शैली")}</span>
-
-          <select data-settings-sound-mode ${soundApi ? "" : "disabled"}>
-            <option value="sound" ${soundSettings.mode === "sound" ? "selected" : ""}>${tr("Sound", "आवाज")}</option>
-            <option value="vibration" ${soundSettings.mode === "vibration" ? "selected" : ""}>${tr("Vibration", "कम्पन")}</option>
-            <option value="silent" ${soundSettings.mode === "silent" ? "selected" : ""}>${tr("Silent", "मौन")}</option>
-          </select>
+          <span>${tr("Timezone", "समय क्षेत्र")}</span>
+          <input
+            type="text"
+            maxlength="80"
+            data-pref-section="notifications"
+            data-pref-key="quiet_hours_timezone"
+            value="${esc(p.quiet_hours_timezone || "UTC")}"
+            ${p.quiet_hours_enabled ? "" : "disabled"}
+          >
         </label>
 
-        ${soundCategory("message", tr("Message sound", "सन्देशको आवाज"), soundSettings.message)}
-        ${soundCategory("other", tr("Other notification sound", "अन्य सूचनाको आवाज"), soundSettings.other)}
-      </section>
-    `;
-  }
+        <p class="saino-settings-hint">
+          ${tr(
+            "Push delivery uses this saved schedule and timezone.",
+            "Push सूचना पठाउँदा सुरक्षित गरिएको समय तालिका र समय क्षेत्र लागू हुन्छ।"
+          )}
+        </p>
+      </div>
+    </section>
+
+    <section class="saino-settings-section">
+      <h3>${tr("Notification sound", "सूचनाको आवाज")}</h3>
+
+      <label class="saino-settings-field">
+        <span>${tr("Alert style", "सूचनाको शैली")}</span>
+
+        <select data-settings-sound-mode ${soundApi ? "" : "disabled"}>
+          <option value="sound" ${soundSettings.mode === "sound" ? "selected" : ""}>
+            ${tr("Sound", "आवाज")}
+          </option>
+          <option value="vibration" ${soundSettings.mode === "vibration" ? "selected" : ""}>
+            ${tr("Vibration", "कम्पन")}
+          </option>
+          <option value="silent" ${soundSettings.mode === "silent" ? "selected" : ""}>
+            ${tr("Silent", "मौन")}
+          </option>
+        </select>
+      </label>
+
+      ${soundCategory("message", tr("Message sound", "सन्देशको आवाज"), soundSettings.message)}
+      ${soundCategory("other", tr("Other notification sound", "अन्य सूचनाको आवाज"), soundSettings.other)}
+    </section>
+  `;
+}
 
   function renderChat(node) {
     const old = settings.chat;
