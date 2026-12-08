@@ -1,0 +1,218 @@
+/* =========================================================
+   SAINO — SETTINGS ENHANCEMENTS
+========================================================= */
+
+.saino-enhancement-status {
+  display: none;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--saino-border);
+  border-radius: 11px;
+  color: var(--saino-text);
+  background: var(--saino-surface-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.saino-enhancement-status:not([hidden]) {
+  display: block;
+}
+
+.saino-enhancement-status[data-type="error"] {
+  border-color: var(--saino-danger, #dc3545);
+  color: var(--saino-danger, #dc3545);
+}
+
+.saino-settings-danger {
+  padding: 17px;
+  border: 1px solid var(--saino-danger, #dc3545);
+  border-radius: 14px;
+}
+
+.saino-settings-danger h3 {
+  color: var(--saino-danger, #dc3545);
+}
+
+.saino-settings-danger-button {
+  min-height: 40px;
+  padding: 9px 15px;
+  border: 1px solid var(--saino-danger, #dc3545);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--saino-danger, #dc3545);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saino-settings-danger-button:hover:not(:disabled) {
+  background: var(--saino-danger, #dc3545);
+  color: #fff;
+}
+
+.saino-settings-danger-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.saino-settings-secondary {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--saino-border);
+  border-radius: 10px;
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.saino-settings-link-list {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 15px;
+}
+
+.saino-settings-link-list button {
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--saino-border);
+  border-radius: 10px;
+  background: var(--saino-surface);
+  color: var(--saino-text);
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.saino-settings-link-list button:hover {
+  border-color: var(--saino-primary);
+  background: var(--saino-surface-muted);
+}
+
+.saino-settings-field textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 12px 14px;
+  border: 1px solid var(--saino-border);
+  border-radius: 11px;
+  outline: none;
+  background: var(--saino-bg);
+  color: var(--saino-text);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.saino-settings-field textarea:focus {
+  border-color: var(--saino-primary);
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
+}
+
+.saino-settings-field input[type="email"],
+.saino-settings-field input[type="password"],
+.saino-settings-field input[type="text"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--saino-border);
+  border-radius: 10px;
+  outline: none;
+  background: var(--saino-bg);
+  color: var(--saino-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.saino-settings-field input:focus {
+  border-color: var(--saino-primary);
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
+}
+
+.saino-mfa-enabled {
+  padding: 12px 14px;
+  border: 1px solid var(--saino-primary);
+  border-radius: 10px;
+  color: var(--saino-text);
+  background: var(--saino-primary-soft);
+}
+
+.saino-mfa-qr {
+  display: block;
+  width: min(220px, 100%);
+  height: auto;
+  margin: 15px auto;
+  padding: 10px;
+  border: 1px solid var(--saino-border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.saino-mfa-secret {
+  display: block;
+  padding: 12px;
+  border: 1px solid var(--saino-border);
+  border-radius: 10px;
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.saino-enhancement-error {
+  color: var(--saino-danger, #dc3545);
+  font-size: 13px;
+}
+
+.saino-enhancement-dialog {
+  width: min(560px, calc(100vw - 28px));
+  max-height: min(82dvh, 760px);
+  padding: 22px;
+  border: 1px solid var(--saino-border);
+  border-radius: 17px;
+  background: var(--saino-surface);
+  color: var(--saino-text);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, .3);
+}
+
+.saino-enhancement-dialog::backdrop {
+  background: rgba(0, 0, 0, .6);
+  backdrop-filter: blur(3px);
+}
+
+.saino-enhancement-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 19px;
+}
+
+.saino-enhancement-dialog pre {
+  max-height: 60dvh;
+  margin: 0 0 18px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--saino-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.saino-enhancement-dialog button {
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .saino-settings-danger {
+    padding: 14px;
+  }
+
+  .saino-settings-danger-button {
+    width: 100%;
+  }
+
+  .saino-enhancement-dialog {
+    padding: 18px;
+  }
+}
