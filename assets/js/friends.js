@@ -1,3 +1,4 @@
+
 /* Saino Friends UI — uses the existing KSKSupabaseFriends API with hidden overflow menu (⋮). */
 (function (global) {
   "use strict";
@@ -28,8 +29,7 @@
       outgoing: [],
       friends: [],
       followers: [],
-      following: [],
-      blocked: []
+      following: []
     };
   }
 
@@ -180,7 +180,6 @@
       ...(dashboard.friends || []),
       ...(dashboard.followers || []),
       ...(dashboard.following || []),
-      ...(dashboard.blocked || []),
       ...(dashboard.incoming || []).map(item => item.person),
       ...(dashboard.outgoing || []).map(item => item.person)
     ].filter(Boolean);
@@ -247,8 +246,8 @@
     /*
      * Security:
      * Relationship API can report a block from either direction.
-     * Never show Unblock here.
-     * Unblock is available only in the current user's own Blocked list.
+     * Blocking is initiated from the friend card menu.
+     * Unblocking is managed only from Settings → Privacy.
      */
 
     if (relation.blocked || relation.state === "blocked") {
@@ -454,7 +453,7 @@
       </article>`;
   }
 
-  function renderPeople(items, mode = "") {
+  function renderPeople(items) {
     if (!items?.length) {
       return `
         <div class="saino-friends-empty">
@@ -464,31 +463,9 @@
         </div>`;
     }
 
-    return items.map((person, index) => {
-
-      /*
-       * Only people in the current user's own Blocked list
-       * receive the Unblock action.
-       * Blocked profiles are not linked from this list.
-       */
-
-      if (mode === "blocked") {
-        return personCard(person, {
-          profile: false,
-          buttons: [
-            actionButton(
-              "unblock",
-              person.id || person.userId,
-              text("Unblock", "Unblock गर्नुहोस्"),
-              "secondary"
-            )
-          ]
-        }, index);
-      }
-
-      return personCard(person, {}, index);
-
-    }).join("");
+    return items.map((person, index) =>
+      personCard(person, {}, index)
+    ).join("");
   }
 
   function requestPeople(items, type) {
@@ -536,8 +513,7 @@
       friends: ["My friends", "मेरा साथीहरू"],
       requests: ["Requests", "Request"],
       following: ["Following", "Following"],
-      followers: ["Followers", "Followers"],
-      blocked: ["Blocked", "Block गरिएका"]
+      followers: ["Followers", "Followers"]
     };
 
     return text(...labels[key]);
@@ -605,14 +581,10 @@
     const lists = {
       friends: dashboard.friends,
       following: dashboard.following,
-      followers: dashboard.followers,
-      blocked: dashboard.blocked
+      followers: dashboard.followers
     };
 
-    return renderPeople(
-      lists[section] || [],
-      section === "blocked" ? "blocked" : ""
-    );
+    return renderPeople(lists[section] || []);
   }
 
   function render() {
@@ -643,8 +615,7 @@
       "friends",
       "requests",
       "following",
-      "followers",
-      "blocked"
+      "followers"
     ];
 
     page.innerHTML = `
@@ -829,10 +800,7 @@
         api?.unfollowUser?.(id),
 
       block: () =>
-        api?.blockUser?.(id),
-
-      unblock: () =>
-        api?.unblockUser?.(id)
+        api?.blockUser?.(id)
     };
 
     const execute = actions[action];
@@ -863,12 +831,12 @@
             );
 
       const confirmed = await global.SainoDialog.confirm(prompt, {
-  danger: true,
-  confirmText: text("Continue", "अगाडि बढ्नुहोस्"),
-  cancelText: text("Cancel", "रद्द गर्नुहोस्")
-});
+        danger: true,
+        confirmText: text("Continue", "अगाडि बढ्नुहोस्"),
+        cancelText: text("Cancel", "रद्द गर्नुहोस्")
+      });
 
-if (!confirmed) return;
+      if (!confirmed) return;
     }
 
     button.disabled = true;
