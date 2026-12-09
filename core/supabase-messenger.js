@@ -2709,6 +2709,7 @@
     stopGlobalPresence,
     sendTyping,
     updateLastSeen,
+    getLastSeen,
 
     startRealtime,
     stopRealtime
