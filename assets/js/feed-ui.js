@@ -889,76 +889,83 @@
      LOAD FEED
   --------------------------------------------------------- */
 
-  async function loadFeed(append = false, preserveExisting = false) {
-    const api = service();
+  
+async function loadFeed(append = false, preserveExisting = false) {
+  const api = service();
 
-    if (!api?.getFeed || loading) return;
+  if (!api?.getFeed || loading) return;
 
-    loading = true;
-    const token = ++requestId;
+  loading = true;
+  const token = ++requestId;
 
-    if (!append && !preserveExisting) {
-      posts = [];
-      cursor = "";
-      hasMore = true;
+  if (!append && !preserveExisting) {
+    posts = [];
+    cursor = "";
+    hasMore = true;
+  }
+
+  if (view === "feed") renderFeed();
+
+  try {
+    const result = await api.getFeed({
+      limit: PAGE_SIZE,
+      ...(append && cursor ? { before: cursor } : {})
+    });
+
+    if (token !== requestId) return;
+
+    if (!result?.ok) {
+      throw new Error(
+        result?.message ||
+        t("Could not load feed.", "फिड लोड गर्न सकिएन।")
+      );
     }
 
-    if (view === "feed") renderFeed();
+    const batch = Array.isArray(result.data)
+      ? result.data
+      : [];
 
-    try {
-      const result = await api.getFeed({
-        limit: PAGE_SIZE,
-        ...(append && cursor ? { before: cursor } : {})
-      });
-
-      if (token !== requestId) return;
-
-      if (!result?.ok) {
-        throw new Error(
-          result?.message ||
-          t("Could not load feed.", "फिड लोड गर्न सकिएन।")
-        );
-      }
-
-      const batch = Array.isArray(result.data)
-        ? result.data
-        : [];
-
-      const seen = new Set(posts.map(post => String(post.id)));
+    if (append) {
+      const seen = new Set(
+        posts.map(post => String(post.id))
+      );
 
       const fresh = batch.filter(
         post => !seen.has(String(post.id))
       );
 
-      posts = append
-        ? [...posts, ...fresh]
-        : fresh;
+      posts = [...posts, ...fresh];
+    } else {
+      // Refresh गर्दा नयाँ Signed URLs सहित पोस्टहरू प्रतिस्थापन गर्ने।
+      posts = batch;
+    }
 
-      if (batch.length) {
-        cursor = batch[batch.length - 1].createdAt || "";
-      } else if (!append) {
-        cursor = "";
-      }
+    if (batch.length) {
+      cursor = batch[batch.length - 1].createdAt || "";
+    } else if (!append) {
+      cursor = "";
+    }
 
-      hasMore = batch.length === PAGE_SIZE && Boolean(cursor);
+    hasMore = batch.length === PAGE_SIZE && Boolean(cursor);
 
-    } catch (error) {
-      console.error("Saino Feed:", error);
+  } catch (error) {
+    console.error("Saino Feed:", error);
 
-      toast(
-        error?.message ||
-        t("Feed loading failed.", "फिड लोड हुन सकेन।"),
-        true
-      );
+    toast(
+      error?.message ||
+      t("Feed loading failed.", "फिड लोड हुन सकेन।"),
+      true
+    );
 
-    } finally {
-      if (token === requestId) {
-        loading = false;
+  } finally {
+    if (token === requestId) {
+      loading = false;
 
-        if (view === "feed") renderFeed();
-      }
+      if (view === "feed") renderFeed();
     }
   }
+}
+
 
   /* ---------------------------------------------------------
      PHOTO PREVIEW
