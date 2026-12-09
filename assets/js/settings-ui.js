@@ -1767,9 +1767,14 @@ function renderPrivacy(node) {
     }
   }
 
+
   async function refreshPushStatus() {
     const requestId = ++pushRequestId;
     const expectedUserId = currentUserId();
+
+    const isCurrentRequest = () =>
+      requestId === pushRequestId &&
+      currentUserId() === expectedUserId;
 
     try {
       if (
@@ -1777,6 +1782,8 @@ function renderPrivacy(node) {
         !global.navigator?.serviceWorker ||
         !global.PushManager
       ) {
+        if (!isCurrentRequest()) return;
+
         pushStatus = {
           ok: false,
           message: tr(
@@ -1792,10 +1799,7 @@ function renderPrivacy(node) {
       const registration =
         await global.navigator.serviceWorker.getRegistration();
 
-      if (
-        requestId !== pushRequestId ||
-        currentUserId() !== expectedUserId
-      ) return;
+      if (!isCurrentRequest()) return;
 
       if (!registration) {
         pushStatus = {
@@ -1810,7 +1814,11 @@ function renderPrivacy(node) {
         return;
       }
 
-      pushStatus = await push()?.getStatus?.() || {
+      const status = await push()?.getStatus?.();
+
+      if (!isCurrentRequest()) return;
+
+      pushStatus = status || {
         ok: false,
         message: tr(
           "Push notification service is unavailable.",
@@ -1818,12 +1826,8 @@ function renderPrivacy(node) {
         )
       };
 
-      if (
-        requestId !== pushRequestId ||
-        currentUserId() !== expectedUserId
-      ) return;
     } catch (error) {
-      if (requestId !== pushRequestId) return;
+      if (!isCurrentRequest()) return;
 
       pushStatus = {
         ok: false,
@@ -1834,8 +1838,9 @@ function renderPrivacy(node) {
       };
     }
 
-    render();
+    if (isCurrentRequest()) render();
   }
+
 
   async function open() {
     const overlay = ensureOverlay();
