@@ -360,6 +360,68 @@
     }
   }
 
+    /* =========================================
+     CONVERSATION DISAPPEARING TIMER
+  ========================================= */
+
+  async function setConversationDisappearingTimer(
+    conversationId,
+    seconds
+  ) {
+    try {
+      const { client } = await getContext();
+
+      const id = String(conversationId || "").trim();
+      const duration = Number(seconds);
+
+      if (!id) {
+        throw new Error("कुराकानी उपलब्ध छैन।");
+      }
+
+      if (
+        !Number.isInteger(duration) ||
+        ![0, 86400, 604800, 7776000].includes(duration)
+      ) {
+        throw new Error("मान्य Message Timer छान्नुहोस्।");
+      }
+
+      const { data, error } = await client.rpc(
+        "set_conversation_disappearing_timer",
+        {
+          p_conversation_id: id,
+          p_seconds: duration
+        }
+      );
+
+      if (error) throw error;
+
+      if (data !== true) {
+        throw new Error("Message Timer परिवर्तन हुन सकेन।");
+      }
+
+      return result(
+        true,
+        "CONVERSATION_TIMER_UPDATED",
+        {
+          conversationId: id,
+          seconds: duration
+        }
+      );
+    } catch (error) {
+      console.error(
+        "Conversation disappearing timer:",
+        error
+      );
+
+      return result(
+        false,
+        "CONVERSATION_TIMER_UPDATE_FAILED",
+        null,
+        errorMessage(error)
+      );
+    }
+  }
+  
   /* =========================================
      MESSAGE HISTORY + PAGINATION
   ========================================= */
@@ -2438,6 +2500,7 @@
     initialize,
 
     getConversations,
+    setConversationDisappearingTimer,
     getMessages,
     getOlderMessages,
 
