@@ -1,7 +1,7 @@
 
 /* =========================================================
    SAINO — VERSION CONTROLLED SERVICE WORKER
-   Version: 5.2.7
+   Version: 5.2.8
 
    FEATURES:
    - Version-based app cache
@@ -14,7 +14,7 @@
 
 "use strict";
 
-const SAINO_APP_VERSION = "5.2.7";
+const SAINO_APP_VERSION = "5.2.8";
 
 const APP_NAME = "Saino";
 const CACHE_PREFIX = "saino-app-shell-";
