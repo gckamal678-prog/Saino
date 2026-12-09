@@ -411,50 +411,95 @@
     scheduleDecorate();
   }
 
-  async function handleEmailSubmit(event) {
-    const form = event.target.closest("[data-saino-email-form]");
-    if (!form) return false;
+  async function submitFeedback(event) {
+  const form = event.target.closest("[data-saino-feedback-form]");
+  if (!form) return false;
 
-    event.preventDefault();
+  event.preventDefault();
 
-    const button = form.querySelector('[type="submit"]');
-    const currentPassword = form.elements.currentPassword.value;
-    const newEmail = form.elements.newEmail.value.trim().toLowerCase();
+  const client = CLIENT();
+  const userId = currentUserId();
 
-    if (!currentPassword || !newEmail) {
-      showStatus(tr("Complete all fields.", "सबै विवरण भर्नुहोस्।"), "error");
-      return true;
-    }
+  const category = form.elements.category.value;
+  const message = form.elements.message.value.trim();
+  const button = form.querySelector('[type="submit"]');
 
-    buttonBusy(button, true);
-
-    try {
-      const auth = AUTH();
-
-      if (!auth?.changeEmail) {
-        throw new Error(
-          tr("Email change service is unavailable.", "इमेल परिवर्तन सेवा उपलब्ध छैन।")
-        );
-      }
-
-      await auth.changeEmail(currentPassword, newEmail);
-
-      form.reset();
-
-      showStatus(
-        tr(
-          "Confirmation instructions have been sent. Check your email inboxes.",
-          "पुष्टि गर्ने निर्देशन पठाइएको छ। आफ्नो इमेल जाँच गर्नुहोस्।"
-        )
-      );
-    } catch (error) {
-      showStatus(error?.message || tr("Email change failed.", "इमेल परिवर्तन असफल भयो।"), "error");
-    } finally {
-      buttonBusy(button, false);
-    }
-
+  if (!userId || !client) {
+    showStatus(tr("Please sign in first.", "पहिले लगइन गर्नुहोस्।"), "error");
     return true;
   }
+
+  if (message.length < 10 || message.length > 3000) {
+    showStatus(
+      tr(
+        "Message must be 10–3000 characters.",
+        "सन्देश १० देखि ३००० अक्षरको हुनुपर्छ।"
+      ),
+      "error"
+    );
+    return true;
+  }
+
+  buttonBusy(button, true);
+
+  try {
+    const { data: savedFeedback, error } = await client
+      .from("saino_feedback")
+      .insert({
+        user_id: userId,
+        category,
+        message
+      })
+      .select("id")
+      .single();
+
+    if (error) throw error;
+
+    if (savedFeedback?.id) {
+      try {
+        const notification = await client.functions.invoke(
+          "saino-feedback-email",
+          {
+            body: {
+              feedback_id: savedFeedback.id
+            }
+          }
+        );
+
+        if (notification.error) {
+          console.warn(
+            "[Saino] Feedback saved, but email notification failed.",
+            notification.error.message || notification.error
+          );
+        }
+      } catch (notificationError) {
+        console.warn(
+          "[Saino] Feedback saved, but email notification could not be requested.",
+          notificationError
+        );
+      }
+    }
+
+    form.reset();
+
+    showStatus(
+      tr(
+        "Thank you. Your feedback has been submitted.",
+        "धन्यवाद। तपाईंको प्रतिक्रिया पठाइयो।"
+      )
+    );
+  } catch (error) {
+    showStatus(
+      error?.message ||
+      tr("Feedback could not be submitted.", "प्रतिक्रिया पठाउन सकिएन।"),
+      "error"
+    );
+  } finally {
+    buttonBusy(button, false);
+  }
+
+  return true;
+}
 
   async function handlePasswordSubmit(event) {
     const form = event.target.closest("[data-saino-password-form]");
