@@ -141,36 +141,79 @@
     };
   }
 
+  
   async function getStatus() {
     try {
       if (!supported()) {
-        return fail("UNSUPPORTED", "यो ब्राउजरमा Push उपलब्ध छैन।");
+        return fail(
+          "UNSUPPORTED",
+          "यो ब्राउजरमा Push उपलब्ध छैन।"
+        );
       }
 
-      const { user } = await getSession();
+      const { client, user } = await getSession();
       const registration = await getRegistration();
 
       const subscription =
         await registration.pushManager.getSubscription();
 
-      const keyMatches =
-        Boolean(subscription && hasCurrentVapidKey(subscription));
+      if (!subscription) {
+        return ok("PUSH_STATUS", {
+          permission: global.Notification.permission,
+          subscribed: false,
+          staleSubscription: false,
+          databaseRegistered: false,
+          endpoint: "",
+          userId: user.id
+        });
+      }
+
+      const keyMatches = hasCurrentVapidKey(subscription);
+
+      if (!keyMatches) {
+        return ok("PUSH_STATUS", {
+          permission: global.Notification.permission,
+          subscribed: false,
+          staleSubscription: true,
+          databaseRegistered: false,
+          endpoint: subscription.endpoint || "",
+          userId: user.id
+        });
+      }
+
+      // Browser subscription must also exist in Supabase.
+      const { data, error } = await client
+        .from(TABLE)
+        .select("endpoint")
+        .eq("user_id", user.id)
+        .eq("endpoint", subscription.endpoint)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      const databaseRegistered = Boolean(
+        data?.endpoint &&
+        data.endpoint === subscription.endpoint
+      );
 
       return ok("PUSH_STATUS", {
         permission: global.Notification.permission,
-        subscribed: keyMatches,
-        staleSubscription: Boolean(subscription && !keyMatches),
-        endpoint: subscription?.endpoint || "",
+        subscribed: databaseRegistered,
+        staleSubscription: !databaseRegistered,
+        databaseRegistered,
+        endpoint: subscription.endpoint,
         userId: user.id
       });
 
     } catch (error) {
       return fail(
         "STATUS_ERROR",
-        error?.message || "Push स्थिति जाँच गर्न सकिएन।"
+        error?.message ||
+          "Push स्थिति जाँच गर्न सकिएन।"
       );
     }
   }
+
 
   async function enable() {
     let stage = "permission";
