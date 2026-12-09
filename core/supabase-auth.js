@@ -1314,128 +1314,58 @@
      FORM SUBMISSION
   ======================================================= */
 
-  async function handleSubmit(event) {
-    const passwordForm = event.target.closest(
-      "[data-password-change-form]"
+async function handleSubmit(event) {
+  const passwordForm = event.target.closest(
+    "[data-password-change-form]"
+  );
+
+  if (passwordForm) {
+    event.preventDefault();
+
+    const formData = new FormData(passwordForm);
+
+    const currentPassword = String(
+      formData.get("currentPassword") || ""
     );
 
-    if (passwordForm) {
-      event.preventDefault();
+    const newPassword = String(
+      formData.get("newPassword") || ""
+    );
 
-      const formData = new FormData(passwordForm);
+    const confirmPassword = String(
+      formData.get("confirmPassword") || ""
+    );
 
-      const currentPassword = String(
-        formData.get("currentPassword") || ""
-      );
-
-      const newPassword = String(
-        formData.get("newPassword") || ""
-      );
-
-      const confirmPassword = String(
-        formData.get("confirmPassword") || ""
-      );
-
-      if (newPassword.length < 8) {
-        setStatus(t(
-          "नयाँ पासवर्ड कम्तीमा ८ अक्षरको हुनुपर्छ।",
-          "New password must be at least 8 characters."
-        ), "error");
-
-        return;
-      }
-
-      if (newPassword !== confirmPassword) {
-        setStatus(t(
-          "दुवै नयाँ पासवर्ड मिलेनन्।",
-          "The new passwords do not match."
-        ), "error");
-
-        return;
-      }
-
-      setBusy(true);
-
+    if (newPassword.length < 8) {
       setStatus(t(
-        "पासवर्ड सुरक्षित रूपमा परिवर्तन हुँदैछ...",
-        "Updating your password securely..."
-      ));
-
-      try {
-        await changePassword(currentPassword, newPassword);
-        passwordForm.reset();
-
-        setStatus(t(
-          "पासवर्ड सफलतापूर्वक परिवर्तन भयो।",
-          "Your password was changed successfully."
-        ), "success");
-
-      } catch (error) {
-        setStatus(getErrorMessage(error), "error");
-
-      } finally {
-        setBusy(false);
-      }
-
+        "नयाँ पासवर्ड कम्तीमा ८ अक्षरको हुनुपर्छ।",
+        "New password must be at least 8 characters."
+      ), "error");
       return;
     }
 
-    const form = event.target.closest("[data-auth-form]");
-    if (!form) return;
-
-    event.preventDefault();
-
-    const email = getEmail(form);
-    const password = getPassword(form);
-    const mode = form.dataset.authMode;
-
-    if (!email || password.length < 6) {
+    if (newPassword !== confirmPassword) {
       setStatus(t(
-        "सही इमेल र कम्तीमा ६ अक्षरको पासवर्ड राख्नुहोस्।",
-        "Enter a valid email and a password of at least 6 characters."
+        "दुवै नयाँ पासवर्ड मिलेनन्।",
+        "The new passwords do not match."
       ), "error");
-
       return;
     }
 
     setBusy(true);
-    setStatus(t("कृपया पर्खनुहोस्...", "Please wait..."));
+    setStatus(t(
+      "पासवर्ड सुरक्षित रूपमा परिवर्तन हुँदैछ...",
+      "Updating your password securely..."
+    ));
 
     try {
-      if (mode === "signup") {
-        const profile = getSignupProfile(form);
+      await changePassword(currentPassword, newPassword);
+      passwordForm.reset();
 
-        const result = await signUp(
-          email,
-          password,
-          profile
-        );
-
-        if (result.confirmationRequired) {
-          currentMode = "login";
-          renderPanel(true);
-
-          setStatus(t(
-            "खाता अनुरोध सफल भयो। आफ्नो इमेल Inbox वा Spam मा आएको Confirmation Link खोल्नुहोस्।",
-            "Signup request received. Check your inbox or spam folder for the confirmation link."
-          ), "success");
-
-          return;
-        }
-
-        throw new Error(t(
-          "इमेल पुष्टि आवश्यक छ। Supabase Dashboard मा Email Confirmations सक्षम गर्नुहोस्।",
-          "Email verification is required. Enable Email Confirmations in Supabase Dashboard."
-        ));
-      }
-
-      await signIn(email, password);
-      renderPanel(true);
-
-      notify(
-        t("लगइन सफल भयो।", "Login successful."),
-        "success"
-      );
+      setStatus(t(
+        "पासवर्ड सफलतापूर्वक परिवर्तन भयो।",
+        "Your password was changed successfully."
+      ), "success");
 
     } catch (error) {
       setStatus(getErrorMessage(error), "error");
@@ -1443,7 +1373,273 @@
     } finally {
       setBusy(false);
     }
+
+    return;
   }
+
+  const form = event.target.closest("[data-auth-form]");
+  if (!form) return;
+
+  event.preventDefault();
+
+  const email = getEmail(form);
+  const password = getPassword(form);
+  const mode = form.dataset.authMode;
+
+  if (!email || password.length < 6) {
+    setStatus(t(
+      "सही इमेल र कम्तीमा ६ अक्षरको पासवर्ड राख्नुहोस्।",
+      "Enter a valid email and a password of at least 6 characters."
+    ), "error");
+    return;
+  }
+
+  setBusy(true);
+  setStatus(t("कृपया पर्खनुहोस्...", "Please wait..."));
+
+  const api = await initializeClient();
+
+  async function handlePendingDeletion() {
+    const recover = await global.SainoDialog?.confirm?.(
+      t(
+        "यो खातामा मेटाउने अनुरोध बाँकी छ। १५ दिनको समयभित्र खाता Recovery गरेर पुनः सक्रिय गर्न चाहनुहुन्छ?",
+        "This account has a pending deletion request. Would you like to recover and reactivate it within the 15-day period?"
+      ),
+      {
+        title: t("खाता Recovery", "Account Recovery"),
+        confirmText: t("खाता फिर्ता ल्याउनुहोस्", "Recover account"),
+        cancelText: t("अन्य विकल्प", "Other options")
+      }
+    );
+
+    if (recover === true) {
+      const result = await api.functions.invoke(
+        "saino-account-delete",
+        {
+          body: {
+            action: "recover",
+            email,
+            password
+          }
+        }
+      );
+
+      if (result.error) {
+        throw new Error(
+          result.data?.error ||
+          result.error.message ||
+          t(
+            "खाता Recovery असफल भयो।",
+            "Account recovery failed."
+          )
+        );
+      }
+
+      if (
+        result.data?.ok !== true ||
+        result.data?.recovered !== true ||
+        !result.data?.session?.access_token ||
+        !result.data?.session?.refresh_token
+      ) {
+        throw new Error(
+          result.data?.error ||
+          t(
+            "खाता Recovery पुष्टि हुन सकेन।",
+            "Account recovery could not be confirmed."
+          )
+        );
+      }
+
+      const restored = await api.auth.setSession({
+        access_token: result.data.session.access_token,
+        refresh_token: result.data.session.refresh_token
+      });
+
+      if (restored.error) throw restored.error;
+
+      session = restored.data?.session || null;
+      recoveryMode = false;
+
+      dispatchAuthChange();
+      renderPanel(true);
+
+      setStatus(t(
+        "तपाईंको खाता सफलतापूर्वक पुनः सक्रिय भयो।",
+        "Your account has been successfully reactivated."
+      ), "success");
+
+      notify(
+        t("खाता Recovery सफल भयो।", "Account recovery successful."),
+        "success"
+      );
+
+      return;
+    }
+
+    const permanent = await global.SainoDialog?.confirm?.(
+      t(
+        "के तपाईं अहिले नै खाता र सम्बन्धित व्यक्तिगत डाटा स्थायी रूपमा मेटाउन चाहनुहुन्छ? यो प्रक्रिया उल्टाउन सकिँदैन।",
+        "Do you want to permanently delete your account and associated personal data now? This cannot be undone."
+      ),
+      {
+        title: t("स्थायी खाता मेटाउने", "Permanent account deletion"),
+        danger: true,
+        confirmText: t("स्थायी रूपमा मेटाउनुहोस्", "Delete permanently"),
+        cancelText: t("रद्द गर्नुहोस्", "Cancel")
+      }
+    );
+
+    if (permanent !== true) {
+      setStatus(t(
+        "तपाईंको खाता अझै १५-दिने Recovery अवधिमा छ। अहिले कुनै परिवर्तन गरिएको छैन।",
+        "Your account remains within the 15-day recovery period. No changes were made."
+      ), "info");
+      return;
+    }
+
+    const typed = await global.SainoDialog?.prompt?.(
+      t(
+        "स्थायी मेटाउने प्रक्रिया पुष्टि गर्न DELETE लेख्नुहोस्।",
+        "Type DELETE to confirm permanent deletion."
+      ),
+      {
+        title: t("अन्तिम पुष्टि", "Final confirmation"),
+        placeholder: "DELETE",
+        confirmText: t("पुष्टि गर्नुहोस्", "Confirm deletion"),
+        cancelText: t("रद्द गर्नुहोस्", "Cancel"),
+        danger: true
+      }
+    );
+
+    if (typed !== "DELETE") {
+      setStatus(t(
+        "स्थायी मेटाउने प्रक्रिया रद्द भयो। तपाईंको खाता Recovery अवधिमै रहनेछ।",
+        "Permanent deletion was cancelled. Your account remains recoverable."
+      ), "info");
+      return;
+    }
+
+    const result = await api.functions.invoke(
+      "saino-account-delete",
+      {
+        body: {
+          action: "permanent",
+          email,
+          password,
+          confirmation: "DELETE"
+        }
+      }
+    );
+
+    if (result.error) {
+      throw new Error(
+        result.data?.error ||
+        result.error.message ||
+        t(
+          "स्थायी मेटाउने प्रक्रिया असफल भयो।",
+          "Permanent deletion failed."
+        )
+      );
+    }
+
+    if (
+      result.data?.ok !== true ||
+      result.data?.deleted !== true
+    ) {
+      throw new Error(
+        result.data?.error ||
+        t(
+          "खाता स्थायी रूपमा मेटिएको पुष्टि भएन।",
+          "Permanent account deletion could not be confirmed."
+        )
+      );
+    }
+
+    try {
+      await api.auth.signOut({ scope: "local" });
+    } catch (_) {
+      // The server may already have deleted the account.
+    }
+
+    session = null;
+    recoveryMode = false;
+
+    dispatchAuthChange();
+    renderPanel(true);
+
+    setStatus(t(
+      "तपाईंको खाता र सम्बन्धित व्यक्तिगत डाटा स्थायी रूपमा मेटाइयो।",
+      "Your account and associated personal data have been permanently deleted."
+    ), "success");
+  }
+
+  try {
+    if (mode === "signup") {
+      const profile = getSignupProfile(form);
+
+      const result = await signUp(
+        email,
+        password,
+        profile
+      );
+
+      if (result.confirmationRequired) {
+        currentMode = "login";
+        renderPanel(true);
+
+        setStatus(t(
+          "खाता अनुरोध सफल भयो। आफ्नो इमेल Inbox वा Spam मा आएको Confirmation Link खोल्नुहोस्।",
+          "Signup request received. Check your inbox or spam folder for the confirmation link."
+        ), "success");
+
+        return;
+      }
+
+      throw new Error(t(
+        "इमेल पुष्टि आवश्यक छ। Supabase Dashboard मा Email Confirmations सक्षम गर्नुहोस्।",
+        "Email verification is required. Enable Email Confirmations in Supabase Dashboard."
+      ));
+    }
+
+    await signIn(email, password);
+    renderPanel(true);
+
+    notify(
+      t("लगइन सफल भयो।", "Login successful."),
+      "success"
+    );
+
+  } catch (error) {
+    const errorCode = String(
+      error?.code || ""
+    ).toLowerCase();
+
+    const errorMessage = String(
+      error?.message || ""
+    ).toLowerCase();
+
+    const isBanned =
+      errorCode === "user_banned" ||
+      (
+        Number(error?.status) === 403 &&
+        /banned|ban duration/.test(errorMessage)
+      ) ||
+      /user is banned|account is banned/.test(errorMessage);
+
+    if (mode === "login" && isBanned) {
+      try {
+        await handlePendingDeletion();
+      } catch (recoveryError) {
+        setStatus(getErrorMessage(recoveryError), "error");
+      }
+    } else {
+      setStatus(getErrorMessage(error), "error");
+    }
+
+  } finally {
+    setBusy(false);
+  }
+}
 
   /* =======================================================
      BUTTON ACTIONS
