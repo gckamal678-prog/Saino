@@ -158,6 +158,104 @@
     );
   }
 
+  function closePhotoViewer(dialog = null) {
+    const viewer = dialog ||
+      document.querySelector(".saino-feed-photo-viewer");
+
+    if (!viewer) return;
+
+    if (viewer.open) {
+      viewer.close();
+    }
+
+    viewer.remove();
+  }
+
+  function openPhotoViewer(source, alt = "") {
+    const src = mediaURL(source);
+    if (!src) return;
+
+    closePhotoViewer();
+
+    const viewer = document.createElement("dialog");
+    viewer.className = "saino-feed-photo-viewer";
+
+    viewer.style.cssText = `
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+    `;
+
+    viewer.innerHTML = `
+      <style>
+        .saino-feed-photo-viewer::backdrop {
+          background: #000;
+        }
+      </style>
+
+      <button
+        type="button"
+        data-photo-viewer-close
+        aria-label="${t("Close photo", "फोटो बन्द गर्नुहोस्")}"
+        style="
+          position:absolute;
+          top:max(14px, env(safe-area-inset-top));
+          right:16px;
+          z-index:2;
+          width:42px;
+          height:42px;
+          border:0;
+          border-radius:50%;
+          background:rgba(40,40,40,.75);
+          color:#fff;
+          font-size:30px;
+          line-height:1;
+          cursor:pointer;
+        "
+      >×</button>
+
+      <img
+        src="${escape(src)}"
+        alt="${escape(alt)}"
+        draggable="false"
+        style="
+          display:block;
+          width:100%;
+          height:100%;
+          object-fit:contain;
+          background:#000;
+        "
+      >
+    `;
+
+    document.body.appendChild(viewer);
+
+    viewer.addEventListener("click", event => {
+      if (
+        event.target === viewer ||
+        event.target.closest("[data-photo-viewer-close]")
+      ) {
+        closePhotoViewer(viewer);
+      }
+    });
+
+    viewer.addEventListener("close", () => {
+      viewer.remove();
+    });
+
+    viewer.showModal();
+  }
+
   function closeDialog() {
     const dialog = document.querySelector(
       ".saino-feed-dialog"
@@ -509,7 +607,7 @@
      POST RENDER
   --------------------------------------------------------- */
 
-  function renderPost(post) {
+  function renderPost(post, index = 0) {
     const id = String(post.id || "");
     const own = userId && String(post.authorId) === userId;
 
@@ -526,6 +624,35 @@
 
     const image = String(post.mediaType || "")
       .startsWith("image/");
+
+    const imageMarkup = media && image
+      ? `
+        <button
+          type="button"
+          class="saino-feed-photo-button"
+          data-feed-photo="${escape(media)}"
+          aria-label="${t("View photo", "फोटो हेर्नुहोस्")}"
+          style="
+            display:block;
+            width:100%;
+            padding:0;
+            border:0;
+            background:transparent;
+            text-align:inherit;
+            cursor:zoom-in;
+          "
+        >
+          <img
+            class="saino-feed-media"
+            src="${escape(media)}"
+            alt="${t("Post photo", "पोस्टको फोटो")}"
+            loading="${index < 3 ? "eager" : "lazy"}"
+            decoding="async"
+            ${index === 0 ? 'fetchpriority="high"' : ""}
+          >
+        </button>
+      `
+      : "";
 
     return `
       <article
@@ -610,25 +737,7 @@
             : ""
         }
 
-        ${
-          media && image
-            ? `
-              <a
-                class="saino-feed-media-link"
-                href="${escape(media)}"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <img
-                  class="saino-feed-media"
-                  src="${escape(media)}"
-                  alt="${t("Post photo", "पोस्टको फोटो")}"
-                  loading="lazy"
-                >
-              </a>
-            `
-            : ""
-        }
+        ${imageMarkup}
 
         <footer class="saino-feed-post-footer">
           <span>
@@ -750,7 +859,7 @@
                 "फिड लोड हुँदैछ…"
               )}</p>`
             : posts.length
-              ? posts.map(renderPost).join("")
+              ? posts.map((post, index) => renderPost(post, index)).join("")
               : `<p class="saino-feed-state">${t(
                   "No posts yet.",
                   "अहिलेसम्म पोस्ट छैन।"
@@ -780,7 +889,7 @@
      LOAD FEED
   --------------------------------------------------------- */
 
-  async function loadFeed(append = false) {
+  async function loadFeed(append = false, preserveExisting = false) {
     const api = service();
 
     if (!api?.getFeed || loading) return;
@@ -788,7 +897,7 @@
     loading = true;
     const token = ++requestId;
 
-    if (!append) {
+    if (!append && !preserveExisting) {
       posts = [];
       cursor = "";
       hasMore = true;
@@ -815,10 +924,10 @@
         ? result.data
         : [];
 
-      const seen = new Set(posts.map(p => String(p.id)));
+      const seen = new Set(posts.map(post => String(post.id)));
 
       const fresh = batch.filter(
-        p => !seen.has(String(p.id))
+        post => !seen.has(String(post.id))
       );
 
       posts = append
@@ -827,6 +936,8 @@
 
       if (batch.length) {
         cursor = batch[batch.length - 1].createdAt || "";
+      } else if (!append) {
+        cursor = "";
       }
 
       hasMore = batch.length === PAGE_SIZE && Boolean(cursor);
@@ -1644,6 +1755,9 @@
 
     if (posts.length) {
       renderFeed();
+
+      // पुराना पोस्ट देखाउँदै Signed URL पुनः प्राप्त गर्ने।
+      loadFeed(false, true);
     } else {
       loadFeed();
     }
@@ -1664,6 +1778,19 @@
     const target = event.target;
 
     if (!(target instanceof Element)) return;
+
+    const photoButton = target.closest("[data-feed-photo]");
+
+    if (photoButton) {
+      event.preventDefault();
+
+      openPhotoViewer(
+        photoButton.dataset.feedPhoto,
+        t("Post photo", "पोस्टको फोटो")
+      );
+
+      return;
+    }
 
     const profileButton = target.closest(
       "[data-feed-profile]"
