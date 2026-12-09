@@ -1,0 +1,84 @@
+
+/* SAINO — Profile Settings Navigation */
+
+.saino-profile-settings-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 20px;
+  padding: 4px 0;
+  border-top: 1px solid var(--saino-border);
+}
+
+.saino-profile-settings-item {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--saino-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--saino-text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.saino-profile-settings-item:last-child {
+  border-bottom: 0;
+}
+
+.saino-profile-settings-item:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary-dark);
+}
+
+.saino-profile-settings-item:active {
+  background: var(--saino-primary-soft);
+}
+
+.saino-profile-settings-chevron {
+  flex: 0 0 auto;
+  color: var(--saino-text-muted);
+  font-size: 25px;
+  font-weight: 400;
+  line-height: 1;
+  transition: transform 0.18s ease;
+}
+
+.saino-profile-settings-item:hover .saino-profile-settings-chevron {
+  transform: translateX(3px);
+  color: var(--saino-primary);
+}
+
+.saino-profile-settings-item:focus-visible {
+  outline: 2px solid var(--saino-primary);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+  .saino-profile-settings-list {
+    margin-top: 16px;
+  }
+
+  .saino-profile-settings-item {
+    min-height: 50px;
+    padding-right: 10px;
+    padding-left: 10px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saino-profile-settings-item,
+  .saino-profile-settings-chevron {
+    transition: none;
+  }
+}
