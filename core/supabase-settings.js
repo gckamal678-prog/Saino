@@ -25,49 +25,58 @@
       "quiet_hours_start", "quiet_hours_end", "quiet_hours_timezone"
     ],
     privacy: [
-      "profile_photo_visibility", "about_visibility", "friends_list_visibility",
-      "friend_requests_from", "messages_from", "tags_from",
-      "default_post_visibility", "story_visibility",
-      "online_status_visibility", "last_seen_visibility",
-      "read_receipts_enabled", "typing_indicator_enabled",
-      "discoverable_by_email", "discoverable_by_phone",
-      "search_engine_indexing", "tag_review_required"
+      "profile_photo_visibility", "about_visibility",
+      "friends_list_visibility", "friend_requests_from",
+      "messages_from", "tags_from", "default_post_visibility",
+      "story_visibility", "online_status_visibility",
+      "last_seen_visibility", "read_receipts_enabled",
+      "typing_indicator_enabled", "discoverable_by_email",
+      "discoverable_by_phone", "search_engine_indexing",
+      "tag_review_required"
     ],
     chat: [
       "wallpaper", "media_visibility_in_gallery",
-      "disappearing_messages_seconds", "media_auto_download_photos",
-      "media_auto_download_videos", "media_auto_download_documents",
+      "disappearing_messages_seconds",
+      "media_auto_download_photos",
+      "media_auto_download_videos",
+      "media_auto_download_documents",
       "emoji_shortcuts_enabled"
     ]
   });
 
-  const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const UUID_PATTERN =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
   const BOOLEAN_FIELDS = new Set([
-    "messages_enabled", "friend_requests_enabled", "followers_enabled",
-    "reactions_enabled", "comments_enabled", "group_notifications_enabled",
-    "birthday_reminders_enabled", "email_notifications_enabled",
-    "in_app_sound_enabled", "in_app_vibration_enabled",
-    "notification_previews_enabled", "quiet_hours_enabled",
-    "read_receipts_enabled", "typing_indicator_enabled",
-    "discoverable_by_email", "discoverable_by_phone",
-    "search_engine_indexing", "tag_review_required",
-    "media_visibility_in_gallery", "emoji_shortcuts_enabled"
+    "messages_enabled", "friend_requests_enabled",
+    "followers_enabled", "reactions_enabled", "comments_enabled",
+    "group_notifications_enabled", "birthday_reminders_enabled",
+    "email_notifications_enabled", "in_app_sound_enabled",
+    "in_app_vibration_enabled", "notification_previews_enabled",
+    "quiet_hours_enabled", "read_receipts_enabled",
+    "typing_indicator_enabled", "discoverable_by_email",
+    "discoverable_by_phone", "search_engine_indexing",
+    "tag_review_required", "media_visibility_in_gallery",
+    "emoji_shortcuts_enabled"
   ]);
 
   const VISIBILITY_FIELDS = new Set([
-    "profile_photo_visibility", "about_visibility", "friends_list_visibility",
-    "default_post_visibility", "story_visibility"
+    "profile_photo_visibility", "about_visibility",
+    "friends_list_visibility", "default_post_visibility",
+    "story_visibility"
   ]);
 
   const DOWNLOAD_FIELDS = new Set([
-    "media_auto_download_photos", "media_auto_download_videos",
+    "media_auto_download_photos",
+    "media_auto_download_videos",
     "media_auto_download_documents"
   ]);
 
   const DISAPPEARING_DURATIONS = new Set([
     0, 86400, 604800, 7776000
   ]);
+
+  const MAX_PROFILE_LOOKUPS = 200;
 
   let initialized = false;
 
@@ -107,7 +116,11 @@
       );
     }
 
-    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    return [
+      String(hours).padStart(2, "0"),
+      String(minutes).padStart(2, "0"),
+      String(seconds).padStart(2, "0")
+    ].join(":");
   }
 
   function validateTimezone(value) {
@@ -227,12 +240,17 @@
         }
       }
 
-      if (
-        key === "wallpaper" &&
-        value !== null &&
-        (typeof value !== "string" || value.length > 500)
-      ) {
-        throw new TypeError("Wallpaper value is invalid.");
+      if (key === "wallpaper") {
+        if (value === null || value === "") {
+          value = "default";
+        }
+
+        if (
+          typeof value !== "string" ||
+          value.length > 500
+        ) {
+          throw new TypeError("Wallpaper value is invalid.");
+        }
       }
 
       result[key] = value;
@@ -240,6 +258,36 @@
 
     if (!Object.keys(result).length) {
       throw new Error("No valid preference fields supplied.");
+    }
+
+    // Database constraint requires both times to be null
+    // or both times to have values.
+    if (
+      section === "notifications" &&
+      (
+        Object.prototype.hasOwnProperty.call(
+          result, "quiet_hours_start"
+        ) ||
+        Object.prototype.hasOwnProperty.call(
+          result, "quiet_hours_end"
+        )
+      )
+    ) {
+      const hasStart =
+        Object.prototype.hasOwnProperty.call(
+          result, "quiet_hours_start"
+        );
+
+      const hasEnd =
+        Object.prototype.hasOwnProperty.call(
+          result, "quiet_hours_end"
+        );
+
+      if (hasStart !== hasEnd) {
+        throw new Error(
+          "Quiet hours start and end must be saved together."
+        );
+      }
     }
 
     return result;
@@ -307,10 +355,23 @@
       throw new TypeError("Settings must be a valid object.");
     }
 
+    // Ensure the object can safely be stored as JSON.
+    let safeSettings;
+
+    try {
+      safeSettings = JSON.parse(JSON.stringify(settings));
+    } catch (_) {
+      throw new TypeError("Settings contain invalid JSON data.");
+    }
+
+    if (!isObject(safeSettings)) {
+      throw new TypeError("Settings must be a JSON object.");
+    }
+
     const { client, user } = await getContext();
 
     const payload = {
-      settings: normalizeSettings(settings),
+      settings: safeSettings,
       updated_at: new Date().toISOString()
     };
 
@@ -396,7 +457,6 @@
       updated_at: new Date().toISOString()
     };
 
-    // Existing rows: update supplied fields only.
     let result = await client
       .from(table)
       .update(payload)
@@ -413,27 +473,6 @@
       };
     }
 
-    // Quiet-hours start/end must be paired on first insert.
-    if (section === "notifications") {
-      const hasStart =
-        Object.prototype.hasOwnProperty.call(
-          fields,
-          "quiet_hours_start"
-        );
-
-      const hasEnd =
-        Object.prototype.hasOwnProperty.call(
-          fields,
-          "quiet_hours_end"
-        );
-
-      if (hasStart !== hasEnd) {
-        throw new Error(
-          "Set both quiet-hours start and end times before saving them for the first time."
-        );
-      }
-    }
-
     result = await client
       .from(table)
       .insert({
@@ -444,7 +483,6 @@
       .maybeSingle();
 
     if (result.error?.code === "23505") {
-      // Another request may have created this row concurrently.
       result = await client
         .from(table)
         .update(payload)
@@ -493,6 +531,12 @@
     )];
 
     if (!ids.length) return [];
+
+    if (ids.length > MAX_PROFILE_LOOKUPS) {
+      throw new Error(
+        `A maximum of ${MAX_PROFILE_LOOKUPS} profiles can be loaded at once.`
+      );
+    }
 
     const { data, error } = await client.rpc(
       "get_settings_related_profiles",
