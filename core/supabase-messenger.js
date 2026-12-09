@@ -2044,12 +2044,13 @@
     return true;
   }
 
-  async function sendTyping(
+    async function sendTyping(
     conversationId,
     typing = true
   ) {
     try {
       const id = String(conversationId || "").trim();
+      const isTyping = Boolean(typing);
 
       if (!id) return false;
 
@@ -2062,7 +2063,9 @@
         user.id
       );
 
-      if (!privacy.typing) {
+      // Privacy setting blocks only the "typing started" event.
+      // The "typing stopped" event must always be allowed.
+      if (isTyping && !privacy.typing) {
         return false;
       }
 
@@ -2094,7 +2097,7 @@
         event: "typing",
         payload: {
           userId: user.id,
-          typing: Boolean(typing),
+          typing: isTyping,
           sentAt: Date.now()
         }
       });
