@@ -1,8 +1,8 @@
 
 /*
  * SAINO — MESSENGER PRESENCE UI
- * Conversation online status and typing indicators.
- * Uses KSKSupabaseMessages presence and typing APIs.
+ * Online status, Last Seen and typing indicators.
+ * Uses KSKSupabaseMessages presence, Last Seen and typing APIs.
  */
 (function (global) {
   "use strict";
@@ -17,6 +17,7 @@
 
   let onlineUserIds = new Set();
   let typingUserIds = new Set();
+  let lastSeenByUserId = new Map();
 
   const typingTimers = new Map();
 
@@ -25,6 +26,7 @@
   let localTypingActive = false;
 
   let activationSequence = 0;
+  let lastSeenRequestSequence = 0;
 
   const messenger = () => global.KSKSupabaseMessages;
 
@@ -47,23 +49,61 @@
     element.dataset.status = mode;
   }
 
-  function clearTypingTimers() {
-    typingTimers.forEach(timer => global.clearTimeout(timer));
-    typingTimers.clear();
+  function formatLastSeen(value) {
+    if (!value) return "";
 
-    if (stopTypingTimer !== null) {
-      global.clearTimeout(stopTypingTimer);
-      stopTypingTimer = null;
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    const now = new Date();
+
+    const sameDay =
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate();
+
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    const isYesterday =
+      date.getFullYear() === yesterday.getFullYear() &&
+      date.getMonth() === yesterday.getMonth() &&
+      date.getDate() === yesterday.getDate();
+
+    const locale = isEnglish() ? "en-IN" : "ne-NP";
+
+    const time = new Intl.DateTimeFormat(locale, {
+      hour: "numeric",
+      minute: "2-digit"
+    }).format(date);
+
+    if (sameDay) {
+      return t(
+        `last seen today at ${time}`,
+        `आज ${time} मा अन्तिम पटक सक्रिय`
+      );
     }
-  }
 
-  function clearPresenceState() {
-    onlineUserIds.clear();
-    typingUserIds.clear();
-    clearTypingTimers();
+    if (isYesterday) {
+      return t(
+        `last seen yesterday at ${time}`,
+        `हिजो ${time} मा अन्तिम पटक सक्रिय`
+      );
+    }
 
-    localTypingActive = false;
-    lastTypingSentAt = 0;
+    const dateText = new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+      year: date.getFullYear() === now.getFullYear()
+        ? undefined
+        : "numeric"
+    }).format(date);
+
+    return t(
+      `last seen ${dateText} at ${time}`,
+      `${dateText} ${time} मा अन्तिम पटक सक्रिय`
+    );
   }
 
   function renderStatus() {
@@ -91,7 +131,89 @@
       return;
     }
 
+    // Group chat मा व्यक्तिगत Last Seen नदेखाउने।
+    if (!activeIsGroup && conversationMemberIds.size === 1) {
+      const memberId = [...conversationMemberIds][0];
+      const lastSeen = lastSeenByUserId.get(memberId);
+
+      if (lastSeen) {
+        const formatted = formatLastSeen(lastSeen);
+
+        if (formatted) {
+          setStatus(formatted, "last-seen");
+          return;
+        }
+      }
+    }
+
     setStatus(t("offline", "अफलाइन"), "offline");
+  }
+
+  function clearTypingTimers() {
+    typingTimers.forEach(timer => global.clearTimeout(timer));
+    typingTimers.clear();
+
+    if (stopTypingTimer !== null) {
+      global.clearTimeout(stopTypingTimer);
+      stopTypingTimer = null;
+    }
+  }
+
+  function clearPresenceState() {
+    onlineUserIds.clear();
+    typingUserIds.clear();
+    lastSeenByUserId.clear();
+
+    clearTypingTimers();
+
+    localTypingActive = false;
+    lastTypingSentAt = 0;
+  }
+
+  async function refreshLastSeen(sequence = activationSequence) {
+    const service = messenger();
+
+    if (
+      activeIsGroup ||
+      !activeConversationId ||
+      conversationMemberIds.size !== 1 ||
+      !service?.getLastSeen
+    ) {
+      return;
+    }
+
+    const memberIds = [...conversationMemberIds];
+    const requestSequence = ++lastSeenRequestSequence;
+
+    try {
+      const response = await service.getLastSeen(memberIds);
+
+      if (
+        sequence !== activationSequence ||
+        requestSequence !== lastSeenRequestSequence ||
+        !response?.ok ||
+        !Array.isArray(response.data)
+      ) {
+        return;
+      }
+
+      const next = new Map();
+
+      response.data.forEach(row => {
+        const id = String(row?.userId || "").trim();
+        const timestamp = row?.lastSeenAt || null;
+
+        if (id && memberIds.includes(id) && timestamp) {
+          next.set(id, timestamp);
+        }
+      });
+
+      lastSeenByUserId = next;
+      renderStatus();
+
+    } catch (error) {
+      console.warn("Saino Last Seen:", error);
+    }
   }
 
   function readPresenceUsers(state) {
@@ -131,6 +253,7 @@
 
     if (invalidate) {
       activationSequence++;
+      lastSeenRequestSequence++;
     }
 
     const stopSequence = activationSequence;
@@ -205,6 +328,9 @@
 
     renderStatus();
 
+    // Last Seen अनुरोध RLS/privacy policy अनुसार मात्र data पाउँछ।
+    refreshLastSeen(sequence);
+
     const service = messenger();
 
     if (!service?.startPresence) return;
@@ -243,8 +369,18 @@
 
     if (detail.conversationId !== activeConversationId) return;
 
+    const previousOnline = onlineUserIds;
     onlineUserIds = readPresenceUsers(detail.state);
+
+    const wentOffline = [...previousOnline].some(
+      id => !onlineUserIds.has(id)
+    );
+
     renderStatus();
+
+    if (wentOffline) {
+      refreshLastSeen();
+    }
   }
 
   function handleGlobalPresenceSync(event) {
@@ -252,8 +388,18 @@
       return;
     }
 
+    const previousOnline = onlineUserIds;
     onlineUserIds = readPresenceUsers(event.detail?.state);
+
+    const wentOffline = [...previousOnline].some(
+      id => !onlineUserIds.has(id)
+    );
+
     renderStatus();
+
+    if (wentOffline) {
+      refreshLastSeen();
+    }
   }
 
   function handleTypingChange(event) {
@@ -448,6 +594,8 @@
         onlineUserIds.clear();
         renderStatus();
       }
+
+      refreshLastSeen(sequence);
     }).catch(error => {
       console.warn("Saino presence reconnect:", error);
     });
@@ -477,6 +625,7 @@
 
   global.SainoMessengerPresenceUI = Object.freeze({
     refresh: renderStatus,
+    refreshLastSeen,
     stop: stopActivePresence,
     getActiveConversationId: () => activeConversationId
   });
