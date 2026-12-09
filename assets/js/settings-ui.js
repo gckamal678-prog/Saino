@@ -1627,18 +1627,64 @@ function renderSecurity(node) {
 }
 
   
+
 function renderAbout(node) {
   node.innerHTML = `
     <section class="saino-settings-section saino-settings-about">
-      <img
-        class="saino-settings-about-logo"
-        src="assets/images/saino-logo-512.png"
-        alt="Saino"
-        width="112"
-        height="112"
-        loading="eager"
-        decoding="async"
+      <div
+        class="saino-settings-about-emblem"
+        style="
+          width: 132px;
+          height: 132px;
+          margin: 0 auto 16px;
+          padding: 6px;
+          box-sizing: border-box;
+          border-radius: 50%;
+          background: #003893;
+          display: grid;
+          place-items: center;
+        "
       >
+        <div
+          style="
+            width: 100%;
+            height: 100%;
+            padding: 5px;
+            box-sizing: border-box;
+            border-radius: 50%;
+            background: #DC143C;
+            display: grid;
+            place-items: center;
+          "
+        >
+          <div
+            style="
+              width: 100%;
+              height: 100%;
+              border-radius: 50%;
+              background: #FFFFFF;
+              display: grid;
+              place-items: center;
+            "
+          >
+            <img
+              class="saino-settings-about-logo"
+              src="assets/images/saino-logo-512.png"
+              alt="Saino"
+              width="88"
+              height="88"
+              loading="eager"
+              decoding="async"
+              style="
+                width: 88px;
+                height: 88px;
+                object-fit: contain;
+                display: block;
+              "
+            >
+          </div>
+        </div>
+      </div>
 
       <h3>Saino</h3>
       <p>${tr("नेपाली मन, नेपाली संग", "नेपाली मन, नेपाली संग")}</p>
@@ -1715,6 +1761,7 @@ function renderAbout(node) {
       }
     });
 }
+
 
 
   async function refreshBirthdaySettings() {
