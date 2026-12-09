@@ -1814,6 +1814,58 @@
     return true;
   }
 
+  
+  async function getLastSeen(userIds) {
+    try {
+      const { client, user } = await getContext();
+
+      const ids = [
+        ...new Set(
+          (Array.isArray(userIds) ? userIds : [])
+            .map(id => String(id || "").trim())
+            .filter(id => id && id.length <= 64)
+        )
+      ].slice(0, 100);
+
+      if (!ids.length) {
+        return result(
+          true,
+          "LAST_SEEN_LOADED",
+          []
+        );
+      }
+
+      const { data, error } = await client
+        .from(TABLE.presence)
+        .select("user_id,last_seen_at")
+        .in("user_id", ids);
+
+      if (error) throw error;
+
+      const rows = safeArray(data).map(row => ({
+        userId: String(row.user_id || ""),
+        lastSeenAt: row.last_seen_at || null
+      }));
+
+      return result(
+        true,
+        "LAST_SEEN_LOADED",
+        rows
+      );
+
+    } catch (error) {
+      console.warn("Last Seen:", error);
+
+      return result(
+        false,
+        "LAST_SEEN_LOAD_FAILED",
+        [],
+        errorMessage(error)
+      );
+    }
+  }
+
+
   async function updateLastSeen() {
     try {
       const { client, user } = await getContext();
