@@ -520,29 +520,28 @@
      GET STORIES FEED
   ===================================================== */
 
-  async function getStories(options = {}) {
+     async function getStories(options = {}) {
     try {
       const { client, userId } = await getContext();
-
-      const friendIds = await getFriendIds(
-        client,
-        userId
-      );
-
-      const allowedIds = [
-        userId,
-        ...friendIds
-      ];
 
       const limit = Math.min(
         200,
         Math.max(1, Number(options.limit) || 100)
       );
 
+      // Supabase RLS enforces:
+      // - Own stories
+      // - Public stories
+      // - Friends-only stories
+      // - Block restrictions in either direction
+      // - Hidden story preferences
+      //
+      // Do not restrict this query to friend IDs.
+      // Doing so hides valid public stories from non-friends.
+
       const { data, error } = await client
         .from(TABLE.stories)
         .select(STORY_COLUMNS)
-        .in("user_id", allowedIds)
         .gt("expires_at", new Date().toISOString())
         .order("created_at", {
           ascending: true
