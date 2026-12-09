@@ -416,93 +416,84 @@
 
     node.innerHTML = `
       <div class="saino-profile-hero">
-
         ${imageMarkup(profile.cover, "saino-profile-cover", "")}
-
         <div class="saino-profile-avatar-wrap">
-          ${imageMarkup(
-            profile.avatar,
-            "saino-profile-avatar",
-            initials(name)
-          )}
+          ${imageMarkup(profile.avatar, "saino-profile-avatar", initials(name))}
         </div>
       </div>
 
       <div class="saino-profile-identity">
         <h3>${esc(name)}</h3>
-
-        ${email
-          ? `<p class="saino-profile-email">${esc(email)}</p>`
-          : ""
-        }
+        ${email ? `<p class="saino-profile-email">${esc(email)}</p>` : ""}
       </div>
 
-      <div
-        class="saino-profile-details-list"
-        aria-label="${esc(tr("Profile details", "प्रोफाइल विवरण"))}"
-      >
+      <div class="saino-profile-details-list"
+        aria-label="${esc(tr("Profile details", "प्रोफाइल विवरण"))}">
 
         <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">
-            ${tr("About", "आफ्नो परिचय")}
-          </div>
-
+          <div class="saino-profile-detail-label">${tr("About", "आफ्नो परिचय")}</div>
           <div class="saino-profile-detail-value">
             ${bioText
               ? `<p>${esc(bioText)}</p>`
-              : `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`
-            }
+              : `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`}
           </div>
         </div>
 
         <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">
-            ${tr("Location", "ठेगाना")}
-          </div>
-
+          <div class="saino-profile-detail-label">${tr("Location", "ठेगाना")}</div>
           <div class="saino-profile-detail-value">
             ${locationText
               ? `<p>${esc(locationText)}</p>`
-              : `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`
-            }
+              : `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`}
           </div>
         </div>
 
         <div class="saino-profile-detail-card">
           <div class="saino-profile-detail-label">
             ${tr("Birthday", "जन्मदिन")}
-
             <span class="saino-profile-privacy-tag">
               ${esc(visibilityLabel(birthday?.birthdayVisibility))}
             </span>
           </div>
-
           <div class="saino-profile-detail-value">
             <p>${esc(bdayText)}</p>
           </div>
         </div>
 
         <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">
-            ${tr("Work", "काम")}
-          </div>
-
+          <div class="saino-profile-detail-label">${tr("Work", "काम")}</div>
           <div class="saino-profile-detail-value">
             ${renderExperienceSummaryItems("work")}
           </div>
         </div>
 
         <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">
-            ${tr("Study", "अध्ययन")}
-          </div>
-
+          <div class="saino-profile-detail-label">${tr("Study", "अध्ययन")}</div>
           <div class="saino-profile-detail-value">
             ${renderExperienceSummaryItems("study")}
           </div>
         </div>
-
       </div>
+
+      <section class="saino-profile-settings-list"
+        aria-label="${esc(tr("Settings", "सेटिङ्स"))}">
+        ${[
+          ["account", "Account", "खाता"],
+          ["general", "General", "सामान्य"],
+          ["notifications", "Notifications", "सूचनाहरू"],
+          ["chat", "Chat", "च्याट"],
+          ["privacy", "Privacy", "गोपनीयता"],
+          ["security", "Security", "सुरक्षा"],
+          ["about", "About", "बारेमा"]
+        ].map(([key, en, ne]) => `
+          <button type="button"
+            class="saino-profile-settings-item"
+            data-profile-settings-tab="${key}">
+            <span>${esc(tr(en, ne))}</span>
+            <span class="saino-profile-settings-chevron" aria-hidden="true">›</span>
+          </button>
+        `).join("")}
+      </section>
     `;
   }
 
@@ -1235,6 +1226,31 @@
     }
   }
 
+  /* SETTINGS TAB CLICK */
+
+  function handleProfileSettingsClick(event) {
+    const button = event.target.closest("[data-profile-settings-tab]");
+    if (!button) return;
+
+    const overlay = root();
+    if (!overlay || overlay.hidden || !overlay.contains(button)) return;
+
+    event.preventDefault();
+
+    const tab = button.dataset.profileSettingsTab;
+    const settingsUI = global.SainoSettingsUI;
+
+    if (!settingsUI || typeof settingsUI.open !== "function") {
+      notify(
+        tr("Settings are not available yet.", "सेटिङ्स अहिले उपलब्ध छैन।"),
+        "error"
+      );
+      return;
+    }
+
+    settingsUI.open(tab);
+  }
+
   /* BUTTON ACTIONS */
 
   async function handleClick(event) {
@@ -1299,15 +1315,15 @@
       const id = actionButton.dataset.id || "";
 
       const confirmed = await global.SainoDialog.confirm(
-  tr("Delete this detail?", "यो विवरण हटाउने हो?"),
-  {
-    danger: true,
-    confirmText: tr("Delete", "हटाउनुहोस्"),
-    cancelText: tr("Cancel", "रद्द गर्नुहोस्")
-  }
-);
+        tr("Delete this detail?", "यो विवरण हटाउने हो?"),
+        {
+          danger: true,
+          confirmText: tr("Delete", "हटाउनुहोस्"),
+          cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+        }
+      );
 
-if (!confirmed) return;
+      if (!confirmed) return;
 
       actionButton.disabled = true;
 
@@ -1394,6 +1410,7 @@ if (!confirmed) return;
   }
 
   document.addEventListener("click", handleDocumentClick);
+  document.addEventListener("click", handleProfileSettingsClick);
 
   document.addEventListener("click", event => {
     const overlay = root();
