@@ -1118,105 +1118,107 @@ function renderNotifications(node) {
   `;
 }
 
-  function renderChat(node) {
-    const old = settings.chat;
-    const p = preferences.chat;
+  
+function renderChat(node) {
+  const old = settings.chat;
+  const p = preferences.chat;
 
-    node.innerHTML = `
-      <section class="saino-settings-section">
-        <h3>${tr("Chat preferences", "च्याट प्राथमिकता")}</h3>
+  node.innerHTML = `
+    <section class="saino-settings-section">
+      <h3>${tr("Chat preferences", "च्याट प्राथमिकता")}</h3>
 
-        ${toggleField("chat", "emoji_shortcuts_enabled",
-          tr("Emoji shortcuts", "इमोजी Shortcut"),
-          "", p.emoji_shortcuts_enabled)}
+      ${toggleField("chat", "emoji_shortcuts_enabled",
+        tr("Emoji shortcuts", "इमोजी Shortcut"),
+        "", p.emoji_shortcuts_enabled)}
 
-        ${toggleField("chat", "media_visibility_in_gallery",
-          tr("Show downloaded media in gallery", "डाउनलोड भएका Media Gallery मा देखाउने"),
-          "", p.media_visibility_in_gallery)}
+      ${toggleField("chat", "media_visibility_in_gallery",
+        tr("Show downloaded media in gallery", "डाउनलोड भएका Media Gallery मा देखाउने"),
+        "", p.media_visibility_in_gallery)}
 
-        <label class="saino-settings-field">
-          <span>${tr("Message text size", "सन्देशको अक्षर")}</span>
+      <label class="saino-settings-field">
+        <span>${tr("Message text size", "सन्देशको अक्षर")}</span>
 
-          <select data-settings-chat-font-size>
-            <option value="small" ${old.fontSize === "small" ? "selected" : ""}>${tr("Small", "सानो")}</option>
-            <option value="normal" ${old.fontSize === "normal" ? "selected" : ""}>${tr("Normal", "सामान्य")}</option>
-            <option value="large" ${old.fontSize === "large" ? "selected" : ""}>${tr("Large", "ठूलो")}</option>
-          </select>
-        </label>
+        <select data-settings-chat-font-size>
+          <option value="small" ${old.fontSize === "small" ? "selected" : ""}>${tr("Small", "सानो")}</option>
+          <option value="normal" ${old.fontSize === "normal" ? "selected" : ""}>${tr("Normal", "सामान्य")}</option>
+          <option value="large" ${old.fontSize === "large" ? "selected" : ""}>${tr("Large", "ठूलो")}</option>
+        </select>
+      </label>
 
-        <label class="saino-settings-field">
-          <span>${tr("Chat wallpaper", "च्याट पृष्ठभूमि")}</span>
+      <label class="saino-settings-field">
+        <span>${tr("Chat wallpaper", "च्याट पृष्ठभूमि")}</span>
 
-          <select
-            data-pref-section="chat"
-            data-pref-key="wallpaper"
-          >
-            <option value="default" ${p.wallpaper === "default" ? "selected" : ""}>
-              ${tr("Default", "पूर्वनिर्धारित")}
-            </option>
-            <option value="soft" ${p.wallpaper === "soft" ? "selected" : ""}>
-              ${tr("Soft", "हल्का")}
-            </option>
-            <option value="nature" ${p.wallpaper === "nature" ? "selected" : ""}>
-              ${tr("Nature", "प्रकृति")}
-            </option>
-            <option value="dusk" ${p.wallpaper === "dusk" ? "selected" : ""}>
-              ${tr("Dusk", "साँझ")}
-            </option>
-          </select>
-        </label>
+        <select
+          data-pref-section="chat"
+          data-pref-key="wallpaper"
+        >
+          <option value="default" ${p.wallpaper === "default" ? "selected" : ""}>
+            ${tr("Default", "पूर्वनिर्धारित")}
+          </option>
+          <option value="soft" ${p.wallpaper === "soft" ? "selected" : ""}>
+            ${tr("Soft", "हल्का")}
+          </option>
+          <option value="nature" ${p.wallpaper === "nature" ? "selected" : ""}>
+            ${tr("Nature", "प्रकृति")}
+          </option>
+          <option value="dusk" ${p.wallpaper === "dusk" ? "selected" : ""}>
+            ${tr("Dusk", "साँझ")}
+          </option>
+        </select>
+      </label>
 
-        ${toggleField("legacy-chat", "enterToSend",
-          tr("Enter to send", "Enter थिचेर पठाउने"),
-          "",
-          old.enterToSend)}
-      </section>
+      ${toggleField("legacy-chat", "enterToSend",
+        tr("Enter to send", "Enter थिचेर पठाउने"),
+        "",
+        old.enterToSend)}
+    </section>
 
-      <section class="saino-settings-section">
-        <h3>${tr("Media and downloads", "Media र Download")}</h3>
+    <section class="saino-settings-section">
+      <h3>${tr("Media and downloads", "Media र Download")}</h3>
 
-        ${selectField("chat", "media_auto_download_photos",
-          tr("Photos", "फोटो"),
-          ["wifi", "always", "never"],
-          p.media_auto_download_photos)}
+      ${selectField("chat", "media_auto_download_photos",
+        tr("Photos", "फोटो"),
+        ["wifi", "always", "never"],
+        p.media_auto_download_photos)}
 
-        ${selectField("chat", "media_auto_download_videos",
-          tr("Videos", "भिडियो"),
-          ["wifi", "always", "never"],
-          p.media_auto_download_videos)}
+      ${selectField("chat", "media_auto_download_videos",
+        tr("Videos", "भिडियो"),
+        ["wifi", "always", "never"],
+        p.media_auto_download_videos)}
 
-        ${selectField("chat", "media_auto_download_documents",
-          tr("Documents", "कागजात"),
-          ["wifi", "always", "never"],
-          p.media_auto_download_documents)}
-      </section>
+      ${selectField("chat", "media_auto_download_documents",
+        tr("Documents", "कागजात"),
+        ["wifi", "always", "never"],
+        p.media_auto_download_documents)}
+    </section>
 
-      <section class="saino-settings-section">
-        <h3>${tr("Disappearing messages", "आफैँ हराउने सन्देश")}</h3>
+    <section class="saino-settings-section">
+      <h3>${tr("Disappearing messages", "आफैँ हराउने सन्देश")}</h3>
 
-        <label class="saino-settings-field">
-          <span>${tr("Default message timer", "सन्देश रहने समय")}</span>
+      <label class="saino-settings-field">
+        <span>${tr("Default message timer", "सन्देश रहने समय")}</span>
 
-          <select
-            data-pref-section="chat"
-            data-pref-key="disappearing_messages_seconds"
-          >
-            <option value="0" ${Number(p.disappearing_messages_seconds) === 0 ? "selected" : ""}>${tr("Off", "बन्द")}</option>
-            <option value="86400" ${Number(p.disappearing_messages_seconds) === 86400 ? "selected" : ""}>24 ${tr("hours", "घण्टा")}</option>
-            <option value="604800" ${Number(p.disappearing_messages_seconds) === 604800 ? "selected" : ""}>7 ${tr("days", "दिन")}</option>
-            <option value="7776000" ${Number(p.disappearing_messages_seconds) === 7776000 ? "selected" : ""}>90 ${tr("days", "दिन")}</option>
-          </select>
-        </label>
+        <select
+          data-pref-section="chat"
+          data-pref-key="disappearing_messages_seconds"
+        >
+          <option value="0" ${Number(p.disappearing_messages_seconds) === 0 ? "selected" : ""}>${tr("Off", "बन्द")}</option>
+          <option value="86400" ${Number(p.disappearing_messages_seconds) === 86400 ? "selected" : ""}>24 ${tr("hours", "घण्टा")}</option>
+          <option value="604800" ${Number(p.disappearing_messages_seconds) === 604800 ? "selected" : ""}>7 ${tr("days", "दिन")}</option>
+          <option value="7776000" ${Number(p.disappearing_messages_seconds) === 7776000 ? "selected" : ""}>90 ${tr("days", "दिन")}</option>
+        </select>
+      </label>
 
-        <p class="saino-settings-hint">
-          ${tr(
-            "This saves your default preference. Existing conversations need their own message-expiry enforcement before this timer can affect messages.",
-            "यो तपाईंको Default प्राथमिकता हो। सन्देश आफैँ मेटिन सम्बन्धित Conversation मा पनि Expiry प्रणाली लागू हुनुपर्छ।"
-          )}
-        </p>
-      </section>
-    `;
-  }
+      <p class="saino-settings-hint">
+        ${tr(
+          "This default applies to new conversations you create. Existing conversations keep their current timer until changed in that conversation.",
+          "यो Default तपाईंले नयाँ बनाउने कुराकानीमा लागू हुन्छ। पुराना कुराकानीमा अहिलेको Timer नै रहन्छ, त्यसलाई सम्बन्धित कुराकानीबाट परिवर्तन गर्न सकिन्छ।"
+        )}
+      </p>
+    </section>
+  `;
+}
+
 
 function renderPrivacy(node) {
   if (birthdayLoadError) {
