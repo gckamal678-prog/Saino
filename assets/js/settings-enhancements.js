@@ -1,3 +1,4 @@
+
 /* =========================================================
    SAINO — SETTINGS ENHANCEMENTS
    Account | Email | Password | MFA
@@ -113,8 +114,6 @@
   }
 
   function accountMarkup() {
-    const email = USER()?.email || "";
-
     return `
       <section class="saino-settings-section"
         id="saino-account-email-section">
@@ -291,13 +290,12 @@
           </button>
         </div>
 
-        <button
-          type="button"
-          class="saino-settings-primary"
-          data-saino-action="accept-policies"
-        >
-          ${tr("Accept current policies", "हालका नीतिहरू स्वीकार गर्नुहोस्")}
-        </button>
+        <p class="saino-settings-hint" role="status">
+          ${tr(
+            "Policy acceptance will be available after the final policies are published.",
+            "अन्तिम नीति प्रकाशित भएपछि मात्र नीति स्वीकार गर्ने सुविधा उपलब्ध हुनेछ।"
+          )}
+        </p>
       </section>
 
       <section class="saino-settings-section"
@@ -912,41 +910,21 @@ Content that violates these guidelines may be removed and accounts may be restri
     else dialog.setAttribute("open", "");
   }
 
-  async function acceptPolicies(button) {
-    const userId = currentUserId();
-    const client = CLIENT();
-
-    if (!userId || !client) {
-      showStatus(tr("Please sign in first.", "पहिले लगइन गर्नुहोस्।"), "error");
-      return;
-    }
-
-    buttonBusy(button, true);
-
-    try {
-      const rows = ["privacy", "terms", "community"].map(documentType => ({
-        user_id: userId,
-        document_type: documentType,
-        version: POLICY_VERSION
-      }));
-
-      const { error } = await client
-        .from("saino_policy_acceptances")
-        .upsert(rows, {
-          onConflict: "user_id,document_type,version",
-          ignoreDuplicates: true
-        });
-
-      if (error) throw error;
-
-      showStatus(
-        tr("Your policy acceptance has been saved.", "नीति स्वीकार गरेको विवरण सुरक्षित भयो।")
-      );
-    } catch (error) {
-      showStatus(error?.message || tr("Could not save policy acceptance.", "नीति स्वीकार गरेको विवरण सुरक्षित भएन।"), "error");
-    } finally {
-      buttonBusy(button, false);
-    }
+  /*
+   * Policy acceptance is intentionally disabled.
+   *
+   * The current policy text is still a draft. Do not create
+   * acceptance records until final policies are published.
+   * Existing acceptance records are not modified or deleted.
+   */
+  async function acceptPolicies() {
+    showStatus(
+      tr(
+        "Policy acceptance is temporarily unavailable because the final policies have not been published.",
+        "अन्तिम नीति प्रकाशित नभएकाले नीति स्वीकार गर्ने सुविधा अहिले उपलब्ध छैन।"
+      ),
+      "error"
+    );
   }
 
   async function submitFeedback(event) {
@@ -1013,7 +991,7 @@ Content that violates these guidelines may be removed and accounts may be restri
     const action = actionButton.dataset.sainoAction;
 
     if (action === "accept-policies") {
-      await acceptPolicies(actionButton);
+      await acceptPolicies();
       return;
     }
 
