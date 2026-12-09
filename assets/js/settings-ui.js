@@ -1842,7 +1842,8 @@ function renderPrivacy(node) {
   }
 
 
-  async function open() {
+  
+  async function open(requestedTab = "account") {
     const overlay = ensureOverlay();
     const expectedUserId = currentUserId();
 
@@ -1851,10 +1852,23 @@ function renderPrivacy(node) {
       return;
     }
 
+    const allowedTabs = [
+      "account",
+      "general",
+      "notifications",
+      "chat",
+      "privacy",
+      "security",
+      "about"
+    ];
+
+    activeTab = allowedTabs.includes(requestedTab)
+      ? requestedTab
+      : "account";
+
     overlay.hidden = false;
     document.body.classList.add("saino-settings-open");
 
-    activeTab = "account";
     pushStatus = null;
     userId = expectedUserId;
 
@@ -1868,6 +1882,16 @@ function renderPrivacy(node) {
       render();
 
       await loadPreferences(expectedUserId);
+
+      if (currentUserId() !== expectedUserId) return;
+
+      if (activeTab === "notifications") {
+        refreshPushStatus();
+      } else if (activeTab === "privacy") {
+        refreshBirthdaySettings();
+        refreshPrivacyLists();
+      }
+
     } catch (error) {
       if (currentUserId() !== expectedUserId) return;
 
@@ -1885,6 +1909,7 @@ function renderPrivacy(node) {
       }
     }
   }
+
 
   function close() {
     const overlay = root();
