@@ -746,6 +746,7 @@
       const senderId = String(message.senderId || profile.id || "");
       const senderName = String(profile.name || "Saino User");
       const avatarUrl = String(profile.avatar || "").trim();
+
       const initial = escapeHTML(
         senderName.trim().charAt(0).toUpperCase() || "S"
       );
@@ -771,6 +772,54 @@
           </span>
         `;
 
+      let mediaContent = "";
+
+      if (!deleted && message.mediaUrl) {
+        const url = escapeHTML(message.mediaUrl);
+        const name = escapeHTML(message.mediaName || "Download file");
+
+        if (message.type === "image") {
+          mediaContent = `
+            <div class="saino-message-media">
+              <a href="${url}" target="_blank" rel="noopener noreferrer">
+                <img
+                  src="${url}"
+                  alt="${name}"
+                  loading="lazy"
+                  style="display:block;max-width:100%;max-height:320px;border-radius:10px;object-fit:contain"
+                >
+              </a>
+            </div>
+          `;
+        } else if (message.type === "video") {
+          mediaContent = `
+            <div class="saino-message-media">
+              <video
+                controls
+                playsinline
+                preload="metadata"
+                style="display:block;width:100%;max-width:320px;max-height:320px;border-radius:10px"
+              >
+                <source src="${url}" type="${escapeHTML(message.mediaMime || "video/mp4")}">
+              </video>
+            </div>
+          `;
+        } else if (message.type === "file") {
+          mediaContent = `
+            <a
+              class="saino-message-file"
+              href="${url}"
+              target="_blank"
+              rel="noopener noreferrer"
+              download="${name}"
+            >
+              <span aria-hidden="true">📎</span>
+              <span>${name}</span>
+            </a>
+          `;
+        }
+      }
+
       return `
         <div
           class="saino-message-row ${outgoing ? "outgoing" : "incoming"}"
@@ -782,6 +831,7 @@
           ${outgoing ? "" : avatar}
 
           <article class="saino-message">
+            ${mediaContent}
             <div class="saino-message-text">${escapeHTML(content)}</div>
 
             <div class="saino-message-meta">
@@ -795,11 +845,6 @@
       `;
     }).join("");
 
-    /*
-     * Initial conversation load starts at the newest message.
-     * On refresh, preserve the reader's position unless they were
-     * already near the bottom and expect to follow new messages.
-     */
     if (!scrollState?.preserve || scrollState.wasNearBottom) {
       host.scrollTop = host.scrollHeight;
     } else {
@@ -820,9 +865,11 @@
     if (!host || !service?.getMessages) return;
 
     const token = ++messageLoadToken;
+
     const existingRows = host.querySelectorAll(
       ":scope > .saino-message-row"
     );
+
     const hasExistingMessages = existingRows.length > 0;
 
     const scrollState = hasExistingMessages
@@ -834,7 +881,6 @@
         }
       : { preserve: false };
 
-    // Keep current messages visible during background refreshes.
     if (!hasExistingMessages) {
       host.innerHTML = `
         <div class="saino-empty-state">
@@ -887,8 +933,46 @@
         return;
       }
 
+      const messages = Array.isArray(result.data)
+        ? result.data
+        : [];
+
+      if (typeof service.getMediaUrl === "function") {
+        await Promise.all(messages.map(async message => {
+          if (
+            message.deletedAt ||
+            message.deletedForEveryone ||
+            !message.mediaPath ||
+            !["image", "video", "file"].includes(message.type)
+          ) {
+            return;
+          }
+
+          try {
+            const mediaResult = await service.getMediaUrl(
+              message.mediaPath
+            );
+
+            if (mediaResult?.ok && mediaResult.data) {
+              message.mediaUrl = mediaResult.data;
+            }
+          } catch (mediaError) {
+            console.warn(
+              "Messenger media URL:",
+              mediaError
+            );
+          }
+        }));
+      }
+
+      if (
+        token !== messageLoadToken ||
+        String(activeConversation?.id || "") !== id ||
+        !host.isConnected
+      ) return;
+
       renderMessages(
-        result.data || [],
+        messages,
         id,
         scrollState
       );
