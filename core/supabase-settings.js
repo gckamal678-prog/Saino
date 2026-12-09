@@ -17,75 +17,56 @@
 
   const ALLOWED_FIELDS = Object.freeze({
     notifications: [
-      "messages_enabled",
-      "friend_requests_enabled",
-      "followers_enabled",
-      "reactions_enabled",
-      "comments_enabled",
-      "group_notifications_enabled",
-      "birthday_reminders_enabled",
-      "email_notifications_enabled",
-      "in_app_sound_enabled",
-      "in_app_vibration_enabled",
-      "notification_previews_enabled",
-      "quiet_hours_enabled",
-      "quiet_hours_start",
-      "quiet_hours_end",
-      "quiet_hours_timezone"
+      "messages_enabled", "friend_requests_enabled", "followers_enabled",
+      "reactions_enabled", "comments_enabled", "group_notifications_enabled",
+      "birthday_reminders_enabled", "email_notifications_enabled",
+      "in_app_sound_enabled", "in_app_vibration_enabled",
+      "notification_previews_enabled", "quiet_hours_enabled",
+      "quiet_hours_start", "quiet_hours_end", "quiet_hours_timezone"
     ],
     privacy: [
-      "profile_photo_visibility",
-      "about_visibility",
-      "friends_list_visibility",
-      "friend_requests_from",
-      "messages_from",
-      "tags_from",
-      "default_post_visibility",
-      "story_visibility",
-      "online_status_visibility",
-      "last_seen_visibility",
-      "read_receipts_enabled",
-      "typing_indicator_enabled",
-      "discoverable_by_email",
-      "discoverable_by_phone",
-      "search_engine_indexing",
-      "tag_review_required"
+      "profile_photo_visibility", "about_visibility", "friends_list_visibility",
+      "friend_requests_from", "messages_from", "tags_from",
+      "default_post_visibility", "story_visibility",
+      "online_status_visibility", "last_seen_visibility",
+      "read_receipts_enabled", "typing_indicator_enabled",
+      "discoverable_by_email", "discoverable_by_phone",
+      "search_engine_indexing", "tag_review_required"
     ],
     chat: [
-      "wallpaper",
-      "media_visibility_in_gallery",
-      "disappearing_messages_seconds",
-      "media_auto_download_photos",
-      "media_auto_download_videos",
-      "media_auto_download_documents",
+      "wallpaper", "media_visibility_in_gallery",
+      "disappearing_messages_seconds", "media_auto_download_photos",
+      "media_auto_download_videos", "media_auto_download_documents",
       "emoji_shortcuts_enabled"
     ]
   });
 
-  const UUID_PATTERN =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
   const BOOLEAN_FIELDS = new Set([
-    "messages_enabled",
-    "friend_requests_enabled",
-    "followers_enabled",
-    "reactions_enabled",
-    "comments_enabled",
-    "group_notifications_enabled",
-    "birthday_reminders_enabled",
-    "email_notifications_enabled",
-    "in_app_sound_enabled",
-    "in_app_vibration_enabled",
-    "notification_previews_enabled",
-    "quiet_hours_enabled",
-    "read_receipts_enabled",
-    "typing_indicator_enabled",
-    "discoverable_by_email",
-    "discoverable_by_phone",
-    "search_engine_indexing",
-    "tag_review_required",
-    "media_visibility_in_gallery",
-    "emoji_shortcuts_enabled"
+    "messages_enabled", "friend_requests_enabled", "followers_enabled",
+    "reactions_enabled", "comments_enabled", "group_notifications_enabled",
+    "birthday_reminders_enabled", "email_notifications_enabled",
+    "in_app_sound_enabled", "in_app_vibration_enabled",
+    "notification_previews_enabled", "quiet_hours_enabled",
+    "read_receipts_enabled", "typing_indicator_enabled",
+    "discoverable_by_email", "discoverable_by_phone",
+    "search_engine_indexing", "tag_review_required",
+    "media_visibility_in_gallery", "emoji_shortcuts_enabled"
+  ]);
+
+  const VISIBILITY_FIELDS = new Set([
+    "profile_photo_visibility", "about_visibility", "friends_list_visibility",
+    "default_post_visibility", "story_visibility"
+  ]);
+
+  const DOWNLOAD_FIELDS = new Set([
+    "media_auto_download_photos", "media_auto_download_videos",
+    "media_auto_download_documents"
+  ]);
+
+  const DISAPPEARING_DURATIONS = new Set([
+    0, 86400, 604800, 7776000
   ]);
 
   let initialized = false;
@@ -120,12 +101,10 @@
     const [hours, minutes, seconds = "00"] =
       time.split(":").map(Number);
 
-    if (
-      hours > 23 ||
-      minutes > 59 ||
-      seconds > 59
-    ) {
-      throw new TypeError(`${field} is outside the valid time range.`);
+    if (hours > 23 || minutes > 59 || seconds > 59) {
+      throw new TypeError(
+        `${field} is outside the valid time range.`
+      );
     }
 
     return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
@@ -162,14 +141,19 @@
 
     const result = {};
 
-    for (const key of allowed) {
-      if (!Object.prototype.hasOwnProperty.call(values, key)) {
-        continue;
+    for (const key of Object.keys(values)) {
+      if (!allowed.includes(key)) {
+        throw new TypeError(
+          `Unsupported ${section} preference: ${key}`
+        );
       }
 
       let value = values[key];
 
-      if (BOOLEAN_FIELDS.has(key) && typeof value !== "boolean") {
+      if (
+        BOOLEAN_FIELDS.has(key) &&
+        typeof value !== "boolean"
+      ) {
         throw new TypeError(`${key} must be true or false.`);
       }
 
@@ -184,16 +168,71 @@
         value = validateTimezone(value);
       }
 
+      if (
+        VISIBILITY_FIELDS.has(key) &&
+        !["public", "friends", "only_me"].includes(value)
+      ) {
+        throw new TypeError(
+          `Invalid visibility value for ${key}.`
+        );
+      }
+
+      if (
+        key === "friend_requests_from" &&
+        !["everyone", "friends_of_friends", "nobody"].includes(value)
+      ) {
+        throw new TypeError("Invalid friend request audience.");
+      }
+
+      if (
+        key === "messages_from" &&
+        !["friends", "nobody"].includes(value)
+      ) {
+        throw new TypeError("Invalid message audience.");
+      }
+
+      if (
+        key === "tags_from" &&
+        !["everyone", "friends", "nobody"].includes(value)
+      ) {
+        throw new TypeError("Invalid tag audience.");
+      }
+
+      if (
+        (key === "online_status_visibility" ||
+          key === "last_seen_visibility") &&
+        !["everyone", "friends", "nobody"].includes(value)
+      ) {
+        throw new TypeError(
+          `Invalid privacy value for ${key}.`
+        );
+      }
+
+      if (
+        DOWNLOAD_FIELDS.has(key) &&
+        !["never", "wifi", "always"].includes(value)
+      ) {
+        throw new TypeError(
+          `Invalid download setting for ${key}.`
+        );
+      }
+
       if (key === "disappearing_messages_seconds") {
         value = Number(value);
 
-        if (
-          !Number.isInteger(value) ||
-          value < 0 ||
-          value > 2592000
-        ) {
-          throw new TypeError("Invalid disappearing message duration.");
+        if (!DISAPPEARING_DURATIONS.has(value)) {
+          throw new TypeError(
+            "Unsupported disappearing message duration."
+          );
         }
+      }
+
+      if (
+        key === "wallpaper" &&
+        value !== null &&
+        (typeof value !== "string" || value.length > 500)
+      ) {
+        throw new TypeError("Wallpaper value is invalid.");
       }
 
       result[key] = value;
@@ -223,7 +262,9 @@
     }
 
     if (!user?.id) {
-      throw new Error("Please sign in to access your settings.");
+      throw new Error(
+        "Please sign in to access your settings."
+      );
     }
 
     return { client, user };
@@ -268,21 +309,51 @@
 
     const { client, user } = await getContext();
 
-    const { data, error } = await client
-      .from(TABLES.settings)
-      .upsert({
-        user_id: user.id,
-        settings: normalizeSettings(settings),
-        updated_at: new Date().toISOString()
-      }, { onConflict: "user_id" })
-      .select("settings, updated_at")
-      .single();
+    const payload = {
+      settings: normalizeSettings(settings),
+      updated_at: new Date().toISOString()
+    };
 
-    if (error) throw error;
+    let result = await client
+      .from(TABLES.settings)
+      .update(payload)
+      .eq("user_id", user.id)
+      .select("settings, updated_at")
+      .maybeSingle();
+
+    if (result.error) throw result.error;
+
+    if (!result.data) {
+      result = await client
+        .from(TABLES.settings)
+        .insert({
+          user_id: user.id,
+          ...payload
+        })
+        .select("settings, updated_at")
+        .maybeSingle();
+
+      if (result.error?.code === "23505") {
+        result = await client
+          .from(TABLES.settings)
+          .update(payload)
+          .eq("user_id", user.id)
+          .select("settings, updated_at")
+          .maybeSingle();
+      }
+
+      if (result.error) throw result.error;
+    }
+
+    if (!result.data) {
+      throw new Error(
+        "Settings could not be saved. Please reload and try again."
+      );
+    }
 
     return {
-      settings: normalizeSettings(data.settings),
-      updatedAt: data.updated_at || null,
+      settings: normalizeSettings(result.data.settings),
+      updatedAt: result.data.updated_at || null,
       exists: true
     };
   }
@@ -320,19 +391,80 @@
     const fields = filterFields(section, values);
     const { client, user } = await getContext();
 
-    const { data, error } = await client
+    const payload = {
+      ...fields,
+      updated_at: new Date().toISOString()
+    };
+
+    // Existing rows: update supplied fields only.
+    let result = await client
       .from(table)
-      .upsert({
-        user_id: user.id,
-        ...fields,
-        updated_at: new Date().toISOString()
-      }, { onConflict: "user_id" })
+      .update(payload)
+      .eq("user_id", user.id)
       .select("*")
-      .single();
+      .maybeSingle();
 
-    if (error) throw error;
+    if (result.error) throw result.error;
 
-    return { data, exists: true };
+    if (result.data) {
+      return {
+        data: result.data,
+        exists: true
+      };
+    }
+
+    // Quiet-hours start/end must be paired on first insert.
+    if (section === "notifications") {
+      const hasStart =
+        Object.prototype.hasOwnProperty.call(
+          fields,
+          "quiet_hours_start"
+        );
+
+      const hasEnd =
+        Object.prototype.hasOwnProperty.call(
+          fields,
+          "quiet_hours_end"
+        );
+
+      if (hasStart !== hasEnd) {
+        throw new Error(
+          "Set both quiet-hours start and end times before saving them for the first time."
+        );
+      }
+    }
+
+    result = await client
+      .from(table)
+      .insert({
+        user_id: user.id,
+        ...payload
+      })
+      .select("*")
+      .maybeSingle();
+
+    if (result.error?.code === "23505") {
+      // Another request may have created this row concurrently.
+      result = await client
+        .from(table)
+        .update(payload)
+        .eq("user_id", user.id)
+        .select("*")
+        .maybeSingle();
+    }
+
+    if (result.error) throw result.error;
+
+    if (!result.data) {
+      throw new Error(
+        "Preference could not be saved. Reload settings and try again."
+      );
+    }
+
+    return {
+      data: result.data,
+      exists: true
+    };
   }
 
   const loadNotificationPreferences =
@@ -379,7 +511,10 @@
 
   function attachProfiles(rows, profiles, idField) {
     const profileMap = new Map(
-      profiles.map(profile => [profile.id, profile])
+      profiles.map(profile => [
+        profile.id,
+        profile
+      ])
     );
 
     return rows.map(row => ({
@@ -395,7 +530,9 @@
       .from(TABLES.hiddenStories)
       .select("hidden_user_id, created_at")
       .eq("owner_id", user.id)
-      .order("created_at", { ascending: false });
+      .order("created_at", {
+        ascending: false
+      });
 
     if (error) throw error;
 
@@ -406,7 +543,11 @@
       rows.map(row => row.hidden_user_id)
     );
 
-    return attachProfiles(rows, profiles, "hidden_user_id");
+    return attachProfiles(
+      rows,
+      profiles,
+      "hidden_user_id"
+    );
   }
 
   async function hideStoryFromUser(hiddenUserId) {
@@ -422,11 +563,14 @@
       .upsert({
         owner_id: user.id,
         hidden_user_id: targetId
-      }, { onConflict: "owner_id,hidden_user_id" })
+      }, {
+        onConflict: "owner_id,hidden_user_id"
+      })
       .select("owner_id, hidden_user_id, created_at")
       .single();
 
     if (error) throw error;
+
     return data;
   }
 
@@ -445,6 +589,7 @@
       .eq("hidden_user_id", targetId);
 
     if (error) throw error;
+
     return true;
   }
 
@@ -455,7 +600,9 @@
       .from(TABLES.blocks)
       .select("blocked_id, created_at")
       .eq("blocker_id", user.id)
-      .order("created_at", { ascending: false });
+      .order("created_at", {
+        ascending: false
+      });
 
     if (error) throw error;
 
@@ -466,7 +613,11 @@
       rows.map(row => row.blocked_id)
     );
 
-    return attachProfiles(rows, profiles, "blocked_id");
+    return attachProfiles(
+      rows,
+      profiles,
+      "blocked_id"
+    );
   }
 
   async function blockUser(blockedUserId) {
@@ -482,11 +633,14 @@
       .upsert({
         blocker_id: user.id,
         blocked_id: targetId
-      }, { onConflict: "blocker_id,blocked_id" })
+      }, {
+        onConflict: "blocker_id,blocked_id"
+      })
       .select("blocker_id, blocked_id, created_at")
       .single();
 
     if (error) throw error;
+
     return data;
   }
 
@@ -505,6 +659,7 @@
       .eq("blocked_id", targetId);
 
     if (error) throw error;
+
     return true;
   }
 
@@ -535,6 +690,8 @@
     }
   });
 
-  console.info("Saino Supabase Settings Adapter initialized.");
+  console.info(
+    "Saino Supabase Settings Adapter initialized."
+  );
 
 })(window);
