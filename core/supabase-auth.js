@@ -1314,6 +1314,7 @@
      FORM SUBMISSION
   ======================================================= */
 
+   
 async function handleSubmit(event) {
   const passwordForm = event.target.closest(
     "[data-password-change-form]"
@@ -1323,15 +1324,12 @@ async function handleSubmit(event) {
     event.preventDefault();
 
     const formData = new FormData(passwordForm);
-
     const currentPassword = String(
       formData.get("currentPassword") || ""
     );
-
     const newPassword = String(
       formData.get("newPassword") || ""
     );
-
     const confirmPassword = String(
       formData.get("confirmPassword") || ""
     );
@@ -1366,10 +1364,8 @@ async function handleSubmit(event) {
         "पासवर्ड सफलतापूर्वक परिवर्तन भयो।",
         "Your password was changed successfully."
       ), "success");
-
     } catch (error) {
       setStatus(getErrorMessage(error), "error");
-
     } finally {
       setBusy(false);
     }
@@ -1397,7 +1393,7 @@ async function handleSubmit(event) {
   setBusy(true);
   setStatus(t("कृपया पर्खनुहोस्...", "Please wait..."));
 
-  const api = await initializeClient();
+  let api = null;
 
   async function handlePendingDeletion() {
     const recover = await global.SainoDialog?.confirm?.(
@@ -1571,9 +1567,16 @@ async function handleSubmit(event) {
       "तपाईंको खाता र सम्बन्धित व्यक्तिगत डाटा स्थायी रूपमा मेटाइयो।",
       "Your account and associated personal data have been permanently deleted."
     ), "success");
+
+    notify(
+      t("खाता स्थायी रूपमा मेटाइयो।", "Account permanently deleted."),
+      "success"
+    );
   }
 
   try {
+    api = await initializeClient();
+
     if (mode === "signup") {
       const profile = getSignupProfile(form);
 
@@ -1626,7 +1629,7 @@ async function handleSubmit(event) {
       ) ||
       /user is banned|account is banned/.test(errorMessage);
 
-    if (mode === "login" && isBanned) {
+    if (mode === "login" && isBanned && api) {
       try {
         await handlePendingDeletion();
       } catch (recoveryError) {
@@ -1641,6 +1644,7 @@ async function handleSubmit(event) {
   }
 }
 
+   
   /* =======================================================
      BUTTON ACTIONS
   ======================================================= */
