@@ -212,7 +212,7 @@
      CONVERSATIONS
   ========================================= */
 
-  async function getConversations() {
+    async function getConversations() {
     try {
       const { client, user } = await getContext();
 
@@ -237,7 +237,9 @@
         preferenceResult
       ] = await Promise.all([
         client.from(TABLE.conversations)
-          .select("id,type,title,created_by,created_at,updated_at,last_message_at")
+          .select(
+            "id,type,title,created_by,created_at,updated_at,last_message_at,disappearing_messages_seconds"
+          )
           .in("id", ids)
           .order("last_message_at", { ascending: false }),
 
@@ -258,7 +260,10 @@
           .in("conversation_id", ids)
       ]);
 
-      if (conversationResult.error) throw conversationResult.error;
+      if (conversationResult.error) {
+        throw conversationResult.error;
+      }
+
       if (memberResult.error) throw memberResult.error;
       if (messageResult.error) throw messageResult.error;
       if (preferenceResult.error) throw preferenceResult.error;
@@ -322,6 +327,10 @@
         const directPerson = others[0] || {};
         const preference = preferenceMap[conversation.id] || {};
 
+        const timerSeconds = Number(
+          conversation.disappearing_messages_seconds
+        );
+
         return {
           id: conversation.id,
           type: conversation.type,
@@ -340,6 +349,10 @@
           lastReadAt:
             membershipMap[conversation.id]?.last_read_at || null,
           role: membershipMap[conversation.id]?.role || "member",
+          disappearingMessagesSeconds:
+            [0, 86400, 604800, 7776000].includes(timerSeconds)
+              ? timerSeconds
+              : 0,
           isPinned: Boolean(preference.is_pinned),
           isArchived: Boolean(preference.is_archived),
           isMuted: Boolean(preference.is_muted),
