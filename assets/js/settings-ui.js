@@ -659,28 +659,46 @@ async function savePreference(section, key, value, control) {
     `;
   }
 
-  function render() {
-    const overlay = root();
-    if (!overlay || overlay.hidden) return;
+  
+function render() {
+  // Load account deletion UI once.
+  if (
+    !global.SainoAccountDeletionUI &&
+    !document.querySelector(
+      'script[data-saino-account-deletion-ui]'
+    )
+  ) {
+    const script = document.createElement("script");
 
-    overlay.querySelectorAll("[data-settings-tab]").forEach(button => {
-      const active = button.dataset.settingsTab === activeTab;
+    script.src = "assets/js/account-deletion-ui.js";
+    script.dataset.sainoAccountDeletionUi = "true";
+    script.async = true;
 
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-current", active ? "page" : "false");
-    });
-
-    const node = content();
-    if (!node) return;
-
-    if (activeTab === "account") renderAccount(node);
-    else if (activeTab === "general") renderGeneral(node);
-    else if (activeTab === "notifications") renderNotifications(node);
-    else if (activeTab === "chat") renderChat(node);
-    else if (activeTab === "security") renderSecurity(node);
-    else if (activeTab === "about") renderAbout(node);
-    else renderPrivacy(node);
+    document.head.appendChild(script);
   }
+
+  const overlay = root();
+  if (!overlay || overlay.hidden) return;
+
+  overlay.querySelectorAll("[data-settings-tab]").forEach(button => {
+    const active = button.dataset.settingsTab === activeTab;
+
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
+
+  const node = content();
+  if (!node) return;
+
+  if (activeTab === "account") renderAccount(node);
+  else if (activeTab === "general") renderGeneral(node);
+  else if (activeTab === "notifications") renderNotifications(node);
+  else if (activeTab === "chat") renderChat(node);
+  else if (activeTab === "security") renderSecurity(node);
+  else if (activeTab === "about") renderAbout(node);
+  else renderPrivacy(node);
+}
+
 
   
 function renderAccount(node) {
