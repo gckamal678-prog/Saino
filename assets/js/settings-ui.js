@@ -475,107 +475,134 @@ notifications: {
     chat: "saveChatSettings"
   };
 
-    async function savePreference(section, key, value, control) {
-    const method = PREFERENCE_METHODS[section];
-    const expectedUserId = currentUserId();
+    
+async function savePreference(section, key, value, control) {
+  const method = PREFERENCE_METHODS[section];
+  const expectedUserId = currentUserId();
 
-    if (!method || !expectedUserId || expectedUserId !== userId) {
-      notify(
-        tr(
-          "Please reload your settings and try again.",
-          "सेटिङ फेरि खोलेर प्रयास गर्नुहोस्।"
-        ),
-        "error"
-      );
-      return;
+  if (!method || !expectedUserId || expectedUserId !== userId) {
+    notify(
+      tr(
+        "Please reload your settings and try again.",
+        "सेटिङ फेरि खोलेर प्रयास गर्नुहोस्।"
+      ),
+      "error"
+    );
+    return;
+  }
+
+  const previous = preferences[section][key];
+
+  preferences[section] = {
+    ...preferences[section],
+    [key]: value
+  };
+
+  if (control) control.disabled = true;
+
+  try {
+    const settingsApi = api();
+    const saver = settingsApi?.[method];
+
+    if (typeof saver !== "function") {
+      throw new Error("Settings save service is unavailable.");
     }
 
-    const previous = preferences[section][key];
+    const payload = { [key]: value };
 
-    preferences[section] = {
-      ...preferences[section],
-      [key]: value
-    };
-
-    if (control) control.disabled = true;
-
-    try {
-      const saver = api()?.[method];
-
-      if (typeof saver !== "function") {
-        throw new Error("Settings save service is unavailable.");
-      }
-
-      const result = await saver.call(api(), { [key]: value });
-
-      if (currentUserId() !== expectedUserId) return;
-
-      if (section === "notifications") {
-        const saved = result?.data || {};
-
-        preferences.notifications = {
-          ...preferences.notifications,
-          ...saved,
-          [key]: value
-        };
-
-        global.dispatchEvent(
-          new CustomEvent(
-            "saino:cloud-notification-preferences-saved",
-            {
-              detail: {
-                userId: expectedUserId,
-                key,
-                value
-              }
-            }
-          )
-        );
-      }
-
-      if (section === "chat" && key === "wallpaper") {
-        global.dispatchEvent(
-          new CustomEvent("saino:chat-wallpaper-change", {
-            detail: { wallpaper: value }
-          })
-        );
-      }
-
-      notify(
-        tr("Setting saved.", "सेटिङ सुरक्षित भयो।")
-      );
+    // Quiet-hours start and end must be saved together.
+    if (
+      section === "notifications" &&
+      (key === "quiet_hours_start" ||
+        key === "quiet_hours_end")
+    ) {
+      const start = preferences.notifications.quiet_hours_start;
+      const end = preferences.notifications.quiet_hours_end;
 
       if (
-        section === "notifications" &&
-        (
-          key === "quiet_hours_enabled" ||
-          key === "in_app_sound_enabled" ||
-          key === "in_app_vibration_enabled"
-        )
+        !/^\d{2}:\d{2}:\d{2}$/.test(String(start || "")) ||
+        !/^\d{2}:\d{2}:\d{2}$/.test(String(end || ""))
       ) {
-        render();
-      }
-    } catch (error) {
-      if (currentUserId() === expectedUserId) {
-        preferences[section][key] = previous;
-
-        notify(
-          error?.message ||
-            tr(
-              "Could not save setting.",
-              "सेटिङ सुरक्षित भएन।"
-            ),
-          "error"
+        throw new Error(
+          "Both quiet-hours start and end times are required."
         );
+      }
 
-        render();
-      }
-    } finally {
-      if (control?.isConnected) {
-        control.disabled = false;
-      }
+      payload.quiet_hours_start = start;
+      payload.quiet_hours_end = end;
+    }
+
+    const result = await saver.call(settingsApi, payload);
+
+    if (currentUserId() !== expectedUserId) return;
+
+    if (section === "notifications") {
+      const saved = result?.data || {};
+
+      preferences.notifications = {
+        ...preferences.notifications,
+        ...saved,
+        [key]: value
+      };
+
+      global.dispatchEvent(
+        new CustomEvent(
+          "saino:cloud-notification-preferences-saved",
+          {
+            detail: {
+              userId: expectedUserId,
+              key,
+              value
+            }
+          }
+        )
+      );
+    }
+
+    if (section === "chat" && key === "wallpaper") {
+      global.dispatchEvent(
+        new CustomEvent("saino:chat-wallpaper-change", {
+          detail: { wallpaper: value }
+        })
+      );
+    }
+
+    notify(
+      tr("Setting saved.", "सेटिङ सुरक्षित भयो।")
+    );
+
+    if (
+      section === "notifications" &&
+      (
+        key === "quiet_hours_enabled" ||
+        key === "in_app_sound_enabled" ||
+        key === "in_app_vibration_enabled"
+      )
+    ) {
+      render();
+    }
+  } catch (error) {
+    if (currentUserId() === expectedUserId) {
+      preferences[section][key] = previous;
+
+      notify(
+        error?.message ||
+          tr(
+            "Could not save setting.",
+            "सेटिङ सुरक्षित भएन।"
+          ),
+        "error"
+      );
+
+      render();
+    }
+  } finally {
+    if (control?.isConnected) {
+      control.disabled = false;
     }
   }
+}
+
 
   function optionLabel(value) {
     const labels = {
