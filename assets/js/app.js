@@ -450,6 +450,22 @@
       ? `<img src="${escapeHTML(safeAvatar)}" alt="" referrerpolicy="no-referrer">`
       : escapeHTML(initial);
 
+    const timerSeconds = Number(
+      conversation?.disappearingMessagesSeconds || 0
+    );
+
+    const timerLabel = timerSeconds === 86400
+      ? "24h"
+      : timerSeconds === 604800
+        ? "7d"
+        : timerSeconds === 7776000
+          ? "90d"
+          : "Off";
+
+    const timerTitle = isEnglish()
+      ? `Disappearing messages: ${timerLabel}`
+      : `हराउने सन्देश: ${timerLabel}`;
+
     return `
       <section class="saino-conversation" aria-label="${escapeHTML(name)}">
 
@@ -475,7 +491,15 @@
             </div>
           </div>
 
-          <div class="saino-conversation-actions"></div>
+          <div class="saino-conversation-actions">
+            <button
+              class="saino-icon-button saino-timer-button"
+              type="button"
+              data-action="disappearing-timer"
+              aria-label="${escapeHTML(timerTitle)}"
+              title="${escapeHTML(timerTitle)}"
+            >⏱</button>
+          </div>
         </header>
 
         <div
@@ -519,6 +543,153 @@
 
       </section>
     `;
+  }
+
+  async function handleDisappearingTimerClick(event) {
+    const button = event.target.closest(
+      '[data-action="disappearing-timer"]'
+    );
+
+    if (!button || !root()?.contains(button)) return;
+
+    if (!activeConversation?.id) {
+      showToast(
+        isEnglish()
+          ? "Conversation is not available."
+          : "कुराकानी उपलब्ध छैन।",
+        "error"
+      );
+      return;
+    }
+
+    const currentSeconds = Number(
+      activeConversation.disappearingMessagesSeconds || 0
+    );
+
+    const currentDays = currentSeconds === 86400
+      ? "1"
+      : currentSeconds === 604800
+        ? "7"
+        : currentSeconds === 7776000
+          ? "90"
+          : "0";
+
+    const answer = global.prompt(
+      isEnglish()
+        ? "Disappearing messages timer:\n0 = Off\n1 = 24 hours\n7 = 7 days\n90 = 90 days\n\nEnter 0, 1, 7, or 90:"
+        : "हराउने सन्देशको समय छान्नुहोस्:\n0 = बन्द\n1 = २४ घण्टा\n7 = ७ दिन\n90 = ९० दिन\n\n0, 1, 7 वा 90 लेख्नुहोस्:",
+      currentDays
+    );
+
+    if (answer === null) return;
+
+    const days = Number(String(answer).trim());
+
+    const durations = {
+      0: 0,
+      1: 86400,
+      7: 604800,
+      90: 7776000
+    };
+
+    if (
+      !Object.prototype.hasOwnProperty.call(durations, days)
+    ) {
+      showToast(
+        isEnglish()
+          ? "Choose only 0, 1, 7, or 90."
+          : "०, १, ७ वा ९० मध्ये एउटा मात्र छान्नुहोस्।",
+        "error"
+      );
+      return;
+    }
+
+    const seconds = durations[days];
+    const conversationId = activeConversation.id;
+
+    button.disabled = true;
+
+    try {
+      const service = messenger();
+
+      if (
+        typeof service?.setConversationDisappearingTimer !== "function"
+      ) {
+        throw new Error(
+          isEnglish()
+            ? "Message timer service is not available."
+            : "Message Timer सेवा उपलब्ध छैन।"
+        );
+      }
+
+      const response =
+        await service.setConversationDisappearingTimer(
+          conversationId,
+          seconds
+        );
+
+      if (!response?.ok) {
+        throw new Error(
+          response?.message ||
+          (
+            isEnglish()
+              ? "Could not update message timer."
+              : "Message Timer परिवर्तन हुन सकेन।"
+          )
+        );
+      }
+
+      if (
+        String(activeConversation?.id) !== String(conversationId)
+      ) {
+        return;
+      }
+
+      activeConversation = {
+        ...activeConversation,
+        disappearingMessagesSeconds: seconds
+      };
+
+      const label = seconds === 86400
+        ? "24h"
+        : seconds === 604800
+          ? "7d"
+          : seconds === 7776000
+            ? "90d"
+            : "Off";
+
+      const title = isEnglish()
+        ? `Disappearing messages: ${label}`
+        : `हराउने सन्देश: ${label}`;
+
+      button.setAttribute("title", title);
+      button.setAttribute("aria-label", title);
+
+      showToast(
+        isEnglish()
+          ? `Message timer updated: ${label}`
+          : `Message Timer परिवर्तन भयो: ${label}`,
+        "success"
+      );
+
+    } catch (error) {
+      console.error("Disappearing message timer:", error);
+
+      showToast(
+        error?.message ||
+        (
+          isEnglish()
+            ? "Could not update message timer."
+            : "Message Timer परिवर्तन हुन सकेन।"
+        ),
+        "error"
+      );
+
+    } finally {
+      if (button.isConnected) {
+        button.disabled = false;
+      }
+    }
   }
 
   /* MESSAGE DISPLAY */
@@ -1307,6 +1478,10 @@
   });
 
   document.addEventListener("click", handleClick);
+  document.addEventListener(
+    "click",
+    handleDisappearingTimerClick
+  );
   global.addEventListener("saino:chat-wallpaper-change", event => {
     applyChatWallpaper(event.detail?.wallpaper || "default");
   });
