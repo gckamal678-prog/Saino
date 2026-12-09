@@ -1028,34 +1028,127 @@
     );
   }
 
+  
   async function forwardMessage(
     messageId,
     targetConversationId
   ) {
+    let copiedMediaPath = "";
+
     try {
       const { client, user } = await getContext();
+
+      const sourceId = String(messageId || "").trim();
+      const targetId = String(targetConversationId || "").trim();
+
+      if (!sourceId || !targetId) {
+        throw new Error("सन्देश र पठाउने Conversation छान्नुहोस्।");
+      }
 
       const { data: original, error } = await client
         .from(TABLE.messages)
         .select(messageColumns())
-        .eq("id", messageId)
+        .eq("id", sourceId)
         .single();
 
       if (error) throw error;
 
-      if (original.deleted_for_everyone) {
+      if (
+        original.deleted_for_everyone ||
+        original.deleted_at
+      ) {
         throw new Error("मेटाइएको सन्देश Forward गर्न मिल्दैन।");
       }
 
+      const hiddenIds = await getHiddenMessageIds(
+        client,
+        user.id,
+        [sourceId]
+      );
+
+      if (hiddenIds.has(sourceId)) {
+        throw new Error("आफ्नो लागि हटाइएको सन्देश Forward गर्न मिल्दैन।");
+      }
+
+      const messageType = original.message_type || "text";
+
+      if (!["text", "image", "video", "file"].includes(messageType)) {
+        throw new Error("यो Message प्रकार Forward गर्न मिल्दैन।");
+      }
+
+      let mediaPath = null;
+
+      if (["image", "video", "file"].includes(messageType)) {
+        if (!original.media_path) {
+          throw new Error("Forward गर्न आवश्यक Media उपलब्ध छैन।");
+        }
+
+        const { data: mediaBlob, error: downloadError } = await client
+          .storage
+          .from(BUCKET)
+          .download(original.media_path);
+
+        if (downloadError) throw downloadError;
+
+        if (!mediaBlob || !mediaBlob.size) {
+          throw new Error("Media डाउनलोड गर्न सकिएन।");
+        }
+
+        const safeName = String(
+          original.media_name || "forwarded-file"
+        )
+          .replace(/[^a-zA-Z0-9._-]/g, "_")
+          .slice(0, 100);
+
+        const uniqueName =
+          Date.now() + "_" +
+          (
+            global.crypto?.randomUUID?.() ||
+            Math.random().toString(36).slice(2)
+          ) +
+          "_" + safeName;
+
+        mediaPath = [
+          targetId,
+          user.id,
+          uniqueName
+        ].join("/");
+
+        const { data: upload, error: uploadError } = await client
+          .storage
+          .from(BUCKET)
+          .upload(mediaPath, mediaBlob, {
+            cacheControl: "3600",
+            upsert: false,
+            contentType:
+              original.media_mime ||
+              mediaBlob.type ||
+              "application/octet-stream"
+          });
+
+        if (uploadError) throw uploadError;
+
+        copiedMediaPath = upload?.path || mediaPath;
+        mediaPath = copiedMediaPath;
+      }
+
       const message = await insertMessage(client, user, {
-        conversationId: targetConversationId,
+        conversationId: targetId,
         content: original.content || "",
-        type: original.message_type || "text",
-        mediaPath: original.media_path,
-        mediaName: original.media_name,
-        mediaMime: original.media_mime,
-        mediaSize: original.media_size,
+        type: messageType,
+        mediaPath,
+        mediaName: original.media_name || null,
+        mediaMime: original.media_mime || null,
+        mediaSize: original.media_size || null,
         forwardedFromId: original.id
+      });
+
+      copiedMediaPath = "";
+
+      notify("message-forwarded", {
+        sourceMessageId: sourceId,
+        targetConversationId: targetId,
+        message
       });
 
       return result(
@@ -1063,7 +1156,27 @@
         "MESSAGE_FORWARDED",
         message
       );
+
     } catch (error) {
+      if (copiedMediaPath) {
+        try {
+          const auth = getAuth();
+          const cleanupClient = auth?.getClient?.();
+
+          if (cleanupClient) {
+            await cleanupClient
+              .storage
+              .from(BUCKET)
+              .remove([copiedMediaPath]);
+          }
+        } catch (cleanupError) {
+          console.warn(
+            "Forwarded media cleanup failed:",
+            cleanupError
+          );
+        }
+      }
+
       return result(
         false,
         "MESSAGE_FORWARD_FAILED",
@@ -1072,6 +1185,7 @@
       );
     }
   }
+
 
   async function copyMessage(messageId) {
     try {
