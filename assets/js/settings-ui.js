@@ -1626,41 +1626,96 @@ function renderSecurity(node) {
   `;
 }
 
-  function renderAbout(node) {
-    node.innerHTML = `
-      <section class="saino-settings-section saino-settings-about">
-        <div class="saino-settings-about-mark">S</div>
-        <h3>Saino</h3>
-        <p>${tr("नेपाली मन, नेपाली संग", "नेपाली मन, नेपाली संग")}</p>
-        <p class="saino-settings-description">
-          ${tr(
-            "A place to chat and stay connected with friends.",
-            "साथीहरूसँग जोडिने र कुराकानी गर्ने ठाउँ।"
-          )}
-        </p>
-      </section>
+  
+function renderAbout(node) {
+  node.innerHTML = `
+    <section class="saino-settings-section saino-settings-about">
+      <img
+        class="saino-settings-about-logo"
+        src="assets/images/saino-logo-512.png"
+        alt="Saino"
+        width="112"
+        height="112"
+        loading="eager"
+        decoding="async"
+      >
 
-      <section class="saino-settings-section">
-        <h3>${tr("App information", "एपको जानकारी")}</h3>
+      <h3>Saino</h3>
+      <p>${tr("नेपाली मन, नेपाली संग", "नेपाली मन, नेपाली संग")}</p>
 
-        <div class="saino-settings-row">
-          <div>
-            <strong>${tr("Language", "भाषा")}</strong>
-            <p>${settings.general.language === "en" ? "English" : "नेपाली"}</p>
-          </div>
+      <p class="saino-settings-description">
+        ${tr(
+          "A place to chat and stay connected with friends.",
+          "साथीहरूसँग जोडिने र कुराकानी गर्ने ठाउँ।"
+        )}
+      </p>
+    </section>
+
+    <section class="saino-settings-section">
+      <h3>${tr("App information", "एपको जानकारी")}</h3>
+
+      <div class="saino-settings-row">
+        <div>
+          <strong>${tr("Language", "भाषा")}</strong>
+          <p>${settings.general.language === "en" ? "English" : "नेपाली"}</p>
         </div>
+      </div>
 
-        <div class="saino-settings-row">
-          <div>
-            <strong>${tr("Theme", "थिम")}</strong>
-            <p>${settings.general.theme === "dark"
-              ? tr("Dark", "डार्क")
-              : tr("Light", "लाइट")}</p>
-          </div>
+      <div class="saino-settings-row">
+        <div>
+          <strong>${tr("Theme", "थिम")}</strong>
+          <p>${settings.general.theme === "dark"
+            ? tr("Dark", "डार्क")
+            : tr("Light", "लाइट")}</p>
         </div>
-      </section>
-    `;
-  }
+      </div>
+
+      <div class="saino-settings-row">
+        <div>
+          <strong>${tr("App version", "एप संस्करण")}</strong>
+          <p data-saino-app-version>
+            ${tr("Loading…", "लोड हुँदैछ…")}
+          </p>
+        </div>
+      </div>
+    </section>
+  `;
+
+  const versionNode = node.querySelector("[data-saino-app-version]");
+  if (!versionNode) return;
+
+  fetch(new URL("sw.js", document.baseURI), {
+    cache: "no-store"
+  })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error("Could not load app version.");
+      }
+      return response.text();
+    })
+    .then(source => {
+      const match = source.match(
+        /const\s+SAINO_APP_VERSION\s*=\s*["']([^"']+)["']/
+      );
+
+      if (!match) {
+        throw new Error("App version was not found in sw.js.");
+      }
+
+      if (versionNode.isConnected) {
+        versionNode.textContent = match[1];
+      }
+    })
+    .catch(() => {
+      if (versionNode.isConnected) {
+        versionNode.textContent = tr(
+          "Unavailable",
+          "उपलब्ध छैन"
+        );
+      }
+    });
+}
+
 
   async function refreshBirthdaySettings() {
     const requestId = ++birthdayRequestId;
