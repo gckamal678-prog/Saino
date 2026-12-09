@@ -682,154 +682,132 @@ async function savePreference(section, key, value, control) {
     else renderPrivacy(node);
   }
 
-  function renderAccount(node) {
-    const user = auth()?.getUser?.() || {};
+  
+function renderAccount(node) {
+  const user = auth()?.getUser?.() || {};
 
-    const email = user.email || "—";
-    const isVerified = Boolean(
-      user.email_confirmed_at || user.confirmed_at
-    );
+  const email = user.email || "—";
+  const isVerified = Boolean(
+    user.email_confirmed_at || user.confirmed_at
+  );
 
-    const createdAt = user.created_at
-      ? new Date(user.created_at).toLocaleDateString(
-          english() ? "en-US" : "ne-NP",
-          {
-            year: "numeric",
-            month: "long",
-            day: "numeric"
-          }
-        )
-      : "—";
+  const createdAt = user.created_at
+    ? new Date(user.created_at).toLocaleDateString(
+        english() ? "en-US" : "ne-NP",
+        {
+          year: "numeric",
+          month: "long",
+          day: "numeric"
+        }
+      )
+    : "—";
 
-    const accountId = user.id || "—";
+  const accountId = user.id || "—";
 
-    node.innerHTML = `
+  node.innerHTML = `
+    <section class="saino-settings-section">
+      <h3>${tr("Account information", "खाता विवरण")}</h3>
+
+      <div class="saino-settings-row">
+        <div>
+          <strong>${tr("Email address", "इमेल ठेगाना")}</strong>
+          <p>${esc(email === "—" ? tr("Not available", "उपलब्ध छैन") : email)}</p>
+        </div>
+        <span class="saino-settings-readonly">
+          ${tr("Signed in", "लगइन भएको")}
+        </span>
+      </div>
+
+      <div class="saino-settings-row">
+        <div>
+          <strong>Email verification</strong>
+          <p>${isVerified ? "Verified" : "Not verified"}</p>
+        </div>
+      </div>
+
+      <div class="saino-settings-row">
+        <div>
+          <strong>Account created</strong>
+          <p>${esc(createdAt)}</p>
+        </div>
+      </div>
+
+      <div class="saino-settings-row">
+        <div>
+          <strong>Account ID</strong>
+          <p>${esc(accountId)}</p>
+        </div>
+      </div>
+    </section>
+
+    <form data-settings-password-form>
       <section class="saino-settings-section">
-        <h3>${tr("Account information", "खाता विवरण")}</h3>
+        <h3>${tr("Change password", "पासवर्ड परिवर्तन")}</h3>
 
-        <div class="saino-settings-row">
-          <div>
-            <strong>${tr("Email address", "इमेल ठेगाना")}</strong>
-            <p>${esc(email === "—" ? tr("Not available", "उपलब्ध छैन") : email)}</p>
-          </div>
-
-          <span class="saino-settings-readonly">
-            ${tr("Signed in", "लगइन भएको")}
-          </span>
-        </div>
-
-        <div class="saino-settings-row">
-          <div>
-            <strong>Email verification</strong>
-            <p>${isVerified ? "Verified" : "Not verified"}</p>
-          </div>
-        </div>
-
-        <div class="saino-settings-row">
-          <div>
-            <strong>Account created</strong>
-            <p>${esc(createdAt)}</p>
+        <div class="saino-settings-field">
+          <label for="settings-current-password">
+            ${tr("Current password", "हालको पासवर्ड")}
+          </label>
+          <div class="saino-password-input">
+            <input
+              id="settings-current-password"
+              name="currentPassword"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button"
+              data-password-toggle="settings-current-password"
+              aria-label="Show password">👁</button>
           </div>
         </div>
 
-        <div class="saino-settings-row">
-          <div>
-            <strong>Account ID</strong>
-            <p>${esc(accountId)}</p>
+        <div class="saino-settings-field">
+          <label for="settings-new-password">
+            ${tr("New password", "नयाँ पासवर्ड")}
+          </label>
+          <div class="saino-password-input">
+            <input
+              id="settings-new-password"
+              name="newPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+            <button type="button"
+              data-password-toggle="settings-new-password"
+              aria-label="Show password">👁</button>
           </div>
         </div>
 
-        <p class="saino-settings-hint">
-          ${tr(
-            "Your account is managed securely through Saino authentication.",
-            "तपाईंको खाता Saino को सुरक्षित प्रमाणीकरण प्रणालीबाट व्यवस्थापन हुन्छ।"
-          )}
-        </p>
-      </section>
-
-      <form data-settings-password-form>
-        <section class="saino-settings-section">
-          <h3>${tr("Change password", "पासवर्ड परिवर्तन")}</h3>
-
-          <div class="saino-settings-field">
-            <label for="settings-current-password">
-              ${tr("Current password", "हालको पासवर्ड")}
-            </label>
-            <div class="saino-password-input">
-              <input
-                id="settings-current-password"
-                name="currentPassword"
-                type="password"
-                autocomplete="current-password"
-                required
-              />
-              <button type="button"
-                data-password-toggle="settings-current-password"
-                aria-label="Show password">👁</button>
-            </div>
+        <div class="saino-settings-field">
+          <label for="settings-confirm-password">
+            ${tr("Confirm new password", "नयाँ पासवर्ड पुनः लेख्नुहोस्")}
+          </label>
+          <div class="saino-password-input">
+            <input
+              id="settings-confirm-password"
+              name="confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+            <button type="button"
+              data-password-toggle="settings-confirm-password"
+              aria-label="Show password">👁</button>
           </div>
+        </div>
 
-          <div class="saino-settings-field">
-            <label for="settings-new-password">
-              ${tr("New password", "नयाँ पासवर्ड")}
-            </label>
-            <div class="saino-password-input">
-              <input
-                id="settings-new-password"
-                name="newPassword"
-                type="password"
-                autocomplete="new-password"
-                minlength="8"
-                required
-              />
-              <button type="button"
-                data-password-toggle="settings-new-password"
-                aria-label="Show password">👁</button>
-            </div>
-          </div>
-
-          <div class="saino-settings-field">
-            <label for="settings-confirm-password">
-              ${tr("Confirm new password", "नयाँ पासवर्ड पुनः लेख्नुहोस्")}
-            </label>
-            <div class="saino-password-input">
-              <input
-                id="settings-confirm-password"
-                name="confirmPassword"
-                type="password"
-                autocomplete="new-password"
-                minlength="8"
-                required
-              />
-              <button type="button"
-                data-password-toggle="settings-confirm-password"
-                aria-label="Show password">👁</button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            class="saino-settings-primary"
-          >
-            ${tr("Update password", "पासवर्ड परिवर्तन गर्नुहोस्")}
-          </button>
-        </section>
-      </form>
-
-      <section class="saino-settings-section saino-settings-logout-section">
-        <h3>${tr("Log out", "लगआउट")}</h3>
-
-        <button
-          type="button"
-          class="saino-settings-logout"
-          data-settings-action="logout"
-          ${busy ? "disabled" : ""}
-        >
-          ${tr("Log out", "लगआउट गर्नुहोस्")}
+        <button type="submit" class="saino-settings-primary">
+          ${tr("Update password", "पासवर्ड परिवर्तन गर्नुहोस्")}
         </button>
       </section>
-    `;
-  }
+    </form>
+  `;
+}
+
 
   function renderGeneral(node) {
     const language = settings.general.language || "ne";
@@ -1612,43 +1590,19 @@ function renderPrivacy(node) {
     }
   }
 
-  function renderSecurity(node) {
+  
+function renderSecurity(node) {
   node.innerHTML = `
-    <section class="saino-settings-section">
-      <h3>${tr("Password and security", "पासवर्ड र सुरक्षा")}</h3>
-
-      <p class="saino-settings-description">
-        ${tr(
-          "Send a password reset link to your registered email address.",
-          "दर्ता गरिएको इमेलमा पासवर्ड परिवर्तन गर्ने लिंक पठाउनुहोस्।"
-        )}
-      </p>
+    <section class="saino-settings-section saino-settings-logout-section">
+      <h3>${tr("Log out", "लगआउट")}</h3>
 
       <button
         type="button"
-        class="saino-settings-primary"
-        data-settings-action="reset-password"
+        class="saino-settings-logout"
+        data-settings-action="logout"
+        ${busy ? "disabled" : ""}
       >
-        ${tr("Send password reset link", "पासवर्ड परिवर्तन लिंक पठाउनुहोस्")}
-      </button>
-    </section>
-
-    <section class="saino-settings-section">
-      <h3>${tr("Sign out everywhere", "सबै डिभाइसबाट लगआउट")}</h3>
-
-      <p class="saino-settings-description">
-        ${tr(
-          "Sign out your account from all devices, including this one.",
-          "यो डिभाइससहित तपाईंको खाता लगइन भएका सबै डिभाइसबाट लगआउट गर्नुहोस्।"
-        )}
-      </p>
-
-      <button
-        type="button"
-        class="saino-settings-primary"
-        data-settings-action="logout-everywhere"
-      >
-        ${tr("Log out all devices", "सबै डिभाइसबाट लगआउट")}
+        ${tr("Log out", "लगआउट गर्नुहोस्")}
       </button>
     </section>
   `;
