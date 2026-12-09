@@ -109,36 +109,30 @@
   }
 
   function normalizeMessage(row, userId) {
-    if (!row) return null;
+  if (!row) return null;
 
-    return {
-      id: row.id,
-      conversationId: row.conversation_id,
-      senderId: row.sender_id,
-      text: row.content || "",
-      content: row.content || "",
-      type: row.message_type || "text",
-      mediaPath: row.media_path || null,
-      mediaName: row.media_name || null,
-      mediaMime: row.media_mime || null,
-      mediaSize: row.media_size || null,
-      replyToId: row.reply_to_id || null,
-      forwardedFromId: row.forwarded_from_id || null,
-      deletedAt: row.deleted_at || null,
-      deletedForEveryone: Boolean(row.deleted_for_everyone),
-      fromMe: row.sender_id === userId,
-      createdAt: row.created_at,
-      editedAt: row.edited_at || null,
-      receipts: row.receipts || []
-    };
-  }
-
-  /*
-   * PRIVACY-AWARE PROFILE CARDS
-   *
-   * Do not read profiles directly.
-   * get_profile_cards applies profile visibility rules.
-   */
+  return {
+    id: row.id,
+    conversationId: row.conversation_id,
+    senderId: row.sender_id,
+    text: row.content || "",
+    content: row.content || "",
+    type: row.message_type || "text",
+    mediaPath: row.media_path || null,
+    mediaName: row.media_name || null,
+    mediaMime: row.media_mime || null,
+    mediaSize: row.media_size || null,
+    replyToId: row.reply_to_id || null,
+    forwardedFromId: row.forwarded_from_id || null,
+    deletedAt: row.deleted_at || null,
+    deletedForEveryone: Boolean(row.deleted_for_everyone),
+    fromMe: row.sender_id === userId,
+    createdAt: row.created_at,
+    editedAt: row.edited_at || null,
+    expiresAt: row.expires_at || null,
+    receipts: row.receipts || []
+  };
+}
 
   async function getProfiles(client, userIds) {
     const ids = uniqueIds(userIds);
@@ -169,24 +163,25 @@
   }
 
   function messageColumns() {
-    return [
-      "id",
-      "conversation_id",
-      "sender_id",
-      "content",
-      "message_type",
-      "media_path",
-      "media_name",
-      "media_mime",
-      "media_size",
-      "reply_to_id",
-      "forwarded_from_id",
-      "deleted_at",
-      "deleted_for_everyone",
-      "created_at",
-      "edited_at"
-    ].join(",");
-  }
+  return [
+    "id",
+    "conversation_id",
+    "sender_id",
+    "content",
+    "message_type",
+    "media_path",
+    "media_name",
+    "media_mime",
+    "media_size",
+    "reply_to_id",
+    "forwarded_from_id",
+    "deleted_at",
+    "deleted_for_everyone",
+    "created_at",
+    "edited_at",
+    "expires_at"
+  ].join(",");
+}
 
   async function getHiddenMessageIds(client, userId, messageIds) {
     const ids = uniqueIds(messageIds);
