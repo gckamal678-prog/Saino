@@ -1,5 +1,5 @@
 
-/* Saino Friends UI — uses the existing KSKSupabaseFriends API with hidden overflow menu (⋮). */
+/* Saino Friends UI — Discover, Friends and Requests only. */
 (function (global) {
   "use strict";
 
@@ -27,9 +27,7 @@
     return {
       incoming: [],
       outgoing: [],
-      friends: [],
-      followers: [],
-      following: []
+      friends: []
     };
   }
 
@@ -178,8 +176,6 @@
       ...suggestions,
       ...searchResults,
       ...(dashboard.friends || []),
-      ...(dashboard.followers || []),
-      ...(dashboard.following || []),
       ...(dashboard.incoming || []).map(item => item.person),
       ...(dashboard.outgoing || []).map(item => item.person)
     ].filter(Boolean);
@@ -244,8 +240,6 @@
     }
 
     /*
-     * Security:
-     * Relationship API can report a block from either direction.
      * Blocking is initiated from the friend card menu.
      * Unblocking is managed only from Settings → Privacy.
      */
@@ -289,26 +283,6 @@
       );
     }
 
-    if (relation.following) {
-      moreItems.push(
-        menuItemButton(
-          "unfollow",
-          id,
-          text("Unfollow", "Unfollow"),
-          ""
-        )
-      );
-    } else {
-      moreItems.push(
-        menuItemButton(
-          "follow",
-          id,
-          text("Follow", "Follow"),
-          ""
-        )
-      );
-    }
-
     moreItems.push(
       menuItemButton(
         "block",
@@ -317,10 +291,6 @@
         "danger"
       )
     );
-
-    if (!moreItems.length) {
-      return { primaryMarkup, overflowMarkup: "" };
-    }
 
     const menuKey = `${section}:${id}:${index}`;
     const isOpen = openMenuKey === menuKey;
@@ -511,9 +481,7 @@
     const labels = {
       discover: ["Discover", "खोज्नुहोस्"],
       friends: ["My friends", "मेरा साथीहरू"],
-      requests: ["Requests", "Request"],
-      following: ["Following", "Following"],
-      followers: ["Followers", "Followers"]
+      requests: ["Requests", "अनुरोधहरू"]
     };
 
     return text(...labels[key]);
@@ -569,22 +537,32 @@
 
     if (section === "requests") {
       return `
-        <h2>${escapeHTML(text("Received", "प्राप्त भएका"))}</h2>
+        <h2>
+          ${escapeHTML(text("Received", "प्राप्त भएका"))}
+          <span class="saino-friends-section-count">${dashboard.incoming.length}</span>
+        </h2>
 
         ${requestPeople(dashboard.incoming, "incoming")}
 
-        <h2>${escapeHTML(text("Sent", "पठाइएका"))}</h2>
+        <h2>
+          ${escapeHTML(text("Sent", "पठाइएका"))}
+          <span class="saino-friends-section-count">${dashboard.outgoing.length}</span>
+        </h2>
 
         ${requestPeople(dashboard.outgoing, "outgoing")}`;
     }
 
-    const lists = {
-      friends: dashboard.friends,
-      following: dashboard.following,
-      followers: dashboard.followers
-    };
+    if (section === "friends") {
+      return `
+        <h2>
+          ${escapeHTML(text("My friends", "मेरा साथीहरू"))}
+          <span class="saino-friends-section-count">${dashboard.friends.length}</span>
+        </h2>
+        ${renderPeople(dashboard.friends)}
+      `;
+    }
 
-    return renderPeople(lists[section] || []);
+    return "";
   }
 
   function render() {
@@ -613,9 +591,7 @@
     const sections = [
       "discover",
       "friends",
-      "requests",
-      "following",
-      "followers"
+      "requests"
     ];
 
     page.innerHTML = `
@@ -662,31 +638,16 @@
         )}"
       >
 
-        ${sections.map(key => {
-          const count =
-            key === "requests"
-              ? (dashboard.incoming?.length || 0)
-              : key === "friends"
-                ? (dashboard.friends?.length || 0)
-                : 0;
-
-          return `
-            <button
-              type="button"
-              class="${key === section ? "active" : ""}"
-              data-friends-section="${key}"
-              ${key === section ? 'aria-current="page"' : ""}
-            >
-              ${escapeHTML(sectionLabel(key))}
-
-              ${
-                count > 0
-                  ? `<span class="saino-friends-count">${count}</span>`
-                  : ""
-              }
-            </button>
-          `;
-        }).join("")}
+        ${sections.map(key => `
+          <button
+            type="button"
+            class="${key === section ? "active" : ""}"
+            data-friends-section="${key}"
+            ${key === section ? 'aria-current="page"' : ""}
+          >
+            ${escapeHTML(sectionLabel(key))}
+          </button>
+        `).join("")}
 
       </nav>
 
@@ -792,12 +753,6 @@
 
       "remove-friend": () =>
         api?.removeFriend?.(id),
-
-      follow: () =>
-        api?.followUser?.(id),
-
-      unfollow: () =>
-        api?.unfollowUser?.(id),
 
       block: () =>
         api?.blockUser?.(id)
