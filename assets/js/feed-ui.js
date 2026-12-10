@@ -181,72 +181,73 @@
     viewer.className = "saino-feed-photo-viewer";
 
     viewer.style.cssText = `
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100dvh;
-      max-width: none;
-      max-height: none;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      border-radius: 0;
-      background: #000;
-      color: #fff;
-      overflow: hidden;
+      position:fixed;
+      inset:0;
+      width:100vw;
+      height:100dvh;
+      max-width:none;
+      max-height:none;
+      margin:0;
+      padding:0;
+      border:0;
+      border-radius:0;
+      background:#000;
+      color:#fff;
+      overflow:hidden;
     `;
 
-    viewer.innerHTML = `
-      <style>
-        .saino-feed-photo-viewer::backdrop {
-          background: #000;
-        }
-      </style>
-
-      <button
-        type="button"
-        data-photo-viewer-close
-        aria-label="${t("Close photo", "फोटो बन्द गर्नुहोस्")}"
-        style="
-          position:absolute;
-          top:max(14px, env(safe-area-inset-top));
-          right:16px;
-          z-index:2;
-          width:42px;
-          height:42px;
-          border:0;
-          border-radius:50%;
-          background:rgba(40,40,40,.75);
-          color:#fff;
-          font-size:30px;
-          line-height:1;
-          cursor:pointer;
-        "
-      >×</button>
-
-      <img
-        src="${escape(src)}"
-        alt="${escape(alt)}"
-        draggable="false"
-        style="
-          display:block;
-          width:100%;
-          height:100%;
-          object-fit:contain;
-          background:#000;
-        "
-      >
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.setAttribute(
+      "aria-label",
+      t("Close photo", "फोटो बन्द गर्नुहोस्")
+    );
+    closeButton.textContent = "×";
+    closeButton.style.cssText = `
+      position:absolute;
+      top:max(14px, env(safe-area-inset-top));
+      right:16px;
+      z-index:2;
+      width:44px;
+      height:44px;
+      border:0;
+      border-radius:50%;
+      background:rgba(40,40,40,.8);
+      color:#fff;
+      font-size:30px;
+      line-height:1;
+      cursor:pointer;
     `;
 
+    const image = document.createElement("img");
+    image.src = src;
+    image.alt = alt;
+    image.draggable = false;
+    image.decoding = "async";
+    image.style.cssText = `
+      display:block;
+      width:100%;
+      height:100%;
+      object-fit:contain;
+      background:#000;
+    `;
+
+    viewer.append(closeButton, image);
     document.body.appendChild(viewer);
 
+    closeButton.addEventListener("click", () => {
+      closePhotoViewer(viewer);
+    });
+
     viewer.addEventListener("click", event => {
-      if (
-        event.target === viewer ||
-        event.target.closest("[data-photo-viewer-close]")
-      ) {
+      if (event.target === viewer) {
         closePhotoViewer(viewer);
       }
+    });
+
+    viewer.addEventListener("cancel", event => {
+      event.preventDefault();
+      closePhotoViewer(viewer);
     });
 
     viewer.addEventListener("close", () => {
@@ -636,19 +637,30 @@
             display:block;
             width:100%;
             padding:0;
+            margin:0;
             border:0;
+            outline:0;
             background:transparent;
             text-align:inherit;
             cursor:zoom-in;
+            overflow:hidden;
           "
         >
           <img
             class="saino-feed-media"
             src="${escape(media)}"
             alt="${t("Post photo", "पोस्टको फोटो")}"
-            loading="${index < 3 ? "eager" : "lazy"}"
+            loading="${index < 5 ? "eager" : "lazy"}"
             decoding="async"
-            ${index === 0 ? 'fetchpriority="high"' : ""}
+            fetchpriority="${index === 0 ? "high" : "auto"}"
+            draggable="false"
+            style="
+              display:block;
+              width:100%;
+              max-width:100%;
+              height:auto;
+              object-fit:contain;
+            "
           >
         </button>
       `
@@ -691,38 +703,12 @@
           ${
             own
               ? `
-                <div class="saino-feed-post-menu-wrap">
-
-                  <button
-                    type="button"
-                    class="saino-feed-more-button"
-                    data-feed-action="menu"
-                    data-post-id="${escape(id)}"
-                    aria-expanded="false"
-                    aria-label="${t("Post options", "पोस्टका विकल्प")}"
-                  >⋮</button>
-
-                  <div
-                    class="saino-feed-post-menu"
-                    data-feed-menu="${escape(id)}"
-                    hidden
-                  >
-
-                    <button
-                      type="button"
-                      data-feed-action="edit"
-                      data-post-id="${escape(id)}"
-                    >✎ ${t("Edit post", "पोस्ट सम्पादन")}</button>
-
-                    <button
-                      type="button"
-                      class="danger"
-                      data-feed-action="delete"
-                      data-post-id="${escape(id)}"
-                    >⌫ ${t("Delete post", "पोस्ट मेटाउनुहोस्")}</button>
-
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  data-feed-action="menu"
+                  data-post-id="${escape(id)}"
+                  aria-label="${t("Post options", "पोस्ट विकल्प")}"
+                >⋮</button>
               `
               : ""
           }
@@ -889,83 +875,81 @@
      LOAD FEED
   --------------------------------------------------------- */
 
-  
-async function loadFeed(append = false, preserveExisting = false) {
-  const api = service();
+  async function loadFeed(append = false, preserveExisting = false) {
+    const api = service();
 
-  if (!api?.getFeed || loading) return;
+    if (!api?.getFeed || loading) return;
 
-  loading = true;
-  const token = ++requestId;
+    loading = true;
+    const token = ++requestId;
 
-  if (!append && !preserveExisting) {
-    posts = [];
-    cursor = "";
-    hasMore = true;
-  }
-
-  if (view === "feed") renderFeed();
-
-  try {
-    const result = await api.getFeed({
-      limit: PAGE_SIZE,
-      ...(append && cursor ? { before: cursor } : {})
-    });
-
-    if (token !== requestId) return;
-
-    if (!result?.ok) {
-      throw new Error(
-        result?.message ||
-        t("Could not load feed.", "फिड लोड गर्न सकिएन।")
-      );
-    }
-
-    const batch = Array.isArray(result.data)
-      ? result.data
-      : [];
-
-    if (append) {
-      const seen = new Set(
-        posts.map(post => String(post.id))
-      );
-
-      const fresh = batch.filter(
-        post => !seen.has(String(post.id))
-      );
-
-      posts = [...posts, ...fresh];
-    } else {
-      // Refresh गर्दा नयाँ Signed URLs सहित पोस्टहरू प्रतिस्थापन गर्ने।
-      posts = batch;
-    }
-
-    if (batch.length) {
-      cursor = batch[batch.length - 1].createdAt || "";
-    } else if (!append) {
+    if (!append && !preserveExisting) {
+      posts = [];
       cursor = "";
+      hasMore = true;
     }
 
-    hasMore = batch.length === PAGE_SIZE && Boolean(cursor);
+    if (view === "feed") renderFeed();
 
-  } catch (error) {
-    console.error("Saino Feed:", error);
+    try {
+      const result = await api.getFeed({
+        limit: PAGE_SIZE,
+        ...(append && cursor ? { before: cursor } : {})
+      });
 
-    toast(
-      error?.message ||
-      t("Feed loading failed.", "फिड लोड हुन सकेन।"),
-      true
-    );
+      if (token !== requestId) return;
 
-  } finally {
-    if (token === requestId) {
-      loading = false;
+      if (!result?.ok) {
+        throw new Error(
+          result?.message ||
+          t("Could not load feed.", "फिड लोड गर्न सकिएन।")
+        );
+      }
 
-      if (view === "feed") renderFeed();
+      const batch = Array.isArray(result.data)
+        ? result.data
+        : [];
+
+      if (append) {
+        const seen = new Set(
+          posts.map(post => String(post.id))
+        );
+
+        const fresh = batch.filter(
+          post => !seen.has(String(post.id))
+        );
+
+        posts = [...posts, ...fresh];
+      } else {
+        // Refresh गर्दा नयाँ Signed URLs सहित पोस्टहरू प्रतिस्थापन गर्ने।
+        posts = batch;
+      }
+
+      if (batch.length) {
+        cursor = batch[batch.length - 1].createdAt || "";
+      } else if (!append) {
+        cursor = "";
+      }
+
+      hasMore = batch.length === PAGE_SIZE && Boolean(cursor);
+
+    } catch (error) {
+      console.error("Saino Feed:", error);
+
+      toast(
+        error?.message ||
+        t("Feed loading failed.", "फिड लोड हुन सकेन।"),
+        true
+      );
+
+    } finally {
+      if (token === requestId) {
+        loading = false;
+
+        if (view === "feed") renderFeed();
+      }
     }
   }
-}
-
 
   /* ---------------------------------------------------------
      PHOTO PREVIEW
@@ -1514,7 +1498,6 @@ async function loadFeed(append = false, preserveExisting = false) {
       }
     });
   }
-
 
   /* ---------------------------------------------------------
      CREATE POST
