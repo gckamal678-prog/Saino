@@ -1,7 +1,7 @@
 
 /* =========================================================
    SAINO — VERSION CONTROLLED SERVICE WORKER
-   Version: 5.3.2
+   Version: 5.3.3
 
    FEATURES:
    - Version-based app cache
@@ -9,12 +9,13 @@
    - Old cache cleanup
    - Offline app shell
    - Push notifications
+   - Background message delivery acknowledgement
    - Notification click navigation
 ========================================================= */
 
 "use strict";
 
-const SAINO_APP_VERSION = "5.3.2";
+const SAINO_APP_VERSION = "5.3.3";
 
 const APP_NAME = "Saino";
 const CACHE_PREFIX = "saino-app-shell-";
@@ -32,6 +33,9 @@ const DEFAULT_ICON = new URL(
 ).href;
 
 const DEFAULT_BADGE = DEFAULT_ICON;
+
+const PUSH_ACK_URL =
+  "https://sacyjxnobzunrwzxhwjs.supabase.co/functions/v1/push-send";
 
 /* =========================================================
    URL HELPERS
@@ -131,11 +135,6 @@ function getShellUrls(html) {
 async function cacheShellForThisVersion() {
   const cache = await caches.open(CACHE_NAME);
 
-  /*
-    एउटै version को cache पहिले नै तयार छ भने
-    फेरि डाउनलोड नगर्ने।
-  */
-
   if (await cache.match(APP_INDEX_URL)) {
     return;
   }
@@ -169,11 +168,6 @@ async function cacheShellForThisVersion() {
     if (!response.ok) {
       const pathname = new URL(url).pathname;
 
-      /*
-        आवश्यक JS, CSS वा manifest डाउनलोड नभए
-        नयाँ version install सफल नमान्ने।
-      */
-
       if (
         /\.(?:js|css)$/i.test(pathname) ||
         pathname.endsWith("manifest.json")
@@ -192,11 +186,6 @@ async function cacheShellForThisVersion() {
 
     await cache.put(url, response);
   }
-
-  /*
-    सबै आवश्यक फाइल डाउनलोड भएपछि मात्र
-    index.html cache मा राख्ने।
-  */
 
   await cache.put(
     APP_INDEX_URL,
@@ -235,12 +224,6 @@ self.addEventListener("install", event => {
   event.waitUntil(
     (async () => {
       await cacheShellForThisVersion();
-
-      /*
-        नयाँ Worker तयार भएपछि खुला App लाई जानकारी।
-        यहाँ skipWaiting() प्रयोग गरिएको छैन।
-      */
-
       await notifyClientsUpdateReady();
     })()
   );
@@ -268,11 +251,6 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     (async () => {
       const cacheNames = await caches.keys();
-
-      /*
-        नयाँ version सक्रिय भएपछि मात्र
-        Saino का पुराना app-shell cache हटाउने।
-      */
 
       await Promise.all(
         cacheNames
@@ -308,16 +286,11 @@ self.addEventListener("fetch", event => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-
       const cached = await cache.match(request);
 
       if (cached) {
         return cached;
       }
-
-      /*
-        Offline navigation हुँदा cached index खोल्ने।
-      */
 
       if (request.mode === "navigate") {
         const shell =
@@ -376,6 +349,64 @@ async function parsePushPayload(event) {
 }
 
 /* =========================================================
+   BACKGROUND MESSAGE DELIVERY ACKNOWLEDGEMENT
+
+   Push payload मा deliveryToken भएमा मात्र
+   Supabase endpoint मा पठाइन्छ।
+
+   Message ID वा user ID लाई सिधै विश्वास
+   गरेर Receipt लेखिँदैन। अर्को Commit मा
+   Edge Function ले token प्रमाणित गर्नेछ।
+========================================================= */
+
+async function acknowledgeMessageDelivery(payload) {
+  const deliveryToken = String(
+    payload?.deliveryToken ||
+    payload?.data?.deliveryToken ||
+    ""
+  ).trim();
+
+  if (!deliveryToken) {
+    return false;
+  }
+
+  try {
+    const response = await fetch(PUSH_ACK_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        action: "ack_delivery",
+        delivery_token: deliveryToken
+      }),
+      cache: "no-store",
+      credentials: "omit"
+    });
+
+    if (!response.ok) {
+      console.warn(
+        "Saino delivery acknowledgement failed:",
+        response.status
+      );
+
+      return false;
+    }
+
+    const result = await response.json().catch(() => ({}));
+
+    return result?.ok === true;
+  } catch (error) {
+    console.warn(
+      "Saino delivery acknowledgement error:",
+      error
+    );
+
+    return false;
+  }
+}
+
+/* =========================================================
    CHECK VISIBLE APP WINDOW
 ========================================================= */
 
@@ -413,17 +444,26 @@ async function hasVisibleAppWindow() {
 self.addEventListener("push", event => {
   event.waitUntil(
     (async () => {
+      const payload = await parsePushPayload(event);
+
       /*
-        हालको व्यवहार:
-        App खुला र visible छ भने system notification
-        नदेखाउने।
+        Push प्राप्त भएपछि पहिले Delivery
+        Acknowledgement प्रयास गर्ने।
+
+        App visible भए पनि Push बाट आएको
+        प्रमाणित token भए Receipt पठाइन्छ।
+      */
+
+      await acknowledgeMessageDelivery(payload);
+
+      /*
+        App खुला र visible छ भने system
+        notification नदेखाउने।
       */
 
       if (await hasVisibleAppWindow()) {
         return;
       }
-
-      const payload = await parsePushPayload(event);
 
       const title = String(
         payload.title ||
