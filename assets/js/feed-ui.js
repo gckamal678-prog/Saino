@@ -608,133 +608,165 @@
      POST RENDER
   --------------------------------------------------------- */
 
-  function renderPost(post, index = 0) {
-    const id = String(post.id || "");
-    const own = userId && String(post.authorId) === userId;
 
-    const name = escape(
-      post.author || t("Saino member", "Saino सदस्य")
-    );
+function renderPost(post, index = 0) {
+  const id = String(post.id || "");
+  const own = userId && String(post.authorId) === userId;
 
-    const avatar = mediaURL(post.authorAvatar);
-    const media = mediaURL(post.mediaUrl);
+  const name = escape(
+    post.author || t("Saino member", "Saino सदस्य")
+  );
 
-    const initial = escape(
-      post.authorInitial || name.slice(0, 1) || "S"
-    );
+  const avatar = mediaURL(post.authorAvatar);
+  const media = mediaURL(post.mediaUrl);
 
-    const image = String(post.mediaType || "")
-      .startsWith("image/");
+  const initial = escape(
+    post.authorInitial || name.slice(0, 1) || "S"
+  );
 
-    const imageMarkup = media && image
-      ? `
-        <button
-          type="button"
-          class="saino-feed-photo-button"
-          data-feed-photo="${escape(media)}"
-          aria-label="${t("View photo", "फोटो हेर्नुहोस्")}"
+  const image = String(post.mediaType || "")
+    .startsWith("image/");
+
+  const imageMarkup = media && image
+    ? `
+      <button
+        type="button"
+        class="saino-feed-photo-button"
+        data-feed-photo="${escape(media)}"
+        aria-label="${t("View photo", "फोटो हेर्नुहोस्")}"
+        style="
+          display:block;
+          width:100%;
+          padding:0;
+          margin:0;
+          border:0;
+          outline:0;
+          background:transparent;
+          text-align:inherit;
+          cursor:zoom-in;
+          overflow:hidden;
+        "
+      >
+        <img
+          class="saino-feed-media"
+          src="${escape(media)}"
+          alt="${t("Post photo", "पोस्टको फोटो")}"
+          loading="${index < 5 ? "eager" : "lazy"}"
+          decoding="async"
+          fetchpriority="${index === 0 ? "high" : "auto"}"
+          draggable="false"
           style="
             display:block;
             width:100%;
-            padding:0;
-            margin:0;
-            border:0;
-            outline:0;
-            background:transparent;
-            text-align:inherit;
-            cursor:zoom-in;
-            overflow:hidden;
+            max-width:100%;
+            height:auto;
+            object-fit:contain;
           "
         >
-          <img
-            class="saino-feed-media"
-            src="${escape(media)}"
-            alt="${t("Post photo", "पोस्टको फोटो")}"
-            loading="${index < 5 ? "eager" : "lazy"}"
-            decoding="async"
-            fetchpriority="${index === 0 ? "high" : "auto"}"
-            draggable="false"
-            style="
-              display:block;
-              width:100%;
-              max-width:100%;
-              height:auto;
-              object-fit:contain;
-            "
-          >
-        </button>
-      `
-      : "";
+      </button>
+    `
+    : "";
 
-    return `
-      <article
-        class="saino-feed-post"
-        data-post-id="${escape(id)}"
-      >
+  return `
+    <article
+      class="saino-feed-post"
+      data-post-id="${escape(id)}"
+    >
 
-        <header class="saino-feed-post-header">
+      <header class="saino-feed-post-header">
 
-          <button
-            type="button"
-            class="saino-feed-avatar"
-            data-feed-profile="${escape(post.authorId)}"
-            ${post.authorId ? "" : "disabled"}
-          >
-            ${
-              avatar
-                ? `<img src="${escape(avatar)}" alt="" loading="lazy">`
-                : initial
-            }
-          </button>
-
-          <button
-            type="button"
-            class="saino-feed-author"
-            data-feed-profile="${escape(post.authorId)}"
-            ${post.authorId ? "" : "disabled"}
-          >
-            <strong>${name}</strong>
-            <time>${escape(date(post.createdAt))}</time>
-            <span class="saino-feed-visibility">
-              ${escape(privacy(post.visibility))}
-            </span>
-          </button>
-
+        <button
+          type="button"
+          class="saino-feed-avatar"
+          data-feed-profile="${escape(post.authorId)}"
+          ${post.authorId ? "" : "disabled"}
+        >
           ${
-            own
-              ? `
+            avatar
+              ? `<img src="${escape(avatar)}" alt="" loading="lazy">`
+              : initial
+          }
+        </button>
+
+        <button
+          type="button"
+          class="saino-feed-author"
+          data-feed-profile="${escape(post.authorId)}"
+          ${post.authorId ? "" : "disabled"}
+        >
+          <strong>${name}</strong>
+          <time>${escape(date(post.createdAt))}</time>
+          <span class="saino-feed-visibility">
+            ${escape(privacy(post.visibility))}
+          </span>
+        </button>
+
+        ${
+          own
+            ? `
+              <div class="saino-feed-post-menu-wrap">
+
                 <button
                   type="button"
+                  class="saino-feed-more-button"
                   data-feed-action="menu"
                   data-post-id="${escape(id)}"
                   aria-label="${t("Post options", "पोस्ट विकल्प")}"
+                  aria-expanded="false"
+                  aria-haspopup="true"
                 >⋮</button>
-              `
-              : ""
-          }
 
-        </header>
+                <div
+                  class="saino-feed-post-menu"
+                  data-feed-menu="${escape(id)}"
+                  hidden
+                >
+                  <button
+                    type="button"
+                    data-feed-action="edit"
+                    data-post-id="${escape(id)}"
+                  >
+                    ✎ ${t("Edit post", "पोस्ट सम्पादन")}
+                  </button>
 
-        ${
-          post.text
-            ? `<p class="saino-feed-post-text">${
-                escape(post.text).replace(/\n/g, "<br>")
-              }</p>`
+                  <button
+                    type="button"
+                    class="danger"
+                    data-feed-action="delete"
+                    data-post-id="${escape(id)}"
+                  >
+                    🗑 ${t("Delete post", "पोस्ट हटाउनुहोस्")}
+                  </button>
+                </div>
+
+              </div>
+            `
             : ""
         }
 
-        ${imageMarkup}
+      </header>
 
-        <footer class="saino-feed-post-footer">
-          <span>
-            ${Number(post.commentCount || 0)}
-            ${t("comments", "टिप्पणी")}
-          </span>
-        </footer>
+      ${
+        post.text
+          ? `<p class="saino-feed-post-text">${
+              escape(post.text).replace(/\n/g, "<br>")
+            }</p>`
+          : ""
+      }
 
-      </article>
-    `;
-  }
+      ${imageMarkup}
+
+      <footer class="saino-feed-post-footer">
+        <span>
+          ${Number(post.commentCount || 0)}
+          ${t("comments", "टिप्पणी")}
+        </span>
+      </footer>
+
+    </article>
+  `;
+}
+
 
   /* ---------------------------------------------------------
      FEED RENDER
