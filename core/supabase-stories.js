@@ -335,6 +335,7 @@
     return [...ids];
   }
 
+  
   async function getProfiles(client, userIds) {
     const ids = [
       ...new Set(
@@ -346,26 +347,63 @@
 
     if (!ids.length) return [];
 
-    const { data, error } = await client
-      .from(TABLE.profiles)
-      .select("id,name,first_name,last_name,avatar_url")
-      .in("id", ids);
+    /*
+     * IMPORTANT:
+     * profiles table RLS allows users to read
+     * only their own profile directly.
+     *
+     * Other users' profiles must be loaded through
+     * get_profile_privacy_data RPC. This RPC applies
+     * photo visibility and block restrictions.
+     */
 
-    if (error) throw error;
+    const results = await Promise.all(
+      ids.map(async id => {
+        const { data, error } = await client.rpc(
+          "get_profile_privacy_data",
+          {
+            p_user_id: id
+          }
+        );
 
-    return (data || []).map(profile => ({
-      id: profile.id,
-      userId: profile.id,
-      name:
-        profile.name ||
-        [
+        if (error) {
+          console.error(
+            "Story profile load failed:",
+            id,
+            error
+          );
+          throw error;
+        }
+
+        const profile = Array.isArray(data)
+          ? data[0]
+          : data;
+
+        if (!profile) return null;
+
+        const fullName = [
           profile.first_name,
           profile.last_name
-        ].filter(Boolean).join(" ") ||
-        "Saino User",
-      avatarUrl: profile.avatar_url || null
-    }));
+        ]
+          .map(value => String(value || "").trim())
+          .filter(Boolean)
+          .join(" ");
+
+        return {
+          id: profile.id || id,
+          userId: profile.id || id,
+          name:
+            String(profile.name || "").trim() ||
+            fullName ||
+            "प्रयोगकर्ता",
+          avatarUrl: profile.avatar_url || null
+        };
+      })
+    );
+
+    return results.filter(Boolean);
   }
+
 
   function mapStory(story, profile, mediaUrl, viewCount = 0, viewed = false) {
     return {
