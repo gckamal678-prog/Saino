@@ -5,7 +5,7 @@
  * SAINO — SUPABASE FRIENDS
  * Version: 2.5.0
  *
- * Friends, requests, follows, blocks, suggestions
+ * Friends, requests, blocks, suggestions
  * and relationship states.
  */
 
@@ -17,7 +17,6 @@
   const TABLE = {
     requests: "friend_requests",
     friendships: "friendships",
-    follows: "user_follows",
     blocks: "user_blocks"
   };
 
@@ -208,7 +207,7 @@
     }
 
     try {
-      const [requests, friendships, following, blocks] = await Promise.all([
+      const [requests, friendships, blocks] = await Promise.all([
         c.from(TABLE.requests)
           .select("id,sender_id,receiver_id,status")
           .eq("status", "pending")
@@ -219,17 +218,12 @@
           .select("user_a_id,user_b_id")
           .or(`user_a_id.eq.${userId},user_b_id.eq.${userId}`),
 
-        c.from(TABLE.follows)
-          .select("follower_id,following_id")
-          .eq("follower_id", userId)
-          .in("following_id", ids),
-
         c.from(TABLE.blocks)
           .select("blocker_id,blocked_id")
           .or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`)
       ]);
 
-      for (const response of [requests, friendships, following, blocks]) {
+      for (const response of [requests, friendships, blocks]) {
         if (response.error) throw response.error;
       }
 
@@ -239,7 +233,6 @@
         map[id] = {
           state: "none",
           requestId: null,
-          following: false,
           blocked: false
         };
       });
@@ -264,12 +257,6 @@
           : "pending_received";
 
         map[other].requestId = row.id;
-      });
-
-      (following.data || []).forEach(row => {
-        if (map[row.following_id]) {
-          map[row.following_id].following = true;
-        }
       });
 
       (blocks.data || []).forEach(row => {
@@ -354,14 +341,6 @@
           .or(`user_a_id.eq.${userId},user_b_id.eq.${userId}`)
           .order("created_at", { ascending: false }),
 
-        c.from(TABLE.follows)
-          .select("follower_id,following_id,created_at")
-          .eq("following_id", userId),
-
-        c.from(TABLE.follows)
-          .select("follower_id,following_id,created_at")
-          .eq("follower_id", userId),
-
         c.from(TABLE.blocks)
           .select("blocker_id,blocked_id,created_at")
           .eq("blocker_id", userId)
@@ -374,8 +353,6 @@
         incoming,
         outgoing,
         friendships,
-        followers,
-        following,
         blocks
       ] = responses.map(x => x.data || []);
 
@@ -385,8 +362,6 @@
         ...friendships.map(x =>
           x.user_a_id === userId ? x.user_b_id : x.user_a_id
         ),
-        ...followers.map(x => x.follower_id),
-        ...following.map(x => x.following_id),
         ...blocks.map(x => x.blocked_id)
       ];
 
@@ -424,8 +399,6 @@
           x.created_at
         )),
 
-        followers: followers.map(x => person(x.follower_id, x.created_at)),
-        following: following.map(x => person(x.following_id, x.created_at)),
         blocked: blocks.map(x => person(x.blocked_id, x.created_at))
       });
     } catch (error) {
@@ -584,62 +557,6 @@
   }
 
   /* =======================================================
-     FOLLOW
-  ======================================================= */
-
-  async function followUser(targetId) {
-    const target = normalizeId(targetId);
-    if (!target) return fail("INVALID_USER_ID", "प्रयोगकर्ता ID मान्य छैन।");
-
-    const session = await ready();
-    if (!session.ok) return session;
-
-    const { client: c, userId } = session.data;
-    if (target === userId) return fail("SELF_FOLLOW_NOT_ALLOWED");
-
-    try {
-      const { error } = await c.from(TABLE.follows).insert({
-        follower_id: userId,
-        following_id: target
-      });
-
-      if (error) throw error;
-
-      notify("USER_FOLLOWED");
-      return result(true, "USER_FOLLOWED");
-    } catch (error) {
-      return handleError(error);
-    }
-  }
-
-  async function unfollowUser(targetId) {
-    const target = normalizeId(targetId);
-    if (!target) return fail("INVALID_USER_ID", "प्रयोगकर्ता ID मान्य छैन।");
-
-    const session = await ready();
-    if (!session.ok) return session;
-
-    const { client: c, userId } = session.data;
-
-    try {
-      const { data, error } = await c
-        .from(TABLE.follows)
-        .delete()
-        .eq("follower_id", userId)
-        .eq("following_id", target)
-        .select("follower_id");
-
-      if (error) throw error;
-      if (!data?.length) return fail("NOT_FOLLOWING", "Follow सम्बन्ध भेटिएन।");
-
-      notify("USER_UNFOLLOWED");
-      return result(true, "USER_UNFOLLOWED");
-    } catch (error) {
-      return handleError(error);
-    }
-  }
-
-  /* =======================================================
      BLOCK
   ======================================================= */
 
@@ -713,9 +630,6 @@
     respondToFriendRequest,
     cancelFriendRequest,
     removeFriend,
-
-    followUser,
-    unfollowUser,
 
     blockUser,
     unblockUser
