@@ -367,11 +367,6 @@
                 <section class="saino-story-empty">
                   <div class="saino-story-empty-icon">◉</div>
                   <h2>${T.empty()}</h2>
-                  <button
-                    type="button"
-                    class="saino-story-primary"
-                    data-story-action="add"
-                  >+ ${T.add()}</button>
                 </section>
               `
           }
@@ -757,8 +752,9 @@
           <h2>${T.add()}</h2>
           <button type="button" data-story-action="close-upload" aria-label="${T.close()}">×</button>
         </header>
+
         <label class="saino-story-file-label">
-          <span class="saino-story-file-icon">＋</span>
+          <span class="saino-story-file-icon">▧</span>
           <strong>${T.choose()}</strong>
           <small>JPG, PNG, WebP, GIF, MP4 / WebM</small>
           <input
@@ -768,28 +764,38 @@
             required
           >
         </label>
-        <section class="saino-story-music-box" data-story-music-box>
-          <strong>${T.musicTitle()}</strong>
-          <small>${T.musicHelp()}</small>
-          <label class="saino-story-music-picker">
-            <span>${T.chooseMusic()}</span>
-            <input type="file" name="music" accept="audio/*">
-          </label>
-          <p data-story-music-name class="saino-story-music-name"></p>
-          <label data-story-music-start-wrap hidden>
-            <span>${T.startAt()} <b data-story-music-time>0:00</b></span>
-            <input type="range" name="music-start" min="0" max="0" step="0.1" value="0">
-          </label>
-          <button type="button" data-story-action="preview-music" disabled>${T.previewMusic()}</button>
-          <small data-story-music-status role="status"></small>
-        </section>
+
         <div class="saino-story-upload-preview" data-story-preview hidden></div>
+
         <textarea
           name="caption"
           maxlength="500"
           rows="3"
           placeholder="${T.caption()}"
         ></textarea>
+
+        <section class="saino-story-music-box" data-story-music-box hidden>
+          <strong>${tr("गीत", "Music")}</strong>
+
+          <label class="saino-story-music-picker">
+            <span>♪ ${T.chooseMusic()}</span>
+            <input type="file" name="music" accept="audio/*">
+          </label>
+
+          <p data-story-music-name class="saino-story-music-name"></p>
+
+          <label data-story-music-start-wrap hidden>
+            <span>${T.startAt()} <b data-story-music-time>0:00</b></span>
+            <input type="range" name="music-start" min="0" max="0" step="0.1" value="0">
+          </label>
+
+          <button type="button" data-story-action="preview-music" disabled>
+            ${tr("Preview", "Preview")}
+          </button>
+
+          <small data-story-music-status role="status"></small>
+        </section>
+
         <div class="saino-story-upload-actions">
           <button type="button" class="saino-story-secondary" data-story-action="close-upload">
             ${T.cancel()}
@@ -798,6 +804,7 @@
             ${T.upload()}
           </button>
         </div>
+
         <p class="saino-story-upload-status" data-story-upload-status role="status"></p>
       </form>
     `;
@@ -1326,22 +1333,26 @@
     if (!modal) return;
 
     if (input.matches('input[name="media"]')) {
-      showPreview(input.files?.[0], modal);
+      const file = input.files?.[0];
+      showPreview(file, modal);
+
       const musicBox = modal.querySelector("[data-story-music-box]");
-      if (musicBox) musicBox.hidden = Boolean(input.files?.[0]?.type.startsWith("video/"));
-      if (input.files?.[0]?.type.startsWith("video/")) {
+      const isVideo = Boolean(file?.type.startsWith("video/"));
+      const isImage = Boolean(file?.type.startsWith("image/"));
+
+      if (musicBox) musicBox.hidden = !isImage;
+
+      if (isVideo || !file) {
         clearMusic();
         modal.querySelector("[data-story-music-name]").textContent = "";
-        musicStatus(
-          modal,
-          tr("भिडियो स्टोरीमा संगीत थप्न मिल्दैन।", "Music is only available for photo stories.")
-        );
+        musicStatus(modal, "");
       }
     } else if (input.matches('input[name="music"]')) {
       selectMusic(input.files?.[0], modal);
     } else if (input.matches('input[name="music-start"]')) {
       const value = Number(input.value || 0);
       modal.querySelector("[data-story-music-time]").textContent = formatStoryTime(value);
+
       if (musicAudio && !musicAudio.paused) {
         musicAudio.pause();
         if (musicPreviewTimer !== null) global.clearTimeout(musicPreviewTimer);
