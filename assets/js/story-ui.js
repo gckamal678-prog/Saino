@@ -366,9 +366,53 @@
     `;
   }
 
+
+  function storyPreviewHTML(story, className = "") {
+    const mediaUrl = story?.mediaUrl || "";
+    const mediaPath = story?.mediaPath || "";
+    const isVideo =
+      story?.mediaType === "video" ||
+      /\.(mp4|webm)(\?|$)/i.test(mediaPath || mediaUrl);
+
+    if (!mediaUrl) {
+      return "";
+    }
+
+    if (isVideo) {
+      return `
+        <video
+          class="${className}"
+          src="${escapeHTML(mediaUrl)}"
+          muted
+          autoplay
+          loop
+          playsinline
+          preload="metadata"
+          aria-label="${tr("स्टोरी भिडियो", "Story video")}"
+          style="width:100%;height:100%;object-fit:cover;border-radius:50%"
+        ></video>
+      `;
+    }
+
+    return `
+      <img
+        class="${className}"
+        src="${escapeHTML(mediaUrl)}"
+        alt="${tr("स्टोरी फोटो", "Story photo")}"
+        loading="lazy"
+        referrerpolicy="no-referrer"
+      >
+    `;
+  }
+
+   
   function renderStoryCard(group) {
     const latest = group.stories[group.stories.length - 1];
     const viewed = group.stories.every(story => story.viewed);
+
+    const preview =
+      storyPreviewHTML(latest, "saino-story-card-avatar") ||
+      avatarHTML(group.user, "saino-story-card-avatar");
 
     return `
       <button
@@ -378,7 +422,7 @@
         data-user-id="${escapeHTML(group.user.id)}"
       >
         <span class="saino-story-ring">
-          ${avatarHTML(group.user, "saino-story-card-avatar")}
+          ${preview}
         </span>
         <strong>${escapeHTML(group.user.name)}</strong>
         <small>${timeAgo(latest.createdAt)}</small>
@@ -386,9 +430,15 @@
     `;
   }
 
+
+  
   function renderStoryRow(group) {
     const latest = group.stories[group.stories.length - 1];
     const own = group.user.id === userId();
+
+    const preview =
+      storyPreviewHTML(latest) ||
+      avatarHTML(group.user);
 
     return `
       <article class="saino-story-row">
@@ -399,15 +449,12 @@
           data-user-id="${escapeHTML(group.user.id)}"
         >
           <span
-  class="saino-story-viewer-avatar"
-  data-story-profile="${escapeHTML(group.user.id)}"
-  role="button"
-  tabindex="0"
-  aria-label="Open ${escapeHTML(group.user.name)} profile"
-  style="cursor:pointer"
->
-  ${avatarHTML(group.user)}
-</span>
+            class="saino-story-row-avatar"
+            data-story-profile="${escapeHTML(group.user.id)}"
+            style="cursor:pointer"
+          >
+            ${preview}
+          </span>
           <span class="saino-story-row-info">
             <strong>${own ? T.myStory() : escapeHTML(group.user.name)}</strong>
             <small>${timeAgo(latest.createdAt)} · ${remainingTime(latest)}</small>
