@@ -29,8 +29,6 @@
   const SIGNED_URL_SECONDS = 300;
   const SIGNED_URL_REFRESH_MARGIN = 15000;
 
-  const COMMENT_COUNT_PAGE_SIZE = 1000;
-
   const ALLOWED_VISIBILITY = [
     "public",
     "friends",
@@ -53,7 +51,8 @@
     "author_name",
     "visibility",
     "created_at",
-    "updated_at"
+    "updated_at",
+    "post_comments(count)"
   ].join(",");
 
   const SIGNED_URL_CACHE = new Map();
@@ -251,19 +250,39 @@
     };
   }
 
-  async function getSignedMediaUrl(path, clientOverride = null) {
-    const mediaPath = String(path || "").trim();
+  /*
+   * BATCH SIGNED MEDIA URL LOOKUP
+   *
+   * Reuses unexpired URLs and signs all expired/missing paths in one
+   * Storage request. This avoids one network request per feed photo.
+   */
+  async function getSignedMediaUrlMap(paths, clientOverride = null) {
+    const uniquePaths = [
+      ...new Set(
+        (paths || [])
+          .map(path => String(path || "").trim())
+          .filter(Boolean)
+      )
+    ];
 
-    if (!mediaPath) return "";
+    const urlMap = new Map();
+    const pathsToSign = [];
+    const now = Date.now();
 
-    const cached = SIGNED_URL_CACHE.get(mediaPath);
+    uniquePaths.forEach(path => {
+      const cached = SIGNED_URL_CACHE.get(path);
 
-    if (
-      cached &&
-      cached.expiresAt > Date.now() + SIGNED_URL_REFRESH_MARGIN
-    ) {
-      return cached.url;
-    }
+      if (
+        cached &&
+        cached.expiresAt > now + SIGNED_URL_REFRESH_MARGIN
+      ) {
+        urlMap.set(path, cached.url);
+      } else {
+        pathsToSign.push(path);
+      }
+    });
+
+    if (!pathsToSign.length) return urlMap;
 
     let client = clientOverride;
 
@@ -272,23 +291,49 @@
       client = context.client;
     }
 
-    const { data, error } = await client
-      .storage
-      .from(BUCKET)
-      .createSignedUrl(mediaPath, SIGNED_URL_SECONDS);
+    try {
+      const { data, error } = await client
+        .storage
+        .from(BUCKET)
+        .createSignedUrls(pathsToSign, SIGNED_URL_SECONDS);
 
-    if (error) throw error;
+      if (error) throw error;
 
-    const url = data?.signedUrl || "";
+      const expiresAt = Date.now() + SIGNED_URL_SECONDS * 1000;
 
-    if (url) {
-      SIGNED_URL_CACHE.set(mediaPath, {
-        url,
-        expiresAt: Date.now() + SIGNED_URL_SECONDS * 1000
+      (Array.isArray(data) ? data : []).forEach(item => {
+        const path = String(item?.path || "").trim();
+        const url = String(item?.signedUrl || "").trim();
+
+        if (!path || !url || item?.error) return;
+
+        SIGNED_URL_CACHE.set(path, {
+          url,
+          expiresAt
+        });
+
+        urlMap.set(path, url);
       });
+
+    } catch (error) {
+      // A Storage signing problem must not prevent text-only posts loading.
+      console.warn("Batch post media signing failed:", error);
     }
 
-    return url;
+    return urlMap;
+  }
+
+  async function getSignedMediaUrl(path, clientOverride = null) {
+    const mediaPath = String(path || "").trim();
+
+    if (!mediaPath) return "";
+
+    const urlMap = await getSignedMediaUrlMap(
+      [mediaPath],
+      clientOverride
+    );
+
+    return urlMap.get(mediaPath) || "";
   }
 
   /* AUTHOR AVATAR LOOKUP */
@@ -335,22 +380,34 @@
 
   /* NORMALIZE SINGLE POST */
 
+  function readEmbeddedCommentCount(row) {
+    const relation = row?.post_comments;
+    const stats = Array.isArray(relation)
+      ? relation[0]
+      : relation;
+
+    return Math.max(0, Number(stats?.count) || 0);
+  }
+
   async function normalizePost(
     row,
     client,
     avatarMap = null,
-    commentCount = 0
+    commentCount = null,
+    mediaUrlMap = null
   ) {
     if (!row) return null;
 
+    const mediaPath = String(row.media_path || "").trim();
     let mediaUrl = "";
 
-    if (row.media_path) {
+    if (mediaPath) {
       try {
-        mediaUrl = await getSignedMediaUrl(
-          row.media_path,
-          client
-        );
+        if (mediaUrlMap instanceof Map) {
+          mediaUrl = mediaUrlMap.get(mediaPath) || "";
+        } else {
+          mediaUrl = await getSignedMediaUrl(mediaPath, client);
+        }
       } catch (error) {
         console.warn(
           "Post media URL could not be created:",
@@ -370,6 +427,11 @@
     // Historical post snapshots must never override current photo privacy.
     const authorAvatar = currentAvatar || "";
 
+    const finalCommentCount = commentCount === null ||
+      commentCount === undefined
+      ? readEmbeddedCommentCount(row)
+      : Number(commentCount) || 0;
+
     return {
       id: row.id,
 
@@ -380,7 +442,7 @@
 
       text: row.content || "",
 
-      mediaPath: row.media_path || "",
+      mediaPath,
       mediaType: row.media_mime_type || "",
       mediaUrl,
 
@@ -395,111 +457,45 @@
       liked: false,
       comments: [],
 
-      commentCount: Math.max(
-        0,
-        Number(commentCount) || 0
-      ),
+      commentCount: Math.max(0, finalCommentCount),
 
       reactionCounts: {}
     };
   }
 
   /*
-   * LOAD COMMENT COUNTS IN BATCH
+   * NORMALIZE FEED ROWS
+   *
+   * post_comments(count) is returned as part of the posts query through
+   * the verified post_comments_post_id_fkey relationship. This avoids
+   * downloading every comment row and paging through the entire table.
+   *
+   * Author avatars and private media URLs are resolved in parallel.
    */
-
-  async function getCommentCountMap(rows, client) {
-    const postIds = [
-      ...new Set(
-        (rows || [])
-          .map(row => String(row?.id || "").trim())
-          .filter(Boolean)
-      )
-    ];
-
-    const countMap = new Map(
-      postIds.map(id => [id, 0])
-    );
-
-    if (!postIds.length) return countMap;
-
-    if (!client) {
-      throw new Error(
-        "Comment count लोड गर्न Supabase Client उपलब्ध छैन।"
-      );
-    }
-
-    let offset = 0;
-
-    try {
-      while (true) {
-        const { data, error } = await client
-          .from("post_comments")
-          .select("post_id")
-          .in("post_id", postIds)
-          .range(
-            offset,
-            offset + COMMENT_COUNT_PAGE_SIZE - 1
-          );
-
-        if (error) throw error;
-
-        const page = Array.isArray(data) ? data : [];
-
-        page.forEach(row => {
-          const id = String(row?.post_id || "");
-
-          if (countMap.has(id)) {
-            countMap.set(
-              id,
-              countMap.get(id) + 1
-            );
-          }
-        });
-
-        if (page.length < COMMENT_COUNT_PAGE_SIZE) {
-          break;
-        }
-
-        offset += COMMENT_COUNT_PAGE_SIZE;
-      }
-
-    } catch (error) {
-      console.error(
-        "Post comment counts could not be loaded:",
-        error
-      );
-
-      throw new Error(
-        "Comment count Database बाट लोड गर्न सकिएन: " +
-        getErrorMessage(error)
-      );
-    }
-
-    return countMap;
-  }
-
-  /* NORMALIZE FEED ROWS */
-
   async function normalizeRows(rows, client) {
     const sourceRows = Array.isArray(rows) ? rows : [];
 
-    const [avatarMap, commentCountMap] = await Promise.all([
+    if (!sourceRows.length) return [];
+
+    const mediaPaths = sourceRows
+      .map(row => String(row?.media_path || "").trim())
+      .filter(Boolean);
+
+    const [avatarMap, mediaUrlMap] = await Promise.all([
       getAuthorAvatarMap(sourceRows, client),
-      getCommentCountMap(sourceRows, client)
+      getSignedMediaUrlMap(mediaPaths, client)
     ]);
 
     return Promise.all(
-      sourceRows.map(row => {
-        const id = String(row?.id || "");
-
-        return normalizePost(
+      sourceRows.map(row =>
+        normalizePost(
           row,
           client,
           avatarMap,
-          commentCountMap.get(id) || 0
-        );
-      })
+          null,
+          mediaUrlMap
+        )
+      )
     );
   }
 
