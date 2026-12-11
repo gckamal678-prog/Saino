@@ -1,0 +1,668 @@
+
+/* =========================================================
+   SAINO — NEPALI DESIGN SYSTEM
+   Nepal Flag • Dhaka • Himalaya • Nature • Culture
+   Shared visual foundation for the entire application
+========================================================= */
+
+/* Nepali and English typography */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap");
+
+/* =========================================================
+   01. BRAND FOUNDATION
+========================================================= */
+
+:root {
+  color-scheme: light;
+
+  /* Nepal national flag identity */
+  --saino-primary: #DC143C;
+  --saino-primary-dark: #B81032;
+  --saino-primary-soft: #FCE8ED;
+
+  --saino-blue: #003893;
+  --saino-blue-dark: #00265F;
+  --saino-blue-soft: #E8EFFB;
+
+  /* Nepal-inspired supporting colors */
+  --saino-himalaya: #7896B5;
+  --saino-forest: #52785D;
+  --saino-forest-soft: #EAF1E9;
+  --saino-gold: #C49A45;
+  --saino-earth: #94745B;
+
+  /* Light surfaces */
+  --saino-bg: #F6F7FA;
+  --saino-surface: #FFFFFF;
+  --saino-surface-muted: #F0F2F6;
+  --saino-surface-raised: #FFFFFF;
+
+  /* Text */
+  --saino-text: #202633;
+  --saino-text-muted: #737C8B;
+  --saino-text-inverse: #FFFFFF;
+
+  /* Borders and states */
+  --saino-border: #E3E6EC;
+  --saino-danger: #C62838;
+  --saino-success: #52785D;
+  --saino-warning: #B47B22;
+
+  /* Chat */
+  --saino-message-out: #F9E4E9;
+  --saino-message-in: #FFFFFF;
+  --saino-chat-font-size: 15px;
+
+  /* Typography */
+  --saino-font-nepali:
+    "Noto Sans Devanagari",
+    "Noto Sans",
+    sans-serif;
+
+  --saino-font-english:
+    "Inter",
+    "Noto Sans Devanagari",
+    sans-serif;
+
+  /* Layout */
+  --saino-sidebar-width: 390px;
+  --saino-header-height: 64px;
+
+  /* Radius */
+  --saino-radius-xs: 6px;
+  --saino-radius-sm: 9px;
+  --saino-radius-md: 12px;
+  --saino-radius-lg: 16px;
+  --saino-radius-xl: 22px;
+  --saino-radius-full: 999px;
+
+  /* Spacing */
+  --saino-space-1: 4px;
+  --saino-space-2: 8px;
+  --saino-space-3: 12px;
+  --saino-space-4: 16px;
+  --saino-space-5: 20px;
+  --saino-space-6: 24px;
+  --saino-space-8: 32px;
+
+  /* Shadows */
+  --saino-shadow-sm:
+    0 1px 4px rgba(20, 35, 60, .05);
+
+  --saino-shadow:
+    0 4px 16px rgba(20, 35, 60, .07);
+
+  --saino-shadow-lg:
+    0 16px 45px rgba(15, 30, 55, .14);
+
+  /* Motion */
+  --saino-transition:
+    .18s ease;
+
+  font-family: var(--saino-font-english);
+}
+
+/* =========================================================
+   02. DARK THEME
+========================================================= */
+
+html[data-theme="dark"],
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --saino-primary: #F04460;
+  --saino-primary-dark: #DC143C;
+  --saino-primary-soft: rgba(240, 68, 96, .15);
+
+  --saino-blue: #5B91E8;
+  --saino-blue-dark: #3674D4;
+  --saino-blue-soft: rgba(70, 125, 210, .16);
+
+  --saino-himalaya: #8BAFD2;
+  --saino-forest: #8BAF8D;
+  --saino-forest-soft: rgba(105, 155, 110, .13);
+  --saino-gold: #D5B36A;
+
+  --saino-bg: #111923;
+  --saino-surface: #192431;
+  --saino-surface-muted: #222F3D;
+  --saino-surface-raised: #263443;
+
+  --saino-text: #F1F3F7;
+  --saino-text-muted: #A5AFBD;
+  --saino-text-inverse: #FFFFFF;
+
+  --saino-border: #344252;
+
+  --saino-danger: #FF6879;
+  --saino-success: #8BAF8D;
+  --saino-warning: #E1B65F;
+
+  --saino-message-out: #49303A;
+  --saino-message-in: #263443;
+
+  --saino-shadow-sm:
+    0 1px 4px rgba(0, 0, 0, .15);
+
+  --saino-shadow:
+    0 4px 16px rgba(0, 0, 0, .20);
+
+  --saino-shadow-lg:
+    0 16px 45px rgba(0, 0, 0, .32);
+}
+
+/* Explicit light theme */
+html[data-theme="light"],
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* =========================================================
+   03. GLOBAL FOUNDATION
+========================================================= */
+
+html {
+  font-family: var(--saino-font-english);
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--saino-bg);
+  color: var(--saino-text);
+  font-family: var(--saino-font-english);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:lang(ne),
+[lang="ne"] {
+  font-family: var(--saino-font-nepali);
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--saino-primary-soft);
+  color: var(--saino-text);
+}
+
+/* =========================================================
+   04. COMMON SURFACES
+========================================================= */
+
+.saino-sidebar,
+.saino-sidebar-header,
+.saino-conversation-header,
+.saino-composer,
+.saino-settings-dialog,
+.saino-profile-dialog,
+.saino-dialog,
+.saino-friend-card,
+.saino-feed-composer,
+.saino-feed-post {
+  border-color: var(--saino-border);
+  background-color: var(--saino-surface);
+  color: var(--saino-text);
+}
+
+.saino-chat-list,
+.saino-feed-panel,
+.saino-friends-page {
+  background-color: var(--saino-bg);
+  color: var(--saino-text);
+}
+
+.saino-chat-item:hover,
+.saino-friend-menu-item:hover {
+  background-color: var(--saino-surface-muted);
+}
+
+/* =========================================================
+   05. BUTTON SYSTEM
+========================================================= */
+
+.saino-button,
+.saino-settings-primary,
+.saino-friend-action.primary,
+.saino-dialog-confirm,
+.saino-welcome-start {
+  border: 1px solid var(--saino-primary);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-primary);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-weight: 700;
+  transition:
+    background var(--saino-transition),
+    border-color var(--saino-transition),
+    transform var(--saino-transition),
+    box-shadow var(--saino-transition);
+}
+
+.saino-button:hover,
+.saino-settings-primary:hover:not(:disabled),
+.saino-friend-action.primary:hover,
+.saino-dialog-confirm:hover,
+.saino-welcome-start:hover {
+  border-color: var(--saino-primary-dark);
+  background: var(--saino-primary-dark);
+}
+
+.saino-button:active,
+.saino-settings-primary:active,
+.saino-friend-action:active {
+  transform: scale(.98);
+}
+
+.saino-button-secondary,
+.saino-dialog-cancel {
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+}
+
+.saino-button-secondary:hover,
+.saino-dialog-cancel:hover {
+  background: var(--saino-blue-soft);
+  color: var(--saino-blue);
+}
+
+/* Icon buttons */
+.saino-icon-button {
+  border-radius: var(--saino-radius-md);
+  color: var(--saino-text-muted);
+  transition: var(--saino-transition);
+}
+
+.saino-icon-button:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+/* =========================================================
+   06. CARDS
+========================================================= */
+
+.saino-feed-composer,
+.saino-feed-post,
+.saino-friend-card {
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-lg);
+  background: var(--saino-surface);
+  box-shadow: var(--saino-shadow-sm);
+}
+
+.saino-settings-row {
+  border-color: var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface-muted);
+}
+
+.saino-profile-dialog,
+.saino-settings-dialog {
+  border-radius: var(--saino-radius-xl);
+  box-shadow: var(--saino-shadow-lg);
+}
+
+/* =========================================================
+   07. INPUTS
+========================================================= */
+
+input,
+textarea,
+select {
+  accent-color: var(--saino-primary);
+}
+
+.saino-search input,
+.saino-friends-search input,
+.saino-feed-composer textarea,
+.saino-settings-field select,
+.saino-settings-field input,
+.saino-dialog-input,
+.saino-dialog-select {
+  border-color: var(--saino-border);
+  background-color: var(--saino-surface-muted);
+  color: var(--saino-text);
+}
+
+.saino-search input:focus,
+.saino-friends-search input:focus,
+.saino-feed-composer textarea:focus,
+.saino-settings-field select:focus,
+.saino-settings-field input:focus,
+.saino-dialog-input:focus,
+.saino-dialog-select:focus {
+  border-color: var(--saino-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--saino-text-muted);
+  opacity: .8;
+}
+
+/* =========================================================
+   08. POPUPS AND DIALOGS
+========================================================= */
+
+.saino-dialog {
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-xl);
+  background: var(--saino-surface);
+  color: var(--saino-text);
+  box-shadow: var(--saino-shadow-lg);
+}
+
+.saino-dialog::backdrop {
+  background: rgba(5, 15, 30, .62);
+  backdrop-filter: blur(5px);
+}
+
+.saino-dialog-box {
+  padding: 24px;
+}
+
+.saino-dialog-title {
+  color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
+}
+
+.saino-dialog-message {
+  color: var(--saino-text-muted);
+  line-height: 1.7;
+}
+
+.saino-dialog-actions {
+  gap: var(--saino-space-2);
+}
+
+.saino-friend-more-menu {
+  border-color: var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface);
+  box-shadow: var(--saino-shadow-lg);
+}
+
+.saino-friend-menu-item {
+  color: var(--saino-text);
+}
+
+.saino-friend-menu-item:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+/* =========================================================
+   09. NAVIGATION COLOR FOUNDATION
+   Layout remains controlled by navigation.css.
+========================================================= */
+
+.saino-nav-item {
+  color: var(--saino-text-muted);
+  transition:
+    color var(--saino-transition),
+    background var(--saino-transition);
+}
+
+.saino-nav-item.active {
+  color: var(--saino-primary);
+  background: var(--saino-primary-soft);
+}
+
+.saino-nav-item.active::before {
+  background: var(--saino-primary);
+}
+
+/* =========================================================
+   10. NEPALI IDENTITY — DHAAKA PATTERN
+   Reusable decorative utility.
+========================================================= */
+
+.saino-nepali-pattern {
+  background-color: var(--saino-surface);
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0,
+      transparent 9px,
+      rgba(220, 20, 60, .055) 9px,
+      rgba(220, 20, 60, .055) 10px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0,
+      transparent 9px,
+      rgba(0, 56, 147, .045) 9px,
+      rgba(0, 56, 147, .045) 10px
+    );
+}
+
+.saino-nepali-border {
+  border: 1px solid var(--saino-border);
+  border-image: none;
+  box-shadow:
+    inset 0 2px 0 rgba(220, 20, 60, .10),
+    inset 0 -2px 0 rgba(0, 56, 147, .08);
+}
+
+/* =========================================================
+   11. HIMALAYAN IDENTITY
+   Use on selected welcome and empty-state surfaces.
+========================================================= */
+
+.saino-himalaya-accent {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.saino-himalaya-accent::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 90px;
+  opacity: .10;
+  background:
+    linear-gradient(
+      135deg,
+      transparent 48%,
+      var(--saino-blue) 49%,
+      var(--saino-blue) 51%,
+      transparent 52%
+    ),
+    linear-gradient(
+      45deg,
+      transparent 48%,
+      var(--saino-primary) 49%,
+      var(--saino-primary) 51%,
+      transparent 52%
+    );
+  background-size: 90px 70px;
+  background-position: center bottom;
+  pointer-events: none;
+}
+
+/* Nepal-inspired nature accent */
+.saino-nature-accent {
+  border-color: rgba(82, 120, 93, .22);
+  background:
+    linear-gradient(
+      145deg,
+      var(--saino-surface),
+      var(--saino-forest-soft)
+    );
+}
+
+/* =========================================================
+   12. WELCOME SCREEN
+========================================================= */
+
+.saino-welcome-overlay {
+  background-color: var(--saino-blue-dark);
+}
+
+.saino-welcome-underline {
+  background: var(--saino-primary);
+}
+
+.saino-welcome-start {
+  background: var(--saino-primary);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, .20);
+}
+
+.saino-welcome-skip {
+  color: var(--saino-blue-dark);
+}
+
+/* =========================================================
+   13. CHAT
+========================================================= */
+
+.saino-conversation,
+.saino-messages {
+  background-color: var(--saino-bg);
+}
+
+.saino-message {
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-message-in);
+  color: var(--saino-text);
+  box-shadow: var(--saino-shadow-sm);
+}
+
+.saino-message-row.outgoing .saino-message {
+  border-color: rgba(220, 20, 60, .12);
+  background: var(--saino-message-out);
+  color: var(--saino-text);
+}
+
+.saino-message-row.incoming .saino-message {
+  background: var(--saino-message-in);
+  color: var(--saino-text);
+}
+
+/* =========================================================
+   14. PROFILE AND SETTINGS
+========================================================= */
+
+.saino-profile-header,
+.saino-settings-header {
+  border-bottom-color: var(--saino-border);
+  background: var(--saino-surface);
+}
+
+.saino-profile-tabs button.active,
+.saino-settings-tabs button.active {
+  border-color: var(--saino-primary);
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+.saino-profile-eyebrow,
+.saino-settings-eyebrow {
+  color: var(--saino-primary);
+}
+
+.saino-profile-close:hover,
+.saino-settings-close:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+/* =========================================================
+   15. FRIENDS AND FEED
+========================================================= */
+
+.saino-friends-nav button.active {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+.saino-friends-count,
+.saino-unread-count {
+  background: var(--saino-primary);
+  color: #FFFFFF;
+}
+
+.saino-feed-file-label {
+  border-color: var(--saino-border);
+  background: var(--saino-blue-soft);
+  color: var(--saino-blue);
+}
+
+.saino-feed-post-footer {
+  border-top-color: var(--saino-border);
+}
+
+/* =========================================================
+   16. FOCUS AND ACCESSIBILITY
+========================================================= */
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+/* =========================================================
+   17. RESPONSIVE FOUNDATION
+========================================================= */
+
+@media (max-width: 640px) {
+  :root {
+    --saino-header-height: 62px;
+  }
+
+  .saino-feed-composer,
+  .saino-feed-post {
+    border-radius: var(--saino-radius-md);
+    box-shadow: var(--saino-shadow-sm);
+  }
+
+  .saino-dialog-box {
+    padding: 21px;
+  }
+}
+
+/* =========================================================
+   18. REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms;
+    animation-iteration-count: 1;
+    transition-duration: .01ms;
+  }
+}
