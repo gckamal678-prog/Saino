@@ -1,4 +1,3 @@
-
 "use strict";
 
 /* =========================================================
@@ -24,15 +23,6 @@
     global.KSKLanguage?.getLanguage?.() === "en";
 
   const tr = (en, ne) => english() ? en : ne;
-
-  const esc = value =>
-    String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    })[char]);
 
   function root() {
     return document.getElementById(ROOT_ID);
@@ -76,12 +66,6 @@
     node.textContent = String(message || "");
     node.dataset.type = type;
     node.hidden = false;
-  }
-
-  function removeOldAccountDeleteSection() {
-    root()?.querySelector(
-      "#saino-account-delete-section"
-    )?.remove();
   }
 
   function renderDeletePanel() {
@@ -316,9 +300,6 @@
     const settings = root();
 
     if (!settings || settings.hidden) return;
-
-    // पुरानो तत्काल खाता मेटाउने UI हटाउने।
-    removeOldAccountDeleteSection();
 
     if (activeTab() === "security") {
       renderDeletePanel();
