@@ -1,4 +1,3 @@
-
 /* =========================================================
    SAINO — STORY VIEWER MODULE
    Viewer • Navigation • Caption Edit • Delete • Viewers
@@ -222,7 +221,6 @@
         try {
           const result = await api().recordView(story.id);
 
-          // Database बाट सफलता पुष्टि भएपछि मात्र Viewed बनाउने।
           context.resultData(result);
           context.markViewed(story.id);
 
@@ -343,10 +341,21 @@
 
       try {
         const result = await api().deleteStory(storyId);
-        context.resultData(result);
+        const data = context.resultData(result);
 
         closeViewer();
-        notify(T.deleted(), "success");
+
+        if (data?.mediaDeleted === false) {
+          notify(
+            result.message || tr(
+              "स्टोरी मेटियो, तर Media सफा गर्न बाँकी छ।",
+              "Story deleted, but media cleanup is still pending."
+            ),
+            "warning"
+          );
+        } else {
+          notify(T.deleted(), "success");
+        }
 
         await context.loadStories();
       } catch (error) {
