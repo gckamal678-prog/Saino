@@ -432,118 +432,198 @@
 
   /* CONVERSATION PANEL */
 
-  function renderConversationPanel(conversation) {
-    const name = conversation?.name ||
-      t("conversation", "Conversation", "कुराकानी");
+  
+function renderConversationPanel(conversation) {
+  const name = conversation?.name ||
+    t("conversation", "Conversation", "कुराकानी");
 
-    const avatar =
-      conversation?.avatar ||
-      conversation?.avatarUrl ||
-      "";
+  const avatar =
+    conversation?.avatar ||
+    conversation?.avatarUrl ||
+    "";
 
-    const initial =
-      Array.from(String(name).trim())[0] || "S";
+  const initial =
+    Array.from(String(name).trim())[0] || "S";
 
-    const safeAvatar = safeImageURL(avatar);
+  const safeAvatar = safeImageURL(avatar);
 
-    const avatarMarkup = safeAvatar
-      ? `<img src="${escapeHTML(safeAvatar)}" alt="" referrerpolicy="no-referrer">`
-      : escapeHTML(initial);
+  const avatarMarkup = safeAvatar
+    ? `<img src="${escapeHTML(safeAvatar)}" alt="" referrerpolicy="no-referrer">`
+    : escapeHTML(initial);
 
-    const timerSeconds = Number(
-      conversation?.disappearingMessagesSeconds || 0
-    );
+  const timerSeconds = Number(
+    conversation?.disappearingMessagesSeconds || 0
+  );
 
-    const timerLabel = timerSeconds === 86400
-      ? "24h"
-      : timerSeconds === 604800
-        ? "7d"
-        : timerSeconds === 7776000
-          ? "90d"
-          : "Off";
+  const timerLabel = timerSeconds === 86400
+    ? "24 hours"
+    : timerSeconds === 604800
+      ? "7 days"
+      : timerSeconds === 7776000
+        ? "90 days"
+        : "Off";
 
-    const timerTitle = isEnglish()
-      ? `Disappearing messages: ${timerLabel}`
-      : `हराउने सन्देश: ${timerLabel}`;
+  return `
+    <section class="saino-conversation" aria-label="${escapeHTML(name)}">
 
-    return `
-      <section class="saino-conversation" aria-label="${escapeHTML(name)}">
+      <header class="saino-conversation-header">
+        <div class="saino-contact">
 
-        <header class="saino-conversation-header">
-          <div class="saino-contact">
+          <button
+            class="saino-icon-button saino-back-button"
+            type="button"
+            data-action="back-to-chats"
+            aria-label="${escapeHTML(t("back", "Back", "पछाडि"))}"
+          >‹</button>
 
-            <button
-              class="saino-icon-button saino-back-button"
-              type="button"
-              data-action="back-to-chats"
-              aria-label="${escapeHTML(t("back", "Back", "पछाडि"))}"
-            >‹</button>
+          <div class="saino-avatar">${avatarMarkup}</div>
 
-            <div class="saino-avatar">${avatarMarkup}</div>
-
-            <div class="saino-contact-info">
-              <div class="saino-contact-name">
-                ${escapeHTML(name)}
-              </div>
-              <div class="saino-contact-status">
-                ${escapeHTML(t("messages", "Messages", "सन्देशहरू"))}
-              </div>
+          <div class="saino-contact-info">
+            <div class="saino-contact-name">
+              ${escapeHTML(name)}
             </div>
-          </div>
-
-          <div class="saino-conversation-actions">
-            <button
-              class="saino-icon-button saino-timer-button"
-              type="button"
-              data-action="disappearing-timer"
-              aria-label="${escapeHTML(timerTitle)}"
-              title="${escapeHTML(timerTitle)}"
-            >⏱</button>
-          </div>
-        </header>
-
-        <div
-          class="saino-messages"
-          data-saino-messages="${escapeHTML(conversation?.id || "")}"
-          aria-live="polite"
-          aria-label="${escapeHTML(t("messages", "Messages", "सन्देशहरू"))}"
-        >
-          <div class="saino-empty-state">
-            <p>${escapeHTML(t("loading", "Loading…", "लोड हुँदैछ…"))}</p>
+            <div class="saino-contact-status">
+              ${escapeHTML(t("messages", "Messages", "सन्देशहरू"))}
+            </div>
           </div>
         </div>
 
-        <form class="saino-composer" data-saino-message-form>
-          <div class="saino-composer-field">
-            <textarea
-              name="message"
-              rows="1"
-              maxlength="5000"
-              placeholder="${escapeHTML(t(
-                "messagePlaceholder",
-                "Type a message",
-                "सन्देश लेख्नुहोस्"
-              ))}"
-              aria-label="${escapeHTML(t(
-                "messagePlaceholder",
-                "Type a message",
-                "सन्देश लेख्नुहोस्"
-              ))}"
-              required
-            ></textarea>
+        <div class="saino-conversation-actions">
+          <div class="saino-chat-menu-wrap" style="position:relative">
+
+            <button
+              class="saino-icon-button"
+              type="button"
+              data-action="chat-menu-toggle"
+              aria-label="${escapeHTML(t("Chat options", "च्याट विकल्पहरू"))}"
+              aria-haspopup="true"
+              aria-expanded="false"
+              aria-controls="saino-chat-options-menu"
+            >⋮</button>
+
+            <div
+              class="saino-chat-options-menu"
+              id="saino-chat-options-menu"
+              role="menu"
+              hidden
+              style="
+                position:absolute;
+                top:calc(100% + 8px);
+                right:0;
+                z-index:100;
+                width:min(260px, calc(100vw - 40px));
+                padding:7px;
+                border:1px solid var(--saino-border);
+                border-radius:13px;
+                background:var(--saino-surface);
+                color:var(--saino-text);
+                box-shadow:0 8px 28px rgba(0,0,0,.18);
+              "
+            >
+
+              <button
+                type="button"
+                role="menuitem"
+                data-saino-search-toggle
+                aria-expanded="false"
+                style="
+                  display:flex;
+                  align-items:center;
+                  gap:12px;
+                  width:100%;
+                  min-height:46px;
+                  padding:10px 12px;
+                  border:0;
+                  border-radius:9px;
+                  background:transparent;
+                  color:inherit;
+                  text-align:left;
+                  cursor:pointer;
+                "
+              >
+                <span aria-hidden="true">⌕</span>
+                ${escapeHTML(t("Search messages", "सन्देश खोज्नुहोस्"))}
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                data-action="disappearing-timer"
+                data-current-timer="${timerSeconds}"
+                style="
+                  display:flex;
+                  align-items:center;
+                  justify-content:space-between;
+                  gap:12px;
+                  width:100%;
+                  min-height:46px;
+                  padding:10px 12px;
+                  border:0;
+                  border-radius:9px;
+                  background:transparent;
+                  color:inherit;
+                  text-align:left;
+                  cursor:pointer;
+                "
+              >
+                <span style="display:flex;align-items:center;gap:12px">
+                  <span aria-hidden="true">⏱</span>
+                  ${escapeHTML(t("Disappearing messages", "हराउने सन्देश"))}
+                </span>
+                <span
+                  data-timer-label
+                  style="color:var(--saino-text-muted);font-size:12px"
+                >${escapeHTML(timerLabel)}</span>
+              </button>
+
+            </div>
           </div>
+        </div>
+      </header>
 
-          <button
-            class="saino-send-button"
-            type="submit"
-            aria-label="${escapeHTML(t("send", "Send", "पठाउनुहोस्"))}"
-            title="${escapeHTML(t("send", "Send", "पठाउनुहोस्"))}"
-          >➤</button>
-        </form>
+      <div
+        class="saino-messages"
+        data-saino-messages="${escapeHTML(conversation?.id || "")}"
+        aria-live="polite"
+        aria-label="${escapeHTML(t("messages", "Messages", "सन्देशहरू"))}"
+      >
+        <div class="saino-empty-state">
+          <p>${escapeHTML(t("loading", "Loading…", "लोड हुँदैछ…"))}</p>
+        </div>
+      </div>
 
-      </section>
-    `;
-  }
+      <form class="saino-composer" data-saino-message-form>
+        <div class="saino-composer-field">
+          <textarea
+            name="message"
+            rows="1"
+            maxlength="5000"
+            placeholder="${escapeHTML(t(
+              "messagePlaceholder",
+              "Type a message",
+              "सन्देश लेख्नुहोस्"
+            ))}"
+            aria-label="${escapeHTML(t(
+              "messagePlaceholder",
+              "Type a message",
+              "सन्देश लेख्नुहोस्"
+            ))}"
+            required
+          ></textarea>
+        </div>
+
+        <button
+          class="saino-send-button"
+          type="submit"
+          aria-label="${escapeHTML(t("send", "Send", "पठाउनुहोस्"))}"
+          title="${escapeHTML(t("send", "Send", "पठाउनुहोस्"))}"
+        >➤</button>
+      </form>
+
+    </section>
+  `;
+}
+
 
   async function handleDisappearingTimerClick(event) {
     const button = event.target.closest(
