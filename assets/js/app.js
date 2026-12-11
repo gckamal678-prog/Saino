@@ -623,6 +623,7 @@
     `;
   }
 
+  
   async function handleDisappearingTimerClick(event) {
     const button = event.target.closest(
       '[data-action="disappearing-timer"]'
@@ -649,19 +650,7 @@
       return;
     }
 
-    const currentSeconds = Number(
-      activeConversation.disappearingMessagesSeconds || 0
-    );
-
-    const currentDays = currentSeconds === 86400
-      ? "1"
-      : currentSeconds === 604800
-        ? "7"
-        : currentSeconds === 7776000
-          ? "90"
-          : "0";
-
-    if (typeof global.SainoDialog?.prompt !== "function") {
+    if (typeof global.SainoDialog?.select !== "function") {
       showToast(
         isEnglish()
           ? "Dialog service is not available."
@@ -671,46 +660,71 @@
       return;
     }
 
-    const answer = await global.SainoDialog.prompt(
-      isEnglish()
-        ? "Choose a duration: 0 = Off, 1 = 24 hours, 7 = 7 days, 90 = 90 days."
-        : "समय छान्नुहोस्: ० = बन्द, १ = २४ घण्टा, ७ = ७ दिन, ९० = ९० दिन।",
+    const conversationId = String(activeConversation.id);
+    const currentSeconds = Number(
+      activeConversation.disappearingMessagesSeconds || 0
+    );
+
+    const currentValue = ({
+      86400: "1",
+      604800: "7",
+      7776000: "90"
+    })[currentSeconds] || "0";
+
+    const english = isEnglish();
+
+    const answer = await global.SainoDialog.select(
+      english
+        ? "Choose when messages in this conversation should disappear."
+        : "यस कुराकानीका सन्देश कति समयपछि हराउने भनेर छान्नुहोस्।",
       {
-        title: isEnglish()
+        title: english
           ? "Disappearing messages"
           : "हराउने सन्देश",
-        defaultValue: currentDays,
-        placeholder: "0 / 1 / 7 / 90",
-        confirmText: isEnglish() ? "Save" : "सेभ गर्नुहोस्",
-        cancelText: isEnglish() ? "Cancel" : "रद्द गर्नुहोस्"
+        selectedValue: currentValue,
+        confirmText: english ? "Save" : "सेभ गर्नुहोस्",
+        cancelText: english ? "Cancel" : "रद्द गर्नुहोस्",
+        options: [
+          {
+            value: "0",
+            label: english ? "Off" : "बन्द"
+          },
+          {
+            value: "1",
+            label: english ? "24 hours" : "२४ घण्टा"
+          },
+          {
+            value: "7",
+            label: english ? "7 days" : "७ दिन"
+          },
+          {
+            value: "90",
+            label: english ? "90 days" : "९० दिन"
+          }
+        ]
       }
     );
 
     if (answer === null || answer === undefined) return;
 
-    const days = Number(String(answer).trim());
-
     const durations = {
-      0: 0,
-      1: 86400,
-      7: 604800,
-      90: 7776000
+      "0": 0,
+      "1": 86400,
+      "7": 604800,
+      "90": 7776000
     };
 
-    if (
-      !Object.prototype.hasOwnProperty.call(durations, days)
-    ) {
+    if (!Object.prototype.hasOwnProperty.call(durations, answer)) {
       showToast(
-        isEnglish()
-          ? "Choose only 0, 1, 7, or 90."
-          : "०, १, ७ वा ९० मध्ये एउटा मात्र छान्नुहोस्।",
+        english
+          ? "Invalid timer selection."
+          : "गलत समय चयन भयो।",
         "error"
       );
       return;
     }
 
-    const seconds = durations[days];
-    const conversationId = String(activeConversation.id);
+    const seconds = durations[answer];
 
     button.disabled = true;
 
@@ -721,7 +735,7 @@
         typeof service?.setConversationDisappearingTimer !== "function"
       ) {
         throw new Error(
-          isEnglish()
+          english
             ? "Message timer service is not available."
             : "Message Timer सेवा उपलब्ध छैन।"
         );
@@ -737,7 +751,7 @@
         throw new Error(
           response?.message ||
           (
-            isEnglish()
+            english
               ? "Could not update message timer."
               : "Message Timer परिवर्तन हुन सकेन।"
           )
@@ -756,14 +770,15 @@
       };
 
       const label = seconds === 86400
-        ? "24 hours"
+        ? (english ? "24 hours" : "२४ घण्टा")
         : seconds === 604800
-          ? "7 days"
+          ? (english ? "7 days" : "७ दिन")
           : seconds === 7776000
-            ? "90 days"
-            : "Off";
+            ? (english ? "90 days" : "९० दिन")
+            : (english ? "Off" : "बन्द");
 
       const labelElement = button.querySelector("[data-timer-label]");
+
       if (labelElement) {
         labelElement.textContent = label;
       }
@@ -771,7 +786,7 @@
       button.dataset.currentTimer = String(seconds);
 
       showToast(
-        isEnglish()
+        english
           ? `Message timer updated: ${label}`
           : `Message Timer परिवर्तन भयो: ${label}`,
         "success"
@@ -783,7 +798,7 @@
       showToast(
         error?.message ||
         (
-          isEnglish()
+          english
             ? "Could not update message timer."
             : "Message Timer परिवर्तन हुन सकेन।"
         ),
@@ -796,6 +811,7 @@
       }
     }
   }
+
 
   /* MESSAGE DISPLAY */
 
