@@ -1,91 +1,100 @@
 
 /* =========================================================
-   SAINO — WHATSAPP STYLE MESSAGE HISTORY
-   UI ONLY — No JavaScript changes
+   SAINO — NEPALI MESSAGE HISTORY DESIGN
+   Older Messages • Crimson • Himalayan Blue
+   UI only — Existing pagination logic preserved
    ========================================================= */
 
-.saino-history-load-button {
+#saino-app .saino-history-load-button {
   display: inline-flex;
-  min-height: 36px;
-  max-width: min(90%, 280px);
+  min-height: 40px;
+  max-width: min(92%, 300px);
   align-self: center;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 8px auto 14px;
-  padding: 8px 17px;
-  border: 1px solid var(--saino-border, #d8dedb);
-  border-radius: 20px;
+  margin: 12px auto 16px;
+  padding: 9px 18px;
+
+  border: 1px solid var(--saino-border, #e2e6ec);
+  border-radius: 999px;
+
   background: var(--saino-surface, #ffffff);
-  color: var(--saino-text, #54656f);
-  font-family: inherit;
+  color: var(--saino-blue, #003893);
+
+  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
   font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-weight: 650;
+  line-height: 1.5;
   text-align: center;
+
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(11, 20, 26, 0.06);
+  box-shadow: var(--saino-shadow-sm, 0 2px 7px rgba(20, 30, 45, 0.06));
+
   transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease,
-    box-shadow 0.18s ease,
-    opacity 0.18s ease,
-    transform 0.18s ease;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease,
+    transform 160ms ease;
+
   -webkit-tap-highlight-color: transparent;
 }
 
-.saino-history-load-button:hover:not(:disabled) {
-  border-color: var(--saino-primary, #00a884);
-  background: rgba(0, 168, 132, 0.07);
-  color: var(--saino-primary, #008f72);
-  box-shadow: 0 2px 7px rgba(0, 168, 132, 0.10);
+#saino-app .saino-history-load-button:hover:not(:disabled) {
+  border-color: var(--saino-primary, #dc143c);
+  background: var(--saino-primary-soft, #fce8ed);
+  color: var(--saino-primary, #dc143c);
+  box-shadow: 0 3px 10px rgba(220, 20, 60, 0.09);
 }
 
-.saino-history-load-button:active:not(:disabled) {
+#saino-app .saino-history-load-button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-.saino-history-load-button:focus-visible {
-  outline: 2px solid var(--saino-primary, #00a884);
+#saino-app .saino-history-load-button:focus-visible {
+  outline: 2px solid var(--saino-primary, #dc143c);
   outline-offset: 3px;
 }
 
-.saino-history-load-button:disabled {
+#saino-app .saino-history-load-button:disabled {
   opacity: 0.55;
   cursor: wait;
   box-shadow: none;
 }
 
-.saino-history-load-button[hidden] {
+#saino-app .saino-history-load-button[hidden] {
   display: none !important;
 }
 
 /* Dark theme */
 
-[data-theme="dark"] .saino-history-load-button,
-.dark .saino-history-load-button {
-  border-color: var(--saino-border, #34434b);
-  background: var(--saino-surface, #202c33);
-  color: var(--saino-text-muted, #aebac1);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+html[data-theme="dark"] #saino-app .saino-history-load-button,
+[data-theme="dark"] #saino-app .saino-history-load-button,
+.dark #saino-app .saino-history-load-button {
+  border-color: var(--saino-border, #344354);
+  background: var(--saino-surface, #192431);
+  color: var(--saino-himalaya, #82b9ef);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.16);
 }
 
-[data-theme="dark"] .saino-history-load-button:hover:not(:disabled),
-.dark .saino-history-load-button:hover:not(:disabled) {
-  border-color: var(--saino-primary, #00a884);
-  background: rgba(0, 168, 132, 0.12);
-  color: #4fd1b0;
+html[data-theme="dark"] #saino-app .saino-history-load-button:hover:not(:disabled),
+[data-theme="dark"] #saino-app .saino-history-load-button:hover:not(:disabled),
+.dark #saino-app .saino-history-load-button:hover:not(:disabled) {
+  border-color: var(--saino-primary, #f04460);
+  background: rgba(240, 68, 96, 0.13);
+  color: var(--saino-primary, #f04460);
 }
 
 /* Mobile */
 
 @media (max-width: 480px) {
-  .saino-history-load-button {
-    min-height: 34px;
-    max-width: 92%;
-    margin: 7px auto 12px;
-    padding: 7px 15px;
+  #saino-app .saino-history-load-button {
+    min-height: 38px;
+    max-width: 94%;
+    margin: 9px auto 13px;
+    padding: 8px 15px;
     font-size: 11px;
   }
 }
@@ -93,7 +102,7 @@
 /* Reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
-  .saino-history-load-button {
+  #saino-app .saino-history-load-button {
     transition: none;
   }
 }
