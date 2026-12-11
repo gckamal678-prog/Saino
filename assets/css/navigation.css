@@ -1,96 +1,110 @@
-
-/* Saino — Primary Navigation */
+/* =========================================================
+   SAINO — NEPALI PRIMARY NAVIGATION
+   Nepal Flag Design System
+========================================================= */
 
 #saino-app {
   position: relative;
 }
 
+/* Main navigation container */
+
 #saino-app > .saino-tabs.saino-navigation-fixed {
-  position: absolute !important;
-  z-index: 1100 !important;
-  left: 0 !important;
-  bottom: 0 !important;
+  position: absolute;
+  z-index: 1100;
+  right: auto;
+  bottom: 0;
+  left: 0;
 
-  display: flex !important;
-  width: var(--saino-sidebar-width, 390px) !important;
-  height: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
-  min-height: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+  display: flex;
+  width: var(--saino-sidebar-width, 390px);
+  height: calc(70px + env(safe-area-inset-bottom, 0px));
+  min-height: calc(70px + env(safe-area-inset-bottom, 0px));
 
-  align-items: stretch !important;
-  justify-content: space-around !important;
-  gap: 2px !important;
+  align-items: stretch;
+  justify-content: space-around;
+  gap: 4px;
 
-  margin: 0 !important;
-  padding: 5px 7px env(safe-area-inset-bottom, 0px) !important;
+  margin: 0;
+  padding: 6px 8px env(safe-area-inset-bottom, 0px);
 
-  border: 0 !important;
-  border-top: 1px solid rgba(134, 150, 160, 0.18) !important;
-  border-radius: 0 !important;
+  border: 0;
+  border-top: 1px solid var(--saino-border);
+  border-radius: 0;
 
-  background: #111b21 !important;
-  box-shadow: 0 -5px 18px rgba(0, 0, 0, 0.12) !important;
+  background: var(--saino-surface);
+  color: var(--saino-text);
 
-  box-sizing: border-box !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
+  box-shadow: 0 -4px 18px rgba(15, 30, 55, 0.07);
+
+  box-sizing: border-box;
+  visibility: visible;
+  pointer-events: auto;
 }
 
-/* Navigation buttons */
+/* Navigation items */
 
 #saino-app .saino-nav-item {
-  position: relative !important;
-  display: flex !important;
+  position: relative;
 
-  min-width: 0 !important;
-  min-height: 56px !important;
+  display: flex;
+  min-width: 0;
+  min-height: 56px;
 
-  flex: 1 1 20% !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
+  flex: 1 1 20%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 
-  gap: 4px !important;
-  margin: 0 !important;
-  padding: 5px 1px !important;
+  gap: 4px;
+  margin: 0;
+  padding: 5px 2px;
 
-  border: 0 !important;
-  border-radius: 12px !important;
+  border: 0;
+  border-radius: var(--saino-radius-md);
 
-  background: transparent !important;
-  color: #aebac1 !important;
+  background: transparent;
+  color: var(--saino-text-muted);
 
-  font-family: inherit !important;
-  font-size: 10px !important;
-  font-weight: 600 !important;
-  line-height: 1.2 !important;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
 
-  white-space: nowrap !important;
-  cursor: pointer !important;
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition:
+    color var(--saino-transition),
+    background var(--saino-transition);
 }
 
+/* Active navigation */
+
 #saino-app .saino-nav-item.active {
-  color: #20c875 !important;
-  background: rgba(32, 200, 117, 0.10) !important;
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
 }
 
 #saino-app .saino-nav-item.active::before {
   content: "";
+
   position: absolute;
   top: 0;
 
-  width: 21px;
+  width: 22px;
   height: 3px;
 
-  border-radius: 5px;
-  background: #20c875;
+  border-radius: var(--saino-radius-full);
+  background: var(--saino-primary);
 }
 
-/* Icons */
+/* Navigation icons */
 
 #saino-app .saino-nav-icon {
   position: relative;
-  display: flex;
 
+  display: flex;
   width: 27px;
   height: 27px;
 
@@ -113,12 +127,15 @@
   stroke-linejoin: round;
 }
 
+/* Navigation labels */
+
 #saino-app .saino-nav-label {
   display: block;
 
   width: 100%;
   overflow: hidden;
 
+  color: inherit;
   text-align: center;
   text-overflow: ellipsis;
 
@@ -126,6 +143,8 @@
   font-weight: 600;
   line-height: 13px;
 }
+
+/* Profile avatar */
 
 #saino-app .saino-nav-avatar {
   display: block;
@@ -145,23 +164,20 @@
 #saino-app .saino-friends-page,
 #saino-app .saino-feed-panel,
 #saino-app .saino-story-page {
-  padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
-  box-sizing: border-box !important;
+  padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
 }
 
 /* Mobile layout */
 
 @media (max-width: 640px) {
   #saino-app > .saino-tabs.saino-navigation-fixed {
-    right: 0 !important;
-    left: 0 !important;
-    bottom: 0 !important;
+    right: 0;
+    left: 0;
 
-    width: 100% !important;
-    height: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
-    min-height: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
-
-    display: flex !important;
+    width: 100%;
+    height: calc(70px + env(safe-area-inset-bottom, 0px));
+    min-height: calc(70px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -169,8 +185,8 @@
 
 @media (max-width: 360px) {
   #saino-app .saino-nav-item {
-    font-size: 9px !important;
-    gap: 3px !important;
+    gap: 3px;
+    font-size: 9px;
   }
 
   #saino-app .saino-nav-icon {
@@ -188,13 +204,10 @@
   }
 }
 
-/* IMPORTANT:
-   Hide bottom navigation when an individual chat is open.
-   It will automatically return when the chat is closed.
-*/
+/* Hide navigation while an individual chat is open */
 
 #saino-app.chat-open > .saino-tabs.saino-navigation-fixed {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
+  display: none;
+  visibility: hidden;
+  pointer-events: none;
 }
