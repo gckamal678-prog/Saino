@@ -168,8 +168,9 @@
       form.elements.password?.value || ""
     );
 
-    const acknowledgement =
-      Boolean(form.elements.acknowledgement?.checked);
+    const acknowledgement = Boolean(
+      form.elements.acknowledgement?.checked
+    );
 
     if (!password || !acknowledgement) {
       showStatus(
@@ -182,55 +183,49 @@
       return;
     }
 
-    const confirmed = await global.SainoDialog?.confirm?.(
-      tr(
-        "Your account will be deactivated immediately and permanently deleted after 15 days unless recovered. Continue?",
-        "तपाईंको खाता तुरुन्त निष्क्रिय हुनेछ र Recovery नगरे १५ दिनपछि स्थायी रूपमा मेटिनेछ। अगाडि बढ्ने?"
-      ),
-      {
-        danger: true,
-        confirmText: tr(
-          "Continue",
-          "अगाडि बढ्नुहोस्"
-        ),
-        cancelText: tr(
-          "Cancel",
-          "रद्द गर्नुहोस्"
-        )
-      }
-    );
-
-    if (confirmed !== true) return;
-
-    const api = client();
-
-    if (!api) {
-      showStatus(
-        tr(
-          "Authentication service is unavailable.",
-          "प्रमाणीकरण सेवा उपलब्ध छैन।"
-        ),
-        "error"
-      );
-      return;
-    }
-
-    const button = form.querySelector(
-      '[type="submit"]'
-    );
-
+    // Confirmation dialog खुल्नुअघि नै duplicate submit रोक्ने।
     submitting = true;
 
-    if (button) {
-      button.disabled = true;
-      button.dataset.originalText = button.textContent;
-      button.textContent = tr(
-        "Processing...",
-        "प्रक्रिया हुँदैछ..."
-      );
-    }
+    const button = form.querySelector('[type="submit"]');
+    let requestAccepted = false;
 
     try {
+      const confirmed = await global.SainoDialog?.confirm?.(
+        tr(
+          "Your account will be deactivated immediately and permanently deleted after 15 days unless recovered. Continue?",
+          "तपाईंको खाता तुरुन्त निष्क्रिय हुनेछ र Recovery नगरे १५ दिनपछि स्थायी रूपमा मेटिनेछ। अगाडि बढ्ने?"
+        ),
+        {
+          danger: true,
+          confirmText: tr("Continue", "अगाडि बढ्नुहोस्"),
+          cancelText: tr("Cancel", "रद्द गर्नुहोस्")
+        }
+      );
+
+      if (confirmed !== true) return;
+
+      const api = client();
+
+      if (!api) {
+        showStatus(
+          tr(
+            "Authentication service is unavailable.",
+            "प्रमाणीकरण सेवा उपलब्ध छैन।"
+          ),
+          "error"
+        );
+        return;
+      }
+
+      if (button) {
+        button.disabled = true;
+        button.dataset.originalText = button.textContent;
+        button.textContent = tr(
+          "Processing...",
+          "प्रक्रिया हुँदैछ..."
+        );
+      }
+
       const result = await api.functions.invoke(
         FUNCTION_NAME,
         {
@@ -265,6 +260,7 @@
         );
       }
 
+      requestAccepted = true;
       form.reset();
 
       showStatus(
@@ -279,8 +275,11 @@
         await api.auth.signOut({
           scope: "local"
         });
-      } catch (_) {
-        // The server may already have revoked the session.
+      } catch (signOutError) {
+        console.warn(
+          "[Saino] Local sign-out after deletion request failed.",
+          signOutError
+        );
       }
 
       global.location.replace("/");
@@ -288,25 +287,28 @@
     } catch (error) {
       showStatus(
         error?.message ||
-        tr(
-          "Account deletion request failed.",
-          "खाता मेटाउने अनुरोध असफल भयो।"
-        ),
+          tr(
+            "Account deletion request failed.",
+            "खाता मेटाउने अनुरोध असफल भयो।"
+          ),
         "error"
       );
 
-      if (button) {
+    } finally {
+      submitting = false;
+
+      if (button && !requestAccepted) {
         button.disabled = false;
+
         button.textContent =
           button.dataset.originalText ||
           tr(
             "Request account deletion",
             "खाता मेटाउने अनुरोध गर्नुहोस्"
           );
-      }
 
-    } finally {
-      submitting = false;
+        delete button.dataset.originalText;
+      }
     }
   }
 
@@ -315,8 +317,7 @@
 
     if (!settings || settings.hidden) return;
 
-    // The old form calls the old immediate-delete flow.
-    // Never leave that form available.
+    // पुरानो तत्काल खाता मेटाउने UI हटाउने।
     removeOldAccountDeleteSection();
 
     if (activeTab() === "security") {
