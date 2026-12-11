@@ -14,7 +14,7 @@
   let statusType = "info";
   let lastAuthError = "";
   let languageUnsubscribe = null;
-  let activeConversation = null;
+  let activeConversation = null; 
   let messageLoadToken = 0;
   let sending = false;
 
