@@ -1,0 +1,598 @@
+
+/* =========================================================
+   SAINO — PUBLIC PROFILE
+   New Nepali Design System
+   Nepal Flag • Himalaya • Dhaka • Clean UI
+========================================================= */
+
+#saino-public-profile-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  overflow: auto;
+  background: var(--saino-bg) !important;
+  color: var(--saino-text) !important;
+  font-family: var(--saino-font-english);
+}
+
+#saino-public-profile-overlay[hidden] {
+  display: none !important;
+}
+
+#saino-public-profile-overlay .saino-public-shell {
+  width: 100%;
+  max-width: 760px;
+  min-height: 100%;
+  margin: 0 auto;
+  background: var(--saino-bg);
+  color: var(--saino-text);
+}
+
+#saino-public-profile-overlay .saino-public-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--saino-border);
+  background: var(--saino-surface);
+  box-shadow: var(--saino-shadow-sm);
+}
+
+#saino-public-profile-overlay .saino-public-header h2 {
+  flex: 1;
+  margin: 0;
+  color: var(--saino-text);
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--saino-font-nepali);
+}
+
+#saino-public-profile-overlay .saino-public-header button,
+#saino-public-profile-overlay .saino-public-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 9px 15px;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface);
+  color: var(--saino-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--saino-transition),
+    border-color var(--saino-transition),
+    transform var(--saino-transition);
+}
+
+#saino-public-profile-overlay .saino-public-header button:hover,
+#saino-public-profile-overlay .saino-public-action:hover {
+  border-color: var(--saino-primary);
+  background: var(--saino-primary-soft);
+}
+
+#saino-public-profile-overlay .saino-public-action.primary {
+  border-color: var(--saino-primary);
+  background: var(--saino-primary);
+  color: #fff;
+}
+
+#saino-public-profile-overlay .saino-public-action.primary:hover {
+  border-color: var(--saino-primary-dark);
+  background: var(--saino-primary-dark);
+}
+
+#saino-public-profile-overlay button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+#saino-public-profile-overlay .saino-public-content {
+  padding: 16px;
+}
+
+/* Profile cover */
+
+#saino-public-profile-overlay .saino-public-cover {
+  position: relative;
+  width: 100%;
+  height: 220px;
+  overflow: hidden;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-lg);
+  background:
+    linear-gradient(
+      145deg,
+      rgba(0, 56, 147, .88),
+      rgba(120, 150, 181, .72) 48%,
+      rgba(82, 120, 93, .75)
+    );
+}
+
+#saino-public-profile-overlay .saino-public-cover::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      180deg,
+      transparent 50%,
+      rgba(10, 24, 42, .24)
+    );
+  content: "";
+  pointer-events: none;
+}
+
+#saino-public-profile-overlay .saino-public-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Avatar */
+
+#saino-public-profile-overlay .saino-public-avatar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  margin-top: -48px;
+  margin-left: 22px;
+  overflow: hidden;
+  border: 4px solid var(--saino-surface);
+  border-radius: 50%;
+  background: var(--saino-blue-soft);
+  box-shadow: var(--saino-shadow);
+}
+
+#saino-public-profile-overlay .saino-public-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#saino-public-profile-overlay .saino-public-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--saino-blue);
+  font-size: 25px;
+  font-weight: 800;
+  font-family: var(--saino-font-nepali);
+}
+
+/* Identity */
+
+#saino-public-profile-overlay .saino-public-identity {
+  padding: 12px 5px 20px;
+  border-bottom: 1px solid var(--saino-border);
+}
+
+#saino-public-profile-overlay .saino-public-identity h3 {
+  margin: 0 0 7px;
+  color: var(--saino-text);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#saino-public-profile-overlay .saino-public-identity p {
+  margin: 6px 0;
+  color: var(--saino-text-muted);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+#saino-public-profile-overlay .saino-public-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 15px;
+}
+
+/* About and sections */
+
+#saino-public-profile-overlay .saino-public-section {
+  margin-top: 16px;
+  padding: 17px;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-lg);
+  background: var(--saino-surface);
+  box-shadow: var(--saino-shadow-sm);
+}
+
+#saino-public-profile-overlay .saino-public-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 13px;
+  color: var(--saino-text);
+  font-size: 17px;
+  font-weight: 750;
+  font-family: var(--saino-font-nepali);
+}
+
+#saino-public-profile-overlay .saino-public-section h3::before {
+  width: 4px;
+  height: 19px;
+  border-radius: 4px;
+  background: var(--saino-primary);
+  content: "";
+}
+
+#saino-public-profile-overlay .saino-public-line {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--saino-border);
+  color: var(--saino-text);
+  line-height: 1.65;
+}
+
+#saino-public-profile-overlay .saino-public-line:last-child {
+  border-bottom: 0;
+}
+
+#saino-public-profile-overlay .saino-public-line strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--saino-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#saino-public-profile-overlay .saino-public-line p {
+  margin: 6px 0 0;
+  color: var(--saino-text-muted);
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#saino-public-profile-overlay .saino-public-muted {
+  color: var(--saino-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Posts */
+
+#saino-public-profile-overlay .saino-public-post {
+  margin-top: 13px;
+  padding: 15px;
+  overflow: hidden;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-lg);
+  background: var(--saino-surface);
+  overflow-wrap: anywhere;
+}
+
+#saino-public-profile-overlay .saino-public-post > p {
+  margin: 12px 0;
+  color: var(--saino-text);
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+#saino-public-profile-overlay .saino-public-post-media {
+  width: 100%;
+  max-height: 440px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface-muted);
+}
+
+#saino-public-profile-overlay .saino-public-post-media img {
+  display: block;
+  width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+}
+
+/* Post actions */
+
+#saino-public-profile-overlay .saino-public-post-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+  padding-top: 10px;
+  border-top: 1px solid var(--saino-border);
+}
+
+#saino-public-profile-overlay .saino-public-post-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--saino-radius-md);
+  background: transparent;
+  color: var(--saino-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background var(--saino-transition);
+}
+
+#saino-public-profile-overlay .saino-public-post-actions button:hover {
+  background: var(--saino-surface-muted);
+  color: var(--saino-primary);
+}
+
+#saino-public-profile-overlay .saino-public-post-actions button.is-active {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+#saino-public-profile-overlay .saino-public-post-actions button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+/* Reactions */
+
+#saino-public-profile-overlay .saino-public-reaction-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+#saino-public-profile-overlay .saino-public-reaction-picker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface);
+  font-size: 19px;
+  cursor: pointer;
+  transition:
+    background var(--saino-transition),
+    border-color var(--saino-transition);
+}
+
+#saino-public-profile-overlay .saino-public-reaction-picker button:hover,
+#saino-public-profile-overlay .saino-public-reaction-picker button.is-active {
+  border-color: var(--saino-primary);
+  background: var(--saino-primary-soft);
+}
+
+#saino-public-profile-overlay .saino-public-reaction-picker button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+/* Comments */
+
+#saino-public-profile-overlay .saino-public-comments-panel {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--saino-border);
+}
+
+#saino-public-profile-overlay .saino-public-comments-panel[hidden] {
+  display: none !important;
+}
+
+#saino-public-profile-overlay .saino-public-comments-list {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+#saino-public-profile-overlay .saino-public-comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface-muted);
+}
+
+#saino-public-profile-overlay .saino-public-comment-main {
+  flex: 1;
+  min-width: 0;
+}
+
+#saino-public-profile-overlay .saino-public-comment-author {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--saino-blue);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+#saino-public-profile-overlay .saino-public-comment-text {
+  margin: 5px 0 0;
+  color: var(--saino-text);
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#saino-public-profile-overlay .saino-public-comment-delete {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--saino-radius-sm);
+  background: transparent;
+  color: var(--saino-danger);
+  font-size: 19px;
+  cursor: pointer;
+}
+
+#saino-public-profile-overlay .saino-public-comment-delete:hover {
+  background: var(--saino-primary-soft);
+}
+
+#saino-public-profile-overlay .saino-public-comment-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+#saino-public-profile-overlay .saino-public-comment-form textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 120px;
+  resize: vertical;
+  padding: 11px 13px;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  outline: none;
+  background: var(--saino-surface);
+  color: var(--saino-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+#saino-public-profile-overlay .saino-public-comment-form textarea:focus {
+  border-color: var(--saino-primary);
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
+}
+
+#saino-public-profile-overlay .saino-public-comment-form button {
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#saino-public-profile-overlay .saino-public-comment-form button:hover {
+  background: var(--saino-primary-dark);
+}
+
+#saino-public-profile-overlay .saino-public-comment-form button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+/* Loading, errors and empty states */
+
+#saino-public-profile-overlay .saino-public-loading,
+#saino-public-profile-overlay .saino-public-error,
+#saino-public-profile-overlay .saino-public-empty {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  padding: 25px 15px;
+  color: var(--saino-text-muted);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+#saino-public-profile-overlay .saino-public-error {
+  color: var(--saino-danger);
+}
+
+/* Focus accessibility */
+
+#saino-public-profile-overlay button:focus-visible,
+#saino-public-profile-overlay textarea:focus-visible {
+  outline: 3px solid var(--saino-blue);
+  outline-offset: 2px;
+}
+
+/* Mobile */
+
+@media (max-width: 520px) {
+  #saino-public-profile-overlay .saino-public-content {
+    padding: 11px;
+  }
+
+  #saino-public-profile-overlay .saino-public-header {
+    min-height: 56px;
+    padding: 8px 13px;
+  }
+
+  #saino-public-profile-overlay .saino-public-cover {
+    height: 165px;
+    border-radius: var(--saino-radius-md);
+  }
+
+  #saino-public-profile-overlay .saino-public-avatar {
+    width: 88px;
+    height: 88px;
+    margin-top: -42px;
+    margin-left: 16px;
+  }
+
+  #saino-public-profile-overlay .saino-public-identity h3 {
+    font-size: 21px;
+  }
+
+  #saino-public-profile-overlay .saino-public-section {
+    padding: 14px;
+  }
+
+  #saino-public-profile-overlay .saino-public-post {
+    padding: 12px;
+  }
+
+  #saino-public-profile-overlay .saino-public-actions {
+    gap: 7px;
+  }
+
+  #saino-public-profile-overlay .saino-public-action {
+    flex: 1 1 auto;
+  }
+
+  #saino-public-profile-overlay .saino-public-post-actions {
+    gap: 4px;
+  }
+
+  #saino-public-profile-overlay .saino-public-post-actions button {
+    font-size: 12px;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  #saino-public-profile-overlay *,
+  #saino-public-profile-overlay *::before,
+  #saino-public-profile-overlay *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
