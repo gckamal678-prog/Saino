@@ -1,8 +1,6 @@
-
 /* =========================================================
    SAINO — STORY PAGE COORDINATOR
    Story List • Page • Data Loading • Shared Events
-   Viewer and Upload are handled by separate modules.
 ========================================================= */
 
 (function (global) {
@@ -17,6 +15,8 @@
   let loading = false;
   let page = null;
   let requestToken = 0;
+  let pendingRealtimeRefresh = false;
+  let refreshObserver = null;
 
   let viewer = null;
   let uploader = null;
@@ -216,7 +216,9 @@
   }
 
   function close() {
+    pendingRealtimeRefresh = false;
     requestToken++;
+    loading = false;
 
     viewer?.closeViewer();
     viewer?.closeViewers();
@@ -258,9 +260,12 @@
   function timeAgo(value) {
     if (!value) return T.justNow();
 
+    const timestamp = new Date(value).getTime();
+    if (!Number.isFinite(timestamp)) return T.justNow();
+
     const minutes = Math.max(
       0,
-      Math.floor((Date.now() - new Date(value).getTime()) / 60000)
+      Math.floor((Date.now() - timestamp) / 60000)
     );
 
     if (minutes < 1) return T.justNow();
@@ -514,12 +519,11 @@
   }
 
   async function loadStories() {
-    if (loading) return;
-
     const token = ++requestToken;
     const service = api();
 
     if (!service?.getStories) {
+      loading = false;
       renderError(
         tr("Story सेवा उपलब्ध छैन।", "Story service is unavailable.")
       );
@@ -533,11 +537,11 @@
       await auth()?.initialize?.();
 
       if (!auth()?.isAuthenticated?.()) {
-        renderError(T.login());
+        if (token === requestToken) renderError(T.login());
         return;
       }
 
-      const result = await service.getStories({ limit: 100 });
+      const result = await service.getStories({ limit: 200 });
       const data = resultData(result);
 
       if (token !== requestToken || !currentPage()) return;
@@ -547,11 +551,13 @@
     } catch (error) {
       console.error("Saino Story load:", error);
 
-      if (token === requestToken) {
+      if (token === requestToken && currentPage()) {
         renderError(error.message || T.failed());
       }
     } finally {
-      loading = false;
+      if (token === requestToken) {
+        loading = false;
+      }
     }
   }
 
@@ -695,13 +701,48 @@
 
     document.addEventListener("keydown", onKeydown);
 
+    if (typeof global.MutationObserver === "function") {
+      refreshObserver = new MutationObserver(() => {
+        if (!pendingRealtimeRefresh) return;
+
+        const panel = currentPage();
+
+        if (!panel) {
+          pendingRealtimeRefresh = false;
+          return;
+        }
+
+        if (panel.querySelector(".saino-story-viewer")) return;
+
+        pendingRealtimeRefresh = false;
+        loadStories();
+      });
+
+      refreshObserver.observe(host, {
+        childList: true,
+        subtree: true
+      });
+    }
+
     global.addEventListener("ksk:stories-cloud-change", event => {
       if (!currentPage()) return;
 
-      if (
-        event.detail?.action === "view" &&
-        viewer?.isOpen()
-      ) {
+      const detail = event.detail || {};
+
+      if (detail.action === "view" && viewer?.isOpen()) {
+        const viewerId =
+          detail.viewerId ||
+          detail.record?.viewer_id ||
+          detail.record?.viewerId ||
+          "";
+
+        if (String(viewerId) === String(userId())) {
+          return;
+        }
+      }
+
+      if (viewer?.isOpen()) {
+        pendingRealtimeRefresh = true;
         return;
       }
 
@@ -711,6 +752,7 @@
     global.addEventListener("saino:language-change", () => {
       if (!currentPage()) return;
 
+      pendingRealtimeRefresh = false;
       viewer?.closeViewers();
       viewer?.closeViewer();
       uploader?.closeUpload();
