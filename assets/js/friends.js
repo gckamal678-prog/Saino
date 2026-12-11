@@ -1,5 +1,5 @@
 
-/* Saino Friends UI — Discover, Friends and Requests only. */
+/* Saino Friends Controller — Data, actions, search and events. */
 (function (global) {
   "use strict";
 
@@ -7,6 +7,7 @@
 
   const service = () => global.KSKSupabaseFriends;
   const root = () => document.getElementById("saino-app");
+  const viewRenderer = () => global.SainoFriendsView;
 
   let view = "chats";
   let section = "discover";
@@ -36,27 +37,6 @@
 
   function text(en, ne) {
     return english() ? en : ne;
-  }
-
-  function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    })[char]);
-  }
-
-  function safeImageURL(value) {
-    try {
-      const url = new URL(String(value || ""), global.location.href);
-      return url.protocol === "https:" || url.protocol === "http:"
-        ? url.href
-        : "";
-    } catch (_) {
-      return "";
-    }
   }
 
   function notify(messageText, type = "info") {
@@ -203,136 +183,31 @@
     }
   }
 
-  function actionButton(action, id, label, style = "") {
-    if (!id) return "";
+  function render() {
+    if (view !== "friends") return;
 
-    return `
-      <button
-        type="button"
-        class="saino-friend-action ${escapeHTML(style)}"
-        data-friends-action="${escapeHTML(action)}"
-        data-user-id="${escapeHTML(id)}"
-      >
-        ${escapeHTML(label)}
-      </button>`;
-  }
+    const renderer = viewRenderer();
 
-  function menuItemButton(action, id, label, style = "") {
-    if (!id) return "";
-
-    return `
-      <button
-        type="button"
-        role="menuitem"
-        class="saino-friend-menu-item ${escapeHTML(style)}"
-        data-friends-action="${escapeHTML(action)}"
-        data-user-id="${escapeHTML(id)}"
-      >
-        ${escapeHTML(label)}
-      </button>`;
-  }
-
-  function buildCardActionGroup(person, relation = {}, index = 0) {
-    const id = person.id || person.userId;
-
-    if (!id) {
-      return { primaryMarkup: "", overflowMarkup: "" };
+    if (typeof renderer?.render !== "function") {
+      console.error("Saino Friends View is unavailable.");
+      return;
     }
 
-    /*
-     * Blocking is initiated from the friend card menu.
-     * Unblocking is managed only from Settings → Privacy.
-     */
-
-    if (relation.blocked || relation.state === "blocked") {
-      return { primaryMarkup: "", overflowMarkup: "" };
-    }
-
-    let primaryMarkup = "";
-    const moreItems = [];
-
-    if (relation.state === "pending_sent") {
-      primaryMarkup = actionButton(
-        "cancel-request",
-        relation.requestId,
-        text("Cancel request", "Request रद्द"),
-        "secondary"
-      );
-    } else if (relation.state === "pending_received") {
-      primaryMarkup = actionButton(
-        "accept-request",
-        relation.requestId,
-        text("Accept", "स्वीकार"),
-        "primary"
-      );
-    } else if (relation.state === "friend") {
-      moreItems.push(
-        menuItemButton(
-          "remove-friend",
-          id,
-          text("Remove friend", "साथी हटाउनुहोस्"),
-          ""
-        )
-      );
-    } else {
-      primaryMarkup = actionButton(
-        "send-request",
-        id,
-        text("Add friend", "साथी बनाउनुहोस्"),
-        "primary"
-      );
-    }
-
-    moreItems.push(
-      menuItemButton(
-        "block",
-        id,
-        text("Block", "Block"),
-        "danger"
-      )
-    );
-
-    const menuKey = `${section}:${id}:${index}`;
-    const isOpen = openMenuKey === menuKey;
-
-    const overflowMarkup = `
-      <div class="saino-friend-more" data-friends-menu-wrap>
-        <button
-          type="button"
-          class="saino-friend-more-btn"
-          data-friends-menu-toggle="${escapeHTML(menuKey)}"
-          aria-expanded="${isOpen ? "true" : "false"}"
-          aria-haspopup="menu"
-          aria-label="${escapeHTML(text("More options", "थप विकल्पहरू"))}"
-          title="${escapeHTML(text("More options", "थप विकल्पहरू"))}"
-        >
-          ⋮
-        </button>
-        <div
-          class="saino-friend-more-menu"
-          role="menu"
-          ${isOpen ? "" : "hidden"}
-        >
-          ${moreItems.join("")}
-        </div>
-      </div>`;
-
-    return { primaryMarkup, overflowMarkup };
-  }
-
-  function formatDate(value) {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) return "";
-
-    return date.toLocaleDateString(
-      english() ? "en" : "ne",
-      {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-      }
-    );
+    renderer.render({
+      app: root(),
+      section,
+      dashboard,
+      suggestions,
+      searchResults,
+      searchTerm,
+      loading,
+      message,
+      messageType,
+      relationships,
+      openMenuKey,
+      english: english(),
+      text
+    });
   }
 
   function openPublicProfile(id) {
@@ -354,319 +229,6 @@
     }
 
     profileUI.open(userId);
-  }
-
-  function personCard(person, options = {}, index = 0) {
-    if (!person) return "";
-
-    const id = person.id || person.userId || "";
-    const name = person.name || text("Saino user", "Saino प्रयोगकर्ता");
-    const avatar = safeImageURL(person.avatarUrl);
-
-    const initial = Array.from(String(name).trim())[0] || "S";
-
-    const relation = relationships[id] || {};
-
-    const profileEnabled = options.profile !== false && Boolean(id);
-
-    const avatarMarkup = avatar
-      ? `
-        <img
-          src="${escapeHTML(avatar)}"
-          alt="${escapeHTML(name)}"
-          loading="lazy"
-          referrerpolicy="no-referrer"
-        >
-      `
-      : escapeHTML(initial);
-
-    let actionsHTML = "";
-
-    if (Array.isArray(options.buttons)) {
-      actionsHTML = options.buttons.join("");
-    } else {
-      const grouped = buildCardActionGroup(person, relation, index);
-      actionsHTML = `${grouped.primaryMarkup}${grouped.overflowMarkup}`;
-    }
-
-    return `
-      <article class="saino-friend-card">
-
-        <div
-          class="saino-avatar"
-          ${profileEnabled
-            ? `data-friends-profile="${escapeHTML(id)}" role="button" tabindex="0" aria-label="${escapeHTML(text("Open profile of", "प्रोफाइल खोल्नुहोस्") + " " + name)}" style="cursor:pointer"`
-            : ""}
-        >
-          ${avatarMarkup}
-        </div>
-
-        <div
-          class="saino-friend-card-info"
-          ${profileEnabled
-            ? `data-friends-profile="${escapeHTML(id)}" role="button" tabindex="0" style="cursor:pointer"`
-            : ""}
-        >
-          <strong>${escapeHTML(name)}</strong>
-
-          ${
-            person.createdAt
-              ? `<small>${escapeHTML(formatDate(person.createdAt))}</small>`
-              : ""
-          }
-        </div>
-
-        <div class="saino-friend-actions">
-          ${actionsHTML}
-        </div>
-
-      </article>`;
-  }
-
-  function renderPeople(items) {
-    if (!items?.length) {
-      return `
-        <div class="saino-friends-empty">
-          ${escapeHTML(
-            text("Nothing here yet.", "यहाँ अहिले केही छैन।")
-          )}
-        </div>`;
-    }
-
-    return items.map((person, index) =>
-      personCard(person, {}, index)
-    ).join("");
-  }
-
-  function requestPeople(items, type) {
-    if (!items?.length) {
-      return `
-        <div class="saino-friends-empty">
-          ${escapeHTML(text("No requests.", "कुनै Request छैन।"))}
-        </div>`;
-    }
-
-    return items.map((item, index) => {
-
-      const buttons = type === "incoming"
-        ? [
-            actionButton(
-              "accept-request",
-              item.id,
-              text("Accept", "स्वीकार"),
-              "primary"
-            ),
-            actionButton(
-              "reject-request",
-              item.id,
-              text("Decline", "अस्वीकार"),
-              "secondary"
-            )
-          ]
-        : [
-            actionButton(
-              "cancel-request",
-              item.id,
-              text("Cancel", "रद्द"),
-              "secondary"
-            )
-          ];
-
-      return personCard(item.person, { buttons }, index);
-
-    }).join("");
-  }
-
-  function sectionLabel(key) {
-    const labels = {
-      discover: ["Discover", "खोज्नुहोस्"],
-      friends: ["My friends", "मेरा साथीहरू"],
-      requests: ["Requests", "अनुरोधहरू"]
-    };
-
-    return text(...labels[key]);
-  }
-
-  function currentContent() {
-
-    if (section === "discover") {
-
-      const results = searchTerm.trim()
-        ? searchResults
-        : suggestions;
-
-      return `
-        <div class="saino-friends-search">
-
-          <span class="saino-friends-search-icon" aria-hidden="true">🔍</span>
-
-          <input
-            id="saino-friends-search"
-            type="search"
-            value="${escapeHTML(searchTerm)}"
-            placeholder="${escapeHTML(
-              text("✍️ Search…", "✍️ खोज्नुहोस्…")
-            )}"
-            aria-label="${escapeHTML(
-              text("Find people", "मानिस खोज्नुहोस्")
-            )}"
-            autocomplete="off"
-          >
-
-        </div>
-
-        <h2>
-          ${escapeHTML(
-            searchTerm
-              ? text("Search results", "खोज परिणाम")
-              : text(
-                  "People you may know",
-                  "चिनजान हुन सक्ने व्यक्तिहरू"
-                )
-          )}
-        </h2>
-
-        ${
-          loading && !results.length
-            ? `<p class="saino-friends-empty">${escapeHTML(
-                text("Loading…", "लोड हुँदैछ…")
-              )}</p>`
-            : renderPeople(results)
-        }`;
-    }
-
-    if (section === "requests") {
-      return `
-        <h2>
-          ${escapeHTML(text("Received", "प्राप्त भएका"))}
-          <span class="saino-friends-section-count">${dashboard.incoming.length}</span>
-        </h2>
-
-        ${requestPeople(dashboard.incoming, "incoming")}
-
-        <h2>
-          ${escapeHTML(text("Sent", "पठाइएका"))}
-          <span class="saino-friends-section-count">${dashboard.outgoing.length}</span>
-        </h2>
-
-        ${requestPeople(dashboard.outgoing, "outgoing")}`;
-    }
-
-    if (section === "friends") {
-      return `
-        <h2>
-          ${escapeHTML(text("My friends", "मेरा साथीहरू"))}
-          <span class="saino-friends-section-count">${dashboard.friends.length}</span>
-        </h2>
-        ${renderPeople(dashboard.friends)}
-      `;
-    }
-
-    return "";
-  }
-
-  function render() {
-    const app = root();
-
-    if (!app || view !== "friends") return;
-
-    app.classList.remove("chat-open", "feed-open");
-
-    app.querySelector(".saino-sidebar")?.classList.add("saino-hidden");
-    app.querySelector(".saino-conversation")?.classList.add("saino-hidden");
-
-    let page = app.querySelector(".saino-friends-page");
-
-    if (!page) {
-      page = document.createElement("section");
-      page.className = "saino-friends-page";
-      app.appendChild(page);
-    }
-
-    page.setAttribute(
-      "aria-label",
-      text("Friends", "साथीहरू")
-    );
-
-    const sections = [
-      "discover",
-      "friends",
-      "requests"
-    ];
-
-    page.innerHTML = `
-      <header class="saino-friends-header">
-
-        <button
-          type="button"
-          class="saino-friends-back"
-          data-friends-action="back"
-        >
-          ‹ ${escapeHTML(text("Chats", "च्याट"))}
-        </button>
-
-        <div>
-          <h1>${escapeHTML(text("Friends", "साथीहरू"))}</h1>
-
-          <p>
-            ${escapeHTML(
-              text(
-                "Connect with people on Saino.",
-                "Saino मा मानिसहरूसँग जोडिनुहोस्।"
-              )
-            )}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          class="saino-friends-reload"
-          data-friends-action="reload"
-          aria-label="${escapeHTML(
-            text("Refresh", "फेरि लोड गर्नुहोस्")
-          )}"
-        >
-          ↻
-        </button>
-
-      </header>
-
-      <nav
-        class="saino-friends-nav"
-        aria-label="${escapeHTML(
-          text("Friends sections", "साथीहरूका खण्ड")
-        )}"
-      >
-
-        ${sections.map(key => `
-          <button
-            type="button"
-            class="${key === section ? "active" : ""}"
-            data-friends-section="${key}"
-            ${key === section ? 'aria-current="page"' : ""}
-          >
-            ${escapeHTML(sectionLabel(key))}
-          </button>
-        `).join("")}
-
-      </nav>
-
-      ${
-        message
-          ? `
-            <p
-              class="saino-friends-notice ${escapeHTML(messageType)}"
-              role="status"
-            >
-              ${escapeHTML(message)}
-            </p>
-          `
-          : ""
-      }
-
-      <main class="saino-friends-content">
-        ${currentContent()}
-      </main>`;
   }
 
   async function searchUsers(term) {
@@ -769,7 +331,6 @@
     ].includes(action);
 
     if (destructive) {
-
       const prompt = action === "block"
         ? text(
             "Block this person?",
@@ -855,7 +416,6 @@
   }
 
   document.addEventListener("click", event => {
-
     if (handleProfileClick(event)) return;
 
     const toggleBtn = event.target.closest("[data-friends-menu-toggle]");
@@ -863,8 +423,10 @@
     if (toggleBtn) {
       event.preventDefault();
       event.stopPropagation();
+
       const key = toggleBtn.dataset.friendsMenuToggle || "";
       openMenuKey = openMenuKey === key ? "" : key;
+
       render();
       return;
     }
@@ -915,7 +477,6 @@
   });
 
   document.addEventListener("input", event => {
-
     if (!event.target.matches("#saino-friends-search")) {
       return;
     }
@@ -931,7 +492,6 @@
   });
 
   global.addEventListener("saino:app-ready", () => {
-
     if (view === "friends") {
       render();
     }
