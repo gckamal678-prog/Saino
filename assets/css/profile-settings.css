@@ -1,33 +1,42 @@
-
-/* SAINO — Profile Settings Navigation */
+/* =========================================================
+   SAINO — NEPALI PROFILE SETTINGS
+   Settings navigation presentation only.
+========================================================= */
 
 .saino-profile-settings-list {
   display: flex;
   flex-direction: column;
-  margin-top: 20px;
-  padding: 4px 0;
-  border-top: 1px solid var(--saino-border);
+  width: 100%;
+  margin: 16px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--saino-border);
+  border-radius: 16px;
+  background: var(--saino-surface);
 }
 
 .saino-profile-settings-item {
   display: flex;
   width: 100%;
-  min-height: 52px;
+  min-height: 54px;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 0 14px;
+  padding: 0 18px;
   border: 0;
   border-bottom: 1px solid var(--saino-border);
   border-radius: 0;
   background: transparent;
   color: var(--saino-text);
-  font-family: inherit;
+  font-family: var(--saino-font-nepali);
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.5;
   text-align: left;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
 }
 
 .saino-profile-settings-item:last-child {
@@ -44,34 +53,53 @@
 }
 
 .saino-profile-settings-chevron {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   color: var(--saino-text-muted);
-  font-size: 25px;
+  font-family: var(--saino-font-english);
+  font-size: 23px;
   font-weight: 400;
   line-height: 1;
-  transition: transform 0.18s ease;
+  transition:
+    transform 180ms ease,
+    color 180ms ease;
 }
 
-.saino-profile-settings-item:hover .saino-profile-settings-chevron {
+.saino-profile-settings-item:hover
+.saino-profile-settings-chevron {
   transform: translateX(3px);
   color: var(--saino-primary);
 }
 
 .saino-profile-settings-item:focus-visible {
+  position: relative;
+  z-index: 1;
   outline: 2px solid var(--saino-primary);
-  outline-offset: -2px;
-  border-radius: 8px;
+  outline-offset: -3px;
+}
+
+html[data-theme="dark"]
+.saino-profile-settings-item:hover,
+[data-theme="dark"]
+.saino-profile-settings-item:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-text);
 }
 
 @media (max-width: 600px) {
   .saino-profile-settings-list {
-    margin-top: 16px;
+    margin-top: 14px;
+    border-radius: 14px;
   }
 
   .saino-profile-settings-item {
-    min-height: 50px;
-    padding-right: 10px;
-    padding-left: 10px;
+    min-height: 52px;
+    padding: 0 14px;
     font-size: 13px;
   }
 }
