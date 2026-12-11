@@ -57,6 +57,10 @@
     }
 
     async function showStory() {
+      // अघिल्लो Story को Timer तुरुन्त बन्द गर्ने।
+      // Signed URL ढिलो आउँदा पुरानो Timer ले नयाँ Story Skip नगरोस्।
+      clearTimer();
+
       const list = groups();
       const group = list[activeGroup];
       const story = group?.stories[activeStory];
@@ -92,8 +96,6 @@
       const isVideo =
         story.mediaType === "video" ||
         /\.(mp4|webm)(\?|$)/i.test(story.mediaPath || mediaUrl);
-
-      clearTimer();
 
       const progress = group.stories.map((item, index) => `
         <span class="saino-story-progress-track">
