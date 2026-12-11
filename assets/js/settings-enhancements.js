@@ -1,7 +1,6 @@
 /* =========================================================
    SAINO — SETTINGS ENHANCEMENTS
-   Account | Email | Password | MFA
-   Permanent Delete | Legal | Feedback
+   Account | Email | Password | MFA | Legal | Feedback
 
    Loaded AFTER settings-ui.js
 ========================================================= */
@@ -16,7 +15,6 @@
   const USER = () => AUTH()?.getUser?.();
   const DIALOG = () => global.SainoDialog;
 
-  const DELETE_FUNCTION = "saino-account-delete";
   const POLICY_VERSION = "1.0";
 
   let observer = null;
@@ -198,49 +196,6 @@
 
           <button class="saino-settings-primary" type="submit">
             ${tr("Update password", "पासवर्ड परिवर्तन गर्नुहोस्")}
-          </button>
-        </form>
-      </section>
-
-      <section class="saino-settings-section saino-settings-danger"
-        id="saino-account-delete-section">
-
-        <h3>${tr("Permanently delete account", "खाता स्थायी रूपमा मेटाउनुहोस्")}</h3>
-
-        <p class="saino-settings-description">
-          ${tr(
-            "This permanently deletes your account, profile, posts, comments, stories, messages, uploaded media and personal settings. This action cannot be undone.",
-            "यसले तपाईंको खाता, प्रोफाइल, पोस्ट, कमेन्ट, Story, आफ्नै सन्देश, अपलोड गरिएका फाइल र व्यक्तिगत सेटिङ स्थायी रूपमा मेटाउँछ। यो कार्य फिर्ता गर्न सकिँदैन।"
-          )}
-        </p>
-
-        <form data-saino-delete-account-form>
-          <label class="saino-settings-field">
-            <span>${tr("Current password", "हालको पासवर्ड")}</span>
-            <input
-              type="password"
-              name="currentPassword"
-              autocomplete="current-password"
-              required
-            >
-          </label>
-
-          <label class="saino-settings-field">
-            <span>${tr("Type DELETE to confirm", "पुष्टि गर्न DELETE लेख्नुहोस्")}</span>
-            <input
-              type="text"
-              name="confirmation"
-              autocomplete="off"
-              maxlength="10"
-              required
-            >
-          </label>
-
-          <button
-            type="submit"
-            class="saino-settings-danger-button"
-          >
-            ${tr("Permanently delete my account", "मेरो खाता स्थायी रूपमा मेटाउनुहोस्")}
           </button>
         </form>
       </section>
@@ -471,95 +426,6 @@
     } catch (error) {
       showStatus(error?.message || tr("Password update failed.", "पासवर्ड परिवर्तन असफल भयो।"), "error");
     } finally {
-      buttonBusy(button, false);
-    }
-
-    return true;
-  }
-
-  async function handleDeleteSubmit(event) {
-    const form = event.target.closest("[data-saino-delete-account-form]");
-    if (!form) return false;
-
-    event.preventDefault();
-
-    const password = form.elements.currentPassword.value;
-    const confirmation = form.elements.confirmation.value.trim();
-
-    if (confirmation !== "DELETE") {
-      showStatus(
-        tr("Type DELETE exactly to confirm.", "पुष्टि गर्न DELETE नै लेख्नुहोस्।"),
-        "error"
-      );
-      return true;
-    }
-
-    if (!password) {
-      showStatus(tr("Enter your current password.", "हालको पासवर्ड लेख्नुहोस्।"), "error");
-      return true;
-    }
-
-    const confirmed = await DIALOG()?.confirm?.(
-      tr(
-        "This permanently deletes your Saino account and your personal data. This cannot be undone. Continue?",
-        "यसले तपाईंको Saino खाता र व्यक्तिगत डेटा स्थायी रूपमा मेटाउँछ। यो फिर्ता गर्न सकिँदैन। अगाडि बढ्ने?"
-      ),
-      {
-        danger: true,
-        confirmText: tr("Delete permanently", "स्थायी रूपमा मेटाउनुहोस्"),
-        cancelText: tr("Cancel", "रद्द गर्नुहोस्")
-      }
-    );
-
-    if (!confirmed) return true;
-
-    const user = USER();
-    const client = CLIENT();
-    const button = form.querySelector('[type="submit"]');
-
-    if (!user?.email || !client) {
-      showStatus(tr("Authentication service unavailable.", "प्रमाणीकरण सेवा उपलब्ध छैन।"), "error");
-      return true;
-    }
-
-    buttonBusy(button, true);
-
-    try {
-      const verification = await client.auth.signInWithPassword({
-        email: user.email,
-        password
-      });
-
-      if (verification.error) throw verification.error;
-
-      const result = await client.functions.invoke(DELETE_FUNCTION, {
-        body: { confirmation: "DELETE" }
-      });
-
-      if (result.error) {
-        throw new Error(
-          result.data?.error ||
-          result.error.message ||
-          tr("Account deletion failed.", "खाता मेटाउन सकिएन।")
-        );
-      }
-
-      if (!result.data?.ok) {
-        throw new Error(
-          result.data?.error ||
-          tr("Account deletion was not completed.", "खाता मेटाउने काम पूरा भएन।")
-        );
-      }
-
-      await client.auth.signOut({ scope: "local" });
-
-      global.location.replace("/");
-    } catch (error) {
-      showStatus(
-        error?.message || tr("Account deletion failed.", "खाता मेटाउन सकिएन।"),
-        "error"
-      );
-
       buttonBusy(button, false);
     }
 
@@ -1026,7 +892,6 @@ Content that violates these guidelines may be removed and accounts may be restri
   async function handleSubmit(event) {
     if (await handleEmailSubmit(event)) return;
     if (await handlePasswordSubmit(event)) return;
-    if (await handleDeleteSubmit(event)) return;
     await submitFeedback(event);
   }
 
