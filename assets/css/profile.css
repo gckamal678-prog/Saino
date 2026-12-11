@@ -1,13 +1,17 @@
+
 /* =========================================================
-   SAINO — STYLE PROFILE UI
-   View Mode profile details + separate Edit Mode flow
-   ========================================================= */
+   SAINO — NEW NEPALI PROFILE DESIGN
+   Nepal Flag • Dhaka • Himalaya • Premium Minimal UI
+   Complete visual replacement — existing functionality kept
+========================================================= */
 
 .saino-profile-open {
   overflow: hidden;
 }
 
-/* Overlay */
+/* =========================================================
+   01. PROFILE OVERLAY
+========================================================= */
 
 .saino-profile-overlay {
   position: fixed;
@@ -17,41 +21,67 @@
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: rgba(11, 20, 26, 0.58);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
+  background: rgba(10, 20, 36, .66);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 
 .saino-profile-overlay[hidden] {
   display: none !important;
 }
 
-/* Main dialog */
+/* =========================================================
+   02. PROFILE WINDOW
+========================================================= */
 
 .saino-profile-dialog {
+  position: relative;
   display: flex;
-  width: min(760px, 100%);
+  width: min(780px, 100%);
   max-height: 100%;
   min-height: 420px;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--saino-border);
-  border-radius: 20px;
+  border-radius: 24px;
   background: var(--saino-surface);
   color: var(--saino-text);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.24);
-  animation: saino-profile-enter 0.2s ease-out;
+  box-shadow: 0 28px 90px rgba(5, 20, 45, .28);
+  animation: saino-profile-enter .24s ease-out;
 }
 
-/* Header */
+/* Subtle Nepal flag identity */
+.saino-profile-dialog::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--saino-primary) 0%,
+    var(--saino-primary) 48%,
+    var(--saino-blue) 52%,
+    var(--saino-blue) 100%
+  );
+  content: "";
+  pointer-events: none;
+}
+
+/* =========================================================
+   03. HEADER
+========================================================= */
 
 .saino-profile-header {
+  position: relative;
+  z-index: 3;
   display: flex;
-  min-height: 68px;
+  min-height: 72px;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 13px 20px;
+  gap: 14px;
+  padding: 14px 22px;
   border-bottom: 1px solid var(--saino-border);
   background: var(--saino-surface);
 }
@@ -59,29 +89,33 @@
 .saino-profile-header h2 {
   margin: 0;
   color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 19px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-weight: 750;
+  line-height: 1.4;
 }
 
 .saino-profile-eyebrow {
-  margin: 0 0 3px;
+  margin: 0 0 4px;
   color: var(--saino-primary);
-  font-size: 10px;
+  font-family: var(--saino-font-english);
+  font-size: 9px;
   font-weight: 800;
-  letter-spacing: 2px;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
 }
 
 .saino-profile-header-actions {
   display: flex;
-  align-items: center;
-  gap: 8px;
   flex-shrink: 0;
+  align-items: center;
+  gap: 9px;
 }
 
 .saino-profile-action-compact {
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 12px;
   font-size: 12px;
 }
 
@@ -93,35 +127,41 @@
   height: 40px;
   flex: 0 0 40px;
   place-items: center;
-  border: 0;
-  border-radius: 50%;
+  border: 1px solid var(--saino-border);
+  border-radius: 13px;
   background: var(--saino-surface-muted);
   color: var(--saino-text);
-  font-size: 26px;
+  font-size: 24px;
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition:
+    background var(--saino-transition),
+    color var(--saino-transition),
+    transform var(--saino-transition);
 }
 
 .saino-profile-close:hover {
+  border-color: var(--saino-primary-soft);
   background: var(--saino-primary-soft);
-  color: var(--saino-primary-dark);
+  color: var(--saino-primary);
 }
 
 .saino-profile-close:active {
-  transform: scale(0.92);
+  transform: scale(.94);
 }
 
-/* Edit mode section selector tabs */
+/* =========================================================
+   04. PROFILE SECTION TABS
+========================================================= */
 
 .saino-profile-tabs {
   display: flex;
   flex: 0 0 auto;
   gap: 7px;
   overflow-x: auto;
-  padding: 0 0 14px;
-  margin-bottom: 16px;
+  padding: 12px 20px;
+  margin: 0;
   border-bottom: 1px solid var(--saino-border);
-  background: transparent;
+  background: var(--saino-surface);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -132,71 +172,122 @@
 
 .saino-profile-tabs button {
   display: inline-flex;
-  min-height: 36px;
+  min-height: 38px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  padding: 0 15px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--saino-surface-muted);
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
   color: var(--saino-text-muted);
-  font-family: inherit;
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
   font-weight: 650;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
+  transition:
+    background var(--saino-transition),
+    color var(--saino-transition),
+    border-color var(--saino-transition);
 }
 
 .saino-profile-tabs button:hover {
-  background: var(--saino-primary-soft);
-  color: var(--saino-primary-dark);
+  border-color: var(--saino-border);
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
 }
 
 .saino-profile-tabs button.active {
-  background: var(--saino-primary);
-  color: #fff;
+  border-color: var(--saino-primary-soft);
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
 }
 
-/* Scrollable content */
+/* =========================================================
+   05. SCROLLABLE PROFILE CONTENT
+========================================================= */
 
 .saino-profile-content {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px 22px 28px;
+  padding: 22px 24px 32px;
   scrollbar-width: thin;
   scrollbar-color: var(--saino-border) transparent;
 }
 
+.saino-profile-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.saino-profile-content::-webkit-scrollbar-thumb {
+  border-radius: 20px;
+  background: var(--saino-border);
+}
+
 .saino-profile-loading,
 .saino-profile-empty {
-  padding: 32px 12px;
+  padding: 42px 16px;
   color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.8;
   text-align: center;
 }
 
 .saino-profile-error {
-  padding: 15px;
-  border: 1px solid rgba(217, 48, 37, 0.16);
-  border-radius: 12px;
-  background: rgba(217, 48, 37, 0.08);
-  color: #d93025;
+  padding: 15px 17px;
+  border: 1px solid rgba(198, 40, 56, .22);
+  border-radius: 14px;
+  background: rgba(198, 40, 56, .07);
+  color: var(--saino-danger);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
-/* Profile cover */
+/* =========================================================
+   06. COVER — HIMALAYAN LANDSCAPE + DHAAKA DETAILS
+========================================================= */
 
 .saino-profile-hero {
   position: relative;
-  height: 190px;
-  margin-bottom: 67px;
-  border-radius: 15px;
-  background: linear-gradient(135deg, #dcefe9, #a8d8c8);
+  height: 205px;
+  margin-bottom: 72px;
+  border: 1px solid var(--saino-border);
+  border-radius: 19px;
+  background:
+    linear-gradient(
+      155deg,
+      rgba(120, 150, 181, .18),
+      rgba(82, 120, 93, .16)
+    ),
+    var(--saino-surface-muted);
+  isolation: isolate;
+}
+
+.saino-profile-hero::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0,
+      transparent 13px,
+      rgba(220, 20, 60, .055) 13px,
+      rgba(220, 20, 60, .055) 14px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0,
+      transparent 13px,
+      rgba(0, 56, 147, .045) 13px,
+      rgba(0, 56, 147, .045) 14px
+    );
+  content: "";
+  pointer-events: none;
 }
 
 .saino-profile-cover {
@@ -204,7 +295,8 @@
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: linear-gradient(135deg, #dcefe9, #a8d8c8);
+  background:
+    linear-gradient(135deg, #DCE8F3, #DDE9DF);
 }
 
 .saino-profile-cover img {
@@ -214,29 +306,33 @@
   object-fit: cover;
 }
 
-/* Cover change */
+/* Cover image control */
 
 .saino-profile-cover-change {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 13px;
+  right: 13px;
+  z-index: 3;
   display: inline-flex;
-  min-height: 34px;
+  min-height: 36px;
   align-items: center;
   justify-content: center;
-  padding: 7px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 20px;
-  background: rgba(11, 20, 26, 0.72);
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 11px;
+  background: rgba(15, 27, 43, .78);
   color: #fff;
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--saino-font-nepali);
+  font-size: 11px;
+  font-weight: 650;
   cursor: pointer;
-  transition: background 0.18s ease;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: background var(--saino-transition);
 }
 
 .saino-profile-cover-change:hover {
-  background: rgba(11, 20, 26, 0.9);
+  background: rgba(15, 27, 43, .94);
 }
 
 .saino-profile-cover-change input,
@@ -244,25 +340,30 @@
   display: none;
 }
 
-/* Avatar */
+/* =========================================================
+   07. AVATAR
+========================================================= */
 
 .saino-profile-avatar-wrap {
   position: absolute;
-  bottom: -55px;
-  left: 22px;
-  width: 112px;
-  height: 112px;
+  bottom: -59px;
+  left: 24px;
+  z-index: 2;
+  width: 120px;
+  height: 120px;
 }
 
 .saino-profile-avatar {
   display: block;
-  width: 112px;
-  height: 112px;
+  width: 120px;
+  height: 120px;
   overflow: hidden;
   border: 5px solid var(--saino-surface);
   border-radius: 50%;
   background: var(--saino-primary-soft);
-  box-shadow: 0 2px 9px rgba(0, 0, 0, 0.12);
+  box-shadow:
+    0 0 0 1px var(--saino-border),
+    0 7px 22px rgba(15, 30, 55, .15);
 }
 
 .saino-profile-avatar img {
@@ -277,58 +378,71 @@
   width: 100%;
   height: 100%;
   place-items: center;
-  color: var(--saino-primary-dark);
+  background:
+    linear-gradient(145deg, var(--saino-primary-soft), var(--saino-blue-soft));
+  color: var(--saino-primary);
+  font-family: var(--saino-font-english);
   font-size: 34px;
-  font-weight: 750;
+  font-weight: 800;
 }
 
-/* Avatar change button */
+/* Avatar upload */
 
 .saino-profile-avatar-change {
   position: absolute;
-  right: 0;
-  bottom: 2px;
+  right: 1px;
+  bottom: 4px;
   display: grid;
-  width: 35px;
-  height: 35px;
+  width: 37px;
+  height: 37px;
   place-items: center;
   border: 3px solid var(--saino-surface);
   border-radius: 50%;
   background: var(--saino-primary);
   color: #fff;
-  font-size: 19px;
+  font-size: 18px;
   cursor: pointer;
-  transition: transform 0.18s ease;
+  box-shadow: 0 3px 10px rgba(15, 30, 55, .2);
+  transition:
+    transform var(--saino-transition),
+    background var(--saino-transition);
 }
 
 .saino-profile-avatar-change:hover {
-  transform: scale(1.08);
+  background: var(--saino-primary-dark);
+  transform: scale(1.07);
 }
 
-/* Identity (Name & Gmail) */
+/* =========================================================
+   08. PROFILE IDENTITY
+========================================================= */
 
 .saino-profile-identity {
-  margin: 0 0 18px 5px;
+  margin: 0 0 23px 5px;
 }
 
 .saino-profile-identity h3 {
   margin: 0;
   color: var(--saino-text);
-  font-size: 21px;
-  font-weight: 750;
-  line-height: 1.4;
+  font-family: var(--saino-font-nepali);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 .saino-profile-identity .saino-profile-email {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   color: var(--saino-text-muted);
-  font-size: 13px;
-  line-height: 1.5;
+  font-family: var(--saino-font-english);
+  font-size: 12px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
-/* Read-only details below Gmail (View Mode) */
+/* =========================================================
+   09. ABOUT / PROFILE DETAILS
+========================================================= */
 
 .saino-profile-details-list {
   display: flex;
@@ -337,127 +451,181 @@
 }
 
 .saino-profile-detail-card {
-  padding: 14px 16px;
+  position: relative;
+  padding: 17px 18px;
   border: 1px solid var(--saino-border);
-  border-radius: 14px;
-  background: var(--saino-surface-muted);
+  border-radius: 15px;
+  background: var(--saino-surface);
+  box-shadow: var(--saino-shadow-sm);
+  transition:
+    border-color var(--saino-transition),
+    background var(--saino-transition);
+}
+
+.saino-profile-detail-card:hover {
+  border-color: rgba(220, 20, 60, .25);
+  background: var(--saino-surface-raised);
 }
 
 .saino-profile-detail-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: 10px;
+  margin-bottom: 8px;
   color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: .2px;
 }
 
 .saino-profile-privacy-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 4px 9px;
+  border: 1px solid var(--saino-primary-soft);
+  border-radius: 8px;
   background: var(--saino-primary-soft);
-  color: var(--saino-primary-dark);
+  color: var(--saino-primary);
   font-size: 10px;
   font-weight: 700;
-  text-transform: none;
   letter-spacing: 0;
+  text-transform: none;
 }
 
 .saino-profile-detail-value p {
   margin: 0;
   color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 
 .saino-profile-detail-value .saino-profile-muted-value {
   color: var(--saino-text-muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .saino-profile-detail-entries {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .saino-profile-entry-item + .saino-profile-entry-item {
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--saino-border);
 }
 
 .saino-profile-entry-title {
   color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 14px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-weight: 750;
+  line-height: 1.5;
 }
 
 .saino-profile-entry-sub {
-  margin-top: 2px;
+  margin-top: 3px;
   color: var(--saino-text-muted);
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.6;
 }
 
 .saino-profile-entry-desc {
-  margin-top: 6px !important;
+  margin-top: 7px !important;
+  color: var(--saino-text) !important;
   font-size: 13px !important;
+  line-height: 1.7 !important;
 }
 
-/* Edit Mode stack & cards */
+/* =========================================================
+   10. EDIT PROFILE LAYOUT
+========================================================= */
 
 .saino-profile-edit-stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 17px;
 }
 
 .saino-profile-edit-card {
-  padding: 16px;
+  padding: 19px;
   border: 1px solid var(--saino-border);
-  border-radius: 15px;
-  background: var(--saino-surface-muted);
+  border-radius: 17px;
+  background: var(--saino-surface);
+  box-shadow: var(--saino-shadow-sm);
 }
 
-/* Forms */
+/* Section headings */
+
+.saino-profile-section-intro {
+  margin: 0 0 16px;
+}
+
+.saino-profile-section-intro h3,
+.saino-experience-form h4 {
+  margin: 0 0 6px;
+  color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.saino-profile-section-intro p {
+  margin: 0;
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+/* =========================================================
+   11. FORM ELEMENTS
+========================================================= */
 
 .saino-profile-form {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 16px;
 }
 
 .saino-profile-form label {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .saino-profile-form input:not([type="checkbox"]),
 .saino-profile-form textarea,
 .saino-profile-form select {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 13px;
+  min-height: 46px;
+  padding: 11px 14px;
   border: 1px solid var(--saino-border);
-  border-radius: 10px;
+  border-radius: 12px;
   outline: none;
-  background: var(--saino-surface);
+  background: var(--saino-surface-muted);
   color: var(--saino-text);
-  font-family: inherit;
+  font-family: var(--saino-font-nepali);
   font-size: 13px;
-  font-weight: 400;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  font-weight: 450;
+  transition:
+    border-color var(--saino-transition),
+    background var(--saino-transition),
+    box-shadow var(--saino-transition);
+}
+
+.saino-profile-form input:not([type="checkbox"]):hover,
+.saino-profile-form textarea:hover,
+.saino-profile-form select:hover {
+  border-color: var(--saino-himalaya);
 }
 
 .saino-profile-form input:not([type="checkbox"]):focus,
@@ -465,33 +633,35 @@
 .saino-profile-form select:focus {
   border-color: var(--saino-primary);
   background: var(--saino-surface);
-  box-shadow: 0 0 0 3px rgba(0, 168, 132, 0.1);
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
 }
 
 .saino-profile-form input::placeholder,
 .saino-profile-form textarea::placeholder {
   color: var(--saino-text-muted);
+  opacity: .8;
 }
 
 .saino-profile-form textarea {
-  min-height: 90px;
+  min-height: 105px;
   resize: vertical;
-  line-height: 1.55;
+  line-height: 1.75;
 }
 
 .saino-profile-form small {
   color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
   font-size: 11px;
   font-weight: 400;
-  line-height: 1.5;
+  line-height: 1.65;
 }
 
-/* Two-column fields */
+/* Two-column form fields */
 
 .saino-profile-field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 13px;
+  gap: 14px;
 }
 
 /* Checkbox */
@@ -500,9 +670,9 @@
   display: flex !important;
   flex-direction: row !important;
   align-items: center;
-  gap: 10px !important;
-  font-weight: 500 !important;
-  line-height: 1.5;
+  gap: 11px !important;
+  font-weight: 550 !important;
+  line-height: 1.6;
 }
 
 .saino-profile-check input {
@@ -512,28 +682,34 @@
   accent-color: var(--saino-primary);
 }
 
-/* Form action buttons */
+/* =========================================================
+   12. FORM ACTIONS
+========================================================= */
 
 .saino-profile-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 9px;
-  padding-top: 4px;
+  gap: 10px;
+  padding-top: 5px;
 }
 
 .saino-profile-primary,
 .saino-profile-secondary {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 45px;
   align-items: center;
   justify-content: center;
-  padding: 0 18px;
-  border-radius: 22px;
-  font-family: inherit;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 750;
   cursor: pointer;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition:
+    background var(--saino-transition),
+    border-color var(--saino-transition),
+    color var(--saino-transition),
+    transform var(--saino-transition);
 }
 
 .saino-profile-primary {
@@ -543,93 +719,82 @@
 }
 
 .saino-profile-primary:hover {
+  border-color: var(--saino-primary-dark);
   background: var(--saino-primary-dark);
 }
 
 .saino-profile-secondary {
   border: 1px solid var(--saino-border);
-  background: var(--saino-surface);
+  background: var(--saino-surface-muted);
   color: var(--saino-text);
 }
 
 .saino-profile-secondary:hover {
-  border-color: var(--saino-primary);
-  background: var(--saino-primary-soft);
-  color: var(--saino-primary-dark);
+  border-color: var(--saino-blue);
+  background: var(--saino-blue-soft);
+  color: var(--saino-blue);
 }
 
 .saino-profile-primary:active,
 .saino-profile-secondary:active {
-  transform: scale(0.97);
+  transform: scale(.97);
 }
 
-/* Section introductions */
-
-.saino-profile-section-intro {
-  margin: 0 0 14px;
+.saino-profile-primary:disabled,
+.saino-profile-secondary:disabled {
+  cursor: not-allowed;
+  opacity: .55;
 }
 
-.saino-profile-section-intro h3,
-.saino-experience-form h4 {
-  margin: 0 0 4px;
-  color: var(--saino-text);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.saino-profile-section-intro p {
-  margin: 0;
-  color: var(--saino-text-muted);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-/* Work and study form */
+/* =========================================================
+   13. WORK / STUDY EXPERIENCE
+========================================================= */
 
 .saino-experience-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 15px;
+  gap: 15px;
+  padding: 17px;
   border: 1px solid var(--saino-border);
-  border-radius: 13px;
-  background: var(--saino-surface);
+  border-radius: 15px;
+  background: var(--saino-surface-muted);
 }
-
-/* Experience list */
 
 .saino-experience-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
+  gap: 11px;
+  margin-top: 17px;
 }
 
 .saino-experience-card {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px;
+  gap: 13px;
+  padding: 15px;
   border: 1px solid var(--saino-border);
-  border-radius: 13px;
+  border-radius: 15px;
   background: var(--saino-surface);
-  transition: border-color 0.18s ease, background 0.18s ease;
+  transition:
+    border-color var(--saino-transition),
+    background var(--saino-transition);
 }
 
 .saino-experience-card:hover {
-  border-color: rgba(0, 168, 132, 0.38);
+  border-color: rgba(220, 20, 60, .25);
   background: var(--saino-primary-soft);
 }
 
 .saino-experience-icon {
   display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
   place-items: center;
-  border-radius: 11px;
-  background: var(--saino-primary-soft);
-  color: var(--saino-primary-dark);
+  border: 1px solid var(--saino-blue-soft);
+  border-radius: 13px;
+  background: var(--saino-blue-soft);
+  color: var(--saino-blue);
 }
 
 .saino-experience-copy {
@@ -640,17 +805,19 @@
 .saino-experience-copy h4 {
   margin: 0;
   color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 14px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-weight: 750;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .saino-experience-copy p {
-  margin: 3px 0;
+  margin: 4px 0;
   color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.65;
 }
 
 .saino-experience-copy small {
@@ -661,7 +828,7 @@
 .saino-experience-copy .saino-experience-description {
   margin-top: 8px;
   color: var(--saino-text);
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 .saino-experience-actions {
@@ -671,19 +838,20 @@
 }
 
 .saino-experience-actions button {
-  min-height: 30px;
-  padding: 5px 9px;
-  border: 0;
-  border-radius: 7px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   background: transparent;
   color: var(--saino-primary);
-  font-family: inherit;
+  font-family: var(--saino-font-nepali);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .saino-experience-actions button:hover {
+  border-color: var(--saino-primary-soft);
   background: var(--saino-primary-soft);
 }
 
@@ -691,25 +859,30 @@
   color: var(--saino-danger);
 }
 
-/* Keyboard focus */
+/* =========================================================
+   14. ACCESSIBILITY
+========================================================= */
 
 .saino-profile-dialog button:focus-visible,
 .saino-profile-dialog input:focus-visible,
 .saino-profile-dialog textarea:focus-visible,
-.saino-profile-dialog select:focus-visible,
-.saino-profile-dialog label:focus-within {
-  outline-color: var(--saino-primary);
-}
-
-.saino-profile-dialog button:focus-visible {
+.saino-profile-dialog select:focus-visible {
   outline: 2px solid var(--saino-primary);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-/* Dark theme */
+.saino-profile-dialog button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+/* =========================================================
+   15. DARK MODE
+========================================================= */
 
 [data-theme="dark"] .saino-profile-dialog,
 .dark .saino-profile-dialog {
+  border-color: var(--saino-border);
   background: var(--saino-surface);
   color: var(--saino-text);
 }
@@ -719,14 +892,40 @@
   background: var(--saino-surface);
 }
 
+[data-theme="dark"] .saino-profile-hero,
+.dark .saino-profile-hero {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(91, 145, 232, .16),
+      rgba(139, 175, 141, .12)
+    ),
+    var(--saino-surface-muted);
+}
+
+[data-theme="dark"] .saino-profile-cover,
+.dark .saino-profile-cover {
+  background: linear-gradient(135deg, #263D53, #263E37);
+}
+
 [data-theme="dark"] .saino-profile-form input:not([type="checkbox"]),
 [data-theme="dark"] .saino-profile-form textarea,
 [data-theme="dark"] .saino-profile-form select,
 .dark .saino-profile-form input:not([type="checkbox"]),
 .dark .saino-profile-form textarea,
 .dark .saino-profile-form select {
-  background: var(--saino-surface);
+  border-color: var(--saino-border);
+  background: var(--saino-surface-muted);
   color: var(--saino-text);
+}
+
+[data-theme="dark"] .saino-profile-form input:not([type="checkbox"]):focus,
+[data-theme="dark"] .saino-profile-form textarea:focus,
+[data-theme="dark"] .saino-profile-form select:focus,
+.dark .saino-profile-form input:not([type="checkbox"]):focus,
+.dark .saino-profile-form textarea:focus,
+.dark .saino-profile-form select:focus {
+  background: var(--saino-surface);
 }
 
 [data-theme="dark"] .saino-experience-card,
@@ -741,11 +940,14 @@
 
 [data-theme="dark"] .saino-profile-error,
 .dark .saino-profile-error {
-  background: rgba(217, 48, 37, 0.14);
-  color: #ff8585;
+  border-color: rgba(255, 104, 121, .24);
+  background: rgba(255, 104, 121, .10);
+  color: #FF9AA6;
 }
 
-/* Mobile */
+/* =========================================================
+   16. MOBILE PROFILE
+========================================================= */
 
 @media (max-width: 600px) {
   .saino-profile-overlay {
@@ -764,58 +966,72 @@
   }
 
   .saino-profile-header {
-    min-height: 62px;
-    padding: 11px 15px;
+    min-height: 64px;
+    padding: 12px 15px;
   }
 
   .saino-profile-header h2 {
-    font-size: 18px;
+    font-size: 17px;
   }
 
   .saino-profile-action-compact {
-    min-height: 33px;
+    min-height: 35px;
     padding: 0 11px;
     font-size: 11px;
   }
 
+  .saino-profile-tabs {
+    gap: 5px;
+    padding: 10px 13px;
+  }
+
   .saino-profile-tabs button {
-    min-height: 34px;
+    min-height: 36px;
     padding: 0 13px;
     font-size: 11px;
   }
 
   .saino-profile-content {
-    padding: 15px 14px 26px;
+    padding: 16px 14px 26px;
   }
 
   .saino-profile-hero {
-    height: 155px;
-    margin-bottom: 61px;
+    height: 165px;
+    margin-bottom: 65px;
+    border-radius: 15px;
   }
 
   .saino-profile-avatar-wrap {
-    bottom: -52px;
+    bottom: -54px;
     left: 16px;
-    width: 100px;
-    height: 100px;
+    width: 108px;
+    height: 108px;
   }
 
   .saino-profile-avatar {
-    width: 100px;
-    height: 100px;
+    width: 108px;
+    height: 108px;
   }
 
   .saino-profile-identity {
     margin-left: 3px;
-    margin-bottom: 16px;
+    margin-bottom: 19px;
   }
 
   .saino-profile-identity h3 {
-    font-size: 19px;
+    font-size: 20px;
+  }
+
+  .saino-profile-detail-card {
+    padding: 15px;
+  }
+
+  .saino-profile-edit-card {
+    padding: 15px;
   }
 
   .saino-profile-form {
-    gap: 13px;
+    gap: 14px;
   }
 
   .saino-profile-field-grid {
@@ -824,7 +1040,7 @@
 
   .saino-experience-card {
     flex-wrap: wrap;
-    padding: 12px;
+    padding: 13px;
   }
 
   .saino-experience-actions {
@@ -834,24 +1050,26 @@
   }
 }
 
-/* Small mobile */
+/* =========================================================
+   17. SMALL MOBILE
+========================================================= */
 
 @media (max-width: 380px) {
-  .saino-profile-field-grid {
-    grid-template-columns: 1fr;
+  .saino-profile-content {
+    padding-right: 11px;
+    padding-left: 11px;
   }
 
-  .saino-profile-content {
-    padding-right: 12px;
-    padding-left: 12px;
+  .saino-profile-field-grid {
+    grid-template-columns: 1fr;
   }
 
   .saino-profile-cover-change {
     top: 9px;
     right: 9px;
-    min-height: 31px;
-    padding: 6px 10px;
-    font-size: 11px;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 10px;
   }
 
   .saino-profile-actions {
@@ -862,64 +1080,32 @@
   .saino-profile-secondary {
     width: 100%;
   }
-}
 
-/* Animation */
-
-@keyframes saino-profile-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* Reduced motion */
-
-@media (prefers-reduced-motion: reduce) {
-  .saino-profile-dialog,
-  .saino-profile-close,
-  .saino-profile-cover-change,
-  .saino-profile-avatar-change,
-  .saino-experience-card,
-  .saino-profile-primary,
-  .saino-profile-secondary {
-    animation: none;
-    transition: none;
+  .saino-profile-header {
+    gap: 8px;
+    padding-right: 11px;
+    padding-left: 11px;
   }
 }
 
 /* =========================================================
-   NAVIGATION VISIBILITY FIX
-   Keep bottom navigation visible on both profile overlays.
-   ========================================================= */
-
-/* Own profile overlay */
+   18. NAVIGATION VISIBILITY
+   Keep bottom navigation visible on profile overlays.
+========================================================= */
 
 #saino-profile-overlay.saino-profile-overlay {
   bottom: calc(70px + env(safe-area-inset-bottom, 0px));
   z-index: 1000;
 }
 
-/* Public profile overlay is styled inline by public-profile-ui.js.
-   !important is required to override that inline stylesheet. */
-
 #saino-public-profile-overlay {
   inset: 0 0 calc(70px + env(safe-area-inset-bottom, 0px)) 0 !important;
   z-index: 1000 !important;
 }
 
-/* Keep public profile content inside the available viewport */
-
 #saino-public-profile-overlay .saino-public-shell {
   min-height: 100%;
 }
-
-/* Mobile navigation-safe sizing */
 
 @media (max-width: 600px) {
   #saino-profile-overlay .saino-profile-dialog {
@@ -929,5 +1115,35 @@
 
   #saino-public-profile-overlay {
     bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* =========================================================
+   19. MOTION
+========================================================= */
+
+@keyframes saino-profile-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saino-profile-dialog,
+  .saino-profile-close,
+  .saino-profile-cover-change,
+  .saino-profile-avatar-change,
+  .saino-profile-detail-card,
+  .saino-experience-card,
+  .saino-profile-primary,
+  .saino-profile-secondary {
+    animation: none !important;
+    transition: none !important;
   }
 }
