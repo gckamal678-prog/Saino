@@ -1,4 +1,3 @@
-
 /* =========================================================
    SAINO — SETTINGS ENHANCEMENTS
    Account | Email | Password | MFA
@@ -410,96 +409,6 @@
 
     scheduleDecorate();
   }
-
-  async function submitFeedback(event) {
-  const form = event.target.closest("[data-saino-feedback-form]");
-  if (!form) return false;
-
-  event.preventDefault();
-
-  const client = CLIENT();
-  const userId = currentUserId();
-
-  const category = form.elements.category.value;
-  const message = form.elements.message.value.trim();
-  const button = form.querySelector('[type="submit"]');
-
-  if (!userId || !client) {
-    showStatus(tr("Please sign in first.", "पहिले लगइन गर्नुहोस्।"), "error");
-    return true;
-  }
-
-  if (message.length < 10 || message.length > 3000) {
-    showStatus(
-      tr(
-        "Message must be 10–3000 characters.",
-        "सन्देश १० देखि ३००० अक्षरको हुनुपर्छ।"
-      ),
-      "error"
-    );
-    return true;
-  }
-
-  buttonBusy(button, true);
-
-  try {
-    const { data: savedFeedback, error } = await client
-      .from("saino_feedback")
-      .insert({
-        user_id: userId,
-        category,
-        message
-      })
-      .select("id")
-      .single();
-
-    if (error) throw error;
-
-    if (savedFeedback?.id) {
-      try {
-        const notification = await client.functions.invoke(
-          "saino-feedback-email",
-          {
-            body: {
-              feedback_id: savedFeedback.id
-            }
-          }
-        );
-
-        if (notification.error) {
-          console.warn(
-            "[Saino] Feedback saved, but email notification failed.",
-            notification.error.message || notification.error
-          );
-        }
-      } catch (notificationError) {
-        console.warn(
-          "[Saino] Feedback saved, but email notification could not be requested.",
-          notificationError
-        );
-      }
-    }
-
-    form.reset();
-
-    showStatus(
-      tr(
-        "Thank you. Your feedback has been submitted.",
-        "धन्यवाद। तपाईंको प्रतिक्रिया पठाइयो।"
-      )
-    );
-  } catch (error) {
-    showStatus(
-      error?.message ||
-      tr("Feedback could not be submitted.", "प्रतिक्रिया पठाउन सकिएन।"),
-      "error"
-    );
-  } finally {
-    buttonBusy(button, false);
-  }
-
-  return true;
-}
 
   async function handlePasswordSubmit(event) {
     const form = event.target.closest("[data-saino-password-form]");
@@ -980,41 +889,86 @@ Content that violates these guidelines may be removed and accounts may be restri
 
     const client = CLIENT();
     const userId = currentUserId();
-
     const category = form.elements.category.value;
     const message = form.elements.message.value.trim();
     const button = form.querySelector('[type="submit"]');
 
     if (!userId || !client) {
-      showStatus(tr("Please sign in first.", "पहिले लगइन गर्नुहोस्।"), "error");
+      showStatus(
+        tr("Please sign in first.", "पहिले लगइन गर्नुहोस्।"),
+        "error"
+      );
       return true;
     }
 
     if (message.length < 10 || message.length > 3000) {
-      showStatus(tr("Message must be 10–3000 characters.", "सन्देश १० देखि ३००० अक्षरको हुनुपर्छ।"), "error");
+      showStatus(
+        tr(
+          "Message must be 10–3000 characters.",
+          "सन्देश १० देखि ३००० अक्षरको हुनुपर्छ।"
+        ),
+        "error"
+      );
       return true;
     }
 
     buttonBusy(button, true);
 
     try {
-      const { error } = await client
+      const { data: savedFeedback, error } = await client
         .from("saino_feedback")
         .insert({
           user_id: userId,
           category,
           message
-        });
+        })
+        .select("id")
+        .single();
 
       if (error) throw error;
+
+      if (savedFeedback?.id) {
+        try {
+          const notification = await client.functions.invoke(
+            "saino-feedback-email",
+            {
+              body: {
+                feedback_id: savedFeedback.id
+              }
+            }
+          );
+
+          if (notification.error) {
+            console.warn(
+              "[Saino] Feedback saved, but email notification failed.",
+              notification.error.message || notification.error
+            );
+          }
+        } catch (notificationError) {
+          console.warn(
+            "[Saino] Feedback saved, but email notification could not be requested.",
+            notificationError
+          );
+        }
+      }
 
       form.reset();
 
       showStatus(
-        tr("Thank you. Your feedback has been submitted.", "धन्यवाद। तपाईंको प्रतिक्रिया पठाइयो।")
+        tr(
+          "Thank you. Your feedback has been submitted.",
+          "धन्यवाद। तपाईंको प्रतिक्रिया पठाइयो।"
+        )
       );
     } catch (error) {
-      showStatus(error?.message || tr("Feedback could not be submitted.", "प्रतिक्रिया पठाउन सकिएन।"), "error");
+      showStatus(
+        error?.message ||
+          tr(
+            "Feedback could not be submitted.",
+            "प्रतिक्रिया पठाउन सकिएन।"
+          ),
+        "error"
+      );
     } finally {
       buttonBusy(button, false);
     }
