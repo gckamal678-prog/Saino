@@ -1,14 +1,12 @@
 
-/* =========================================
-   SAINO — WELCOME & SPLASH SCREEN
-   Extra Small Center Logo
-========================================= */
+/* =========================================================
+   SAINO — NEPALI WELCOME EXPERIENCE
+   Himalayan landscape • Nepal flag • Dhaka identity
+========================================================= */
 
-:root {
-  --saino-blue: #0755d9;
-  --saino-deep-blue: #082b72;
-  --saino-red: #dc2638;
-}
+/* =========================================================
+   01. WELCOME OVERLAY
+========================================================= */
 
 .saino-welcome-overlay {
   position: fixed;
@@ -16,24 +14,48 @@
   inset: 0;
   display: grid;
   place-items: center;
-  overflow-y: auto;
   overflow-x: hidden;
-  padding: 16px 14px;
+  overflow-y: auto;
+  padding: 24px 18px;
+  isolation: isolate;
   color: #fff;
 
   background:
     linear-gradient(
       180deg,
-      rgba(3, 20, 48, .25),
-      rgba(3, 20, 48, .48),
-      rgba(3, 20, 48, .72)
+      rgba(10, 22, 43, .30) 0%,
+      rgba(10, 22, 43, .48) 48%,
+      rgba(10, 22, 43, .84) 100%
     ),
     url("../images/saino-welcome-bg.png")
       center center / cover no-repeat;
 
-  opacity: 1;
-  transition: opacity .45s ease, visibility .45s ease;
-  isolation: isolate;
+  transition:
+    opacity .45s ease,
+    visibility .45s ease;
+}
+
+.saino-welcome-overlay::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0,
+      transparent 17px,
+      rgba(255, 255, 255, .035) 17px,
+      rgba(255, 255, 255, .035) 18px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0,
+      transparent 17px,
+      rgba(220, 20, 60, .045) 17px,
+      rgba(220, 20, 60, .045) 18px
+    );
+  content: "";
+  pointer-events: none;
 }
 
 .saino-welcome-overlay.is-leaving {
@@ -42,126 +64,194 @@
   pointer-events: none;
 }
 
+/* =========================================================
+   02. CONTENT
+========================================================= */
+
 .saino-welcome-content {
-  width: min(100%, 440px);
+  position: relative;
+  width: min(100%, 460px);
   margin: auto;
   text-align: center;
   animation: saino-welcome-rise .7s both ease-out;
 }
 
 .saino-welcome-flag {
-  margin-bottom: 6px;
-  font-size: 25px;
-  filter: drop-shadow(0 4px 8px rgba(0,0,0,.3));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+  font-size: 27px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35));
 }
 
-/* Extra small center logo */
+/* =========================================================
+   03. LOGO
+========================================================= */
 
 .saino-welcome-logo {
   display: block;
   width: min(43vw, 175px);
   height: auto;
   max-height: 22vh;
+  margin: 0 auto 17px;
+  border-radius: 17px;
   object-fit: contain;
   object-position: center;
-  margin: 0 auto 14px;
-  border-radius: 16px;
-  filter: drop-shadow(0 7px 14px rgba(0,0,0,.35));
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .38));
 }
+
+/* =========================================================
+   04. BRAND NAME
+========================================================= */
 
 .saino-welcome-name {
   margin: 0;
   color: #fff;
-  font-size: clamp(34px, 9vw, 48px);
+  font-family: var(--saino-font-nepali);
+  font-size: clamp(36px, 9vw, 52px);
   font-weight: 900;
-  text-shadow: 0 3px 8px rgba(0,0,0,.55);
+  line-height: 1.3;
+  letter-spacing: -.5px;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, .55);
 }
 
 .saino-welcome-underline {
-  width: 85px;
+  width: 76px;
   height: 5px;
-  margin: 8px auto 13px;
-  border-radius: 99px;
-  background: var(--saino-red);
+  margin: 11px auto 17px;
+  border-radius: var(--saino-radius-full);
+  background:
+    linear-gradient(
+      90deg,
+      var(--saino-primary) 0 62%,
+      #fff 62% 72%,
+      var(--saino-blue) 72% 100%
+    );
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .2);
 }
 
+/* =========================================================
+   05. SLOGAN AND DESCRIPTION
+========================================================= */
+
 .saino-welcome-slogan {
-  margin: 0 0 10px;
+  margin: 0 0 11px;
   color: #fff;
-  font-size: clamp(16px, 4.2vw, 21px);
-  font-weight: 900;
-  text-shadow: 0 2px 7px rgba(0,0,0,.7);
+  font-family: var(--saino-font-nepali);
+  font-size: clamp(17px, 4.4vw, 22px);
+  font-weight: 800;
+  line-height: 1.65;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .65);
 }
 
 .saino-welcome-description {
-  max-width: 360px;
-  margin: 10px auto 18px;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.8;
-  text-shadow: 0 2px 7px rgba(0,0,0,.85);
+  max-width: 370px;
+  margin: 10px auto 23px;
+  color: rgba(255, 255, 255, .94);
+  font-family: var(--saino-font-nepali);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.9;
+  text-shadow: 0 2px 7px rgba(0, 0, 0, .8);
 }
+
+/* =========================================================
+   06. ACTION BUTTONS
+========================================================= */
 
 .saino-welcome-actions {
   display: grid;
-  gap: 10px;
-  width: min(100%, 300px);
+  width: min(100%, 310px);
+  gap: 11px;
   margin: 0 auto;
 }
 
 .saino-welcome-start,
 .saino-welcome-skip {
+  display: inline-flex;
   width: 100%;
-  min-height: 48px;
-  padding: 11px 17px;
-  border: 0;
-  border-radius: 999px;
-  font: inherit;
+  min-height: 49px;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--saino-radius-md);
+  font-family: var(--saino-font-nepali);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 750;
   cursor: pointer;
-  transition: transform .18s ease, box-shadow .18s ease;
+  transition:
+    background var(--saino-transition),
+    border-color var(--saino-transition),
+    transform var(--saino-transition),
+    box-shadow var(--saino-transition);
 }
 
 .saino-welcome-start {
+  border-color: var(--saino-primary);
+  background: var(--saino-primary);
   color: #fff;
-  background: linear-gradient(110deg, #0755d9, #07358f);
-  box-shadow: 0 8px 20px rgba(0,30,100,.35);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .25);
+}
+
+.saino-welcome-start:hover {
+  border-color: var(--saino-primary-dark);
+  background: var(--saino-primary-dark);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, .3);
 }
 
 .saino-welcome-skip {
-  color: #082b72;
+  border-color: rgba(255, 255, 255, .65);
+  background: rgba(255, 255, 255, .95);
+  color: var(--saino-blue);
+}
+
+.saino-welcome-skip:hover {
+  border-color: #fff;
   background: #fff;
+  color: var(--saino-primary);
 }
 
 .saino-welcome-start:active,
 .saino-welcome-skip:active {
-  transform: scale(.97);
+  transform: scale(.98);
 }
 
+/* =========================================================
+   07. BOTTOM NOTE
+========================================================= */
+
 .saino-welcome-bottom-note {
-  margin: 18px 0 0;
-  color: #fff;
+  margin: 21px 0 0;
+  color: rgba(255, 255, 255, .9);
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
-  font-weight: 800;
-  text-shadow: 0 2px 6px rgba(0,0,0,.85);
+  font-weight: 600;
+  line-height: 1.8;
+  text-shadow: 0 2px 7px rgba(0, 0, 0, .8);
 }
+
+/* =========================================================
+   08. SPLASH LOADING
+========================================================= */
 
 .saino-splash-loading {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  margin-top: 20px;
+  gap: 10px;
+  margin-top: 22px;
   color: #fff;
+  font-family: var(--saino-font-nepali);
   font-size: 13px;
-  font-weight: 700;
-  text-shadow: 0 2px 6px rgba(0,0,0,.7);
+  font-weight: 600;
+  text-shadow: 0 2px 7px rgba(0, 0, 0, .75);
 }
 
 .saino-splash-dots {
   display: flex;
+  align-items: center;
   gap: 5px;
 }
 
@@ -181,11 +271,16 @@
   animation-delay: .3s;
 }
 
+/* =========================================================
+   09. ANIMATIONS
+========================================================= */
+
 @keyframes saino-welcome-rise {
   from {
     opacity: 0;
     transform: translateY(16px) scale(.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -193,63 +288,101 @@
 }
 
 @keyframes saino-dot-pulse {
-  0%, 60%, 100% {
+  0%,
+  60%,
+  100% {
     opacity: .35;
     transform: translateY(0);
   }
+
   30% {
     opacity: 1;
     transform: translateY(-5px);
   }
 }
 
+/* =========================================================
+   10. SMALL MOBILE
+========================================================= */
+
 @media (max-width: 380px) {
   .saino-welcome-overlay {
-    padding: 12px;
+    padding: 16px 12px;
   }
 
   .saino-welcome-logo {
-    width: min(40vw, 150px);
+    width: min(40vw, 145px);
     max-height: 19vh;
     margin-bottom: 12px;
   }
 
+  .saino-welcome-name {
+    font-size: 35px;
+  }
+
   .saino-welcome-description {
-    margin-bottom: 15px;
-    font-size: 14px;
+    margin-bottom: 17px;
+    font-size: 13px;
   }
 
   .saino-welcome-actions {
-    width: min(100%, 280px);
+    width: min(100%, 285px);
   }
 }
 
+/* =========================================================
+   11. SHORT SCREENS
+========================================================= */
+
 @media (max-height: 700px) {
   .saino-welcome-overlay {
-    padding-top: 10px;
-    padding-bottom: 10px;
+    padding-top: 12px;
+    padding-bottom: 12px;
   }
 
   .saino-welcome-logo {
-    width: min(38vw, 145px);
+    width: min(36vw, 140px);
     max-height: 17vh;
     margin-bottom: 9px;
   }
 
+  .saino-welcome-name {
+    font-size: clamp(32px, 8vw, 43px);
+  }
+
+  .saino-welcome-underline {
+    margin-top: 7px;
+    margin-bottom: 10px;
+  }
+
   .saino-welcome-description {
-    margin-bottom: 12px;
+    margin-bottom: 13px;
   }
 
   .saino-welcome-bottom-note {
-    margin-top: 12px;
+    margin-top: 13px;
   }
+
+  .saino-splash-loading {
+    margin-top: 13px;
+  }
+}
+
+/* =========================================================
+   12. ACCESSIBILITY
+========================================================= */
+
+.saino-welcome-start:focus-visible,
+.saino-welcome-skip:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .saino-welcome-overlay,
   .saino-welcome-content,
   .saino-splash-dots span {
-    animation: none !important;
-    transition: none !important;
+    animation: none;
+    transition: none;
   }
 }
