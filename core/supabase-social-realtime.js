@@ -1,4 +1,3 @@
-
 (function (global) {
   "use strict";
 
@@ -10,7 +9,9 @@
     "friendships",
     "user_follows",
     "user_blocks",
-    "chat_preferences"
+    "chat_preferences",
+    "stories",
+    "story_views"
   ];
 
   let channel = null;
@@ -68,11 +69,13 @@
   }
 
   function refreshFeature(table, payload) {
+    const record = payload?.new || payload?.old || null;
+
     const detail = {
       source: "realtime",
       table,
       eventType: payload?.eventType || "",
-      record: payload?.new || payload?.old || null
+      record
     };
 
     if (
@@ -97,6 +100,22 @@
       });
 
       emit("ksk:chat-preferences-realtime", detail);
+      return;
+    }
+
+    if (table === "stories") {
+      emit("ksk:stories-cloud-change", {
+        ...detail,
+        action: "realtime"
+      });
+      return;
+    }
+
+    if (table === "story_views") {
+      emit("ksk:stories-cloud-change", {
+        ...detail,
+        action: "view"
+      });
     }
   }
 
