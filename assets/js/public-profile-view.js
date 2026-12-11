@@ -1,762 +1,976 @@
-/* Saino Profile View — Profile overlay and HTML presentation only. */
+
+/* =========================================================
+SAINO — PUBLIC PROFILE VIEW
+Overlay • Styles • HTML presentation
+========================================================= */
+
 (function (global) {
   "use strict";
 
-  if (global.SainoProfileView) return;
+  if (global.SainoPublicProfileView) return;
 
-  const root = () => document.getElementById("saino-profile-overlay");
+  let overlay = null;
 
-  function ensureOverlay(tr) {
-    if (root()) return root();
+  const safeURL = value => {
+    try {
+      const url = new URL(
+        String(value || ""),
+        global.location.href
+      );
 
-    const overlay = document.createElement("div");
-    overlay.id = "saino-profile-overlay";
-    overlay.className = "saino-profile-overlay";
-    overlay.hidden = true;
+      return ["https:", "http:"].includes(url.protocol)
+        ? url.href
+        : "";
+    } catch (_) {
+      return "";
+    }
+  };
 
-    overlay.innerHTML = `
-      <section
-        class="saino-profile-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="saino-profile-title"
-      >
-        <header class="saino-profile-header">
-          <div>
-            <p class="saino-profile-eyebrow">SAINO</p>
-            <h2 id="saino-profile-title">
-              ${tr("Your profile", "तपाईंको प्रोफाइल")}
-            </h2>
-          </div>
-
-          <div
-            class="saino-profile-header-actions"
-            data-profile-header-actions
-          ></div>
-        </header>
-
-        <div
-          class="saino-profile-content"
-          data-profile-content
-          aria-live="polite"
-        ></div>
-      </section>
-    `;
-
-    document.body.appendChild(overlay);
-    return overlay;
+  function initials(value) {
+    return String(value || "S")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => Array.from(part)[0] || "")
+      .join("")
+      .toUpperCase() || "S";
   }
 
-  function content() {
-    return root()?.querySelector("[data-profile-content]");
-  }
+  function image(url, className, fallback, esc) {
+    const src = safeURL(url);
 
-  function headerActions() {
-    return root()?.querySelector("[data-profile-header-actions]");
-  }
-
-  function renderLoading(tr) {
-    const actions = headerActions();
-    if (actions) actions.innerHTML = "";
-
-    const node = content();
-
-    if (node) {
-      node.innerHTML = `
-        <div class="saino-profile-loading">
-          ${tr("Loading profile…", "प्रोफाइल लोड हुँदैछ…")}
+    if (!src) {
+      return `
+        <div class="${className} saino-public-placeholder">
+          ${esc(fallback)}
         </div>`;
     }
+
+    return `
+      <div class="${className}">
+        <img
+          src="${esc(src)}"
+          alt=""
+          loading="lazy"
+          referrerpolicy="no-referrer"
+        >
+      </div>`;
   }
 
-  function renderHeaderActions(mode, tr) {
-    const actions = headerActions();
-    if (!actions) return;
-
-    if (mode === "edit") {
-      actions.innerHTML = `
-        <button
-          type="button"
-          class="saino-profile-secondary saino-profile-action-compact"
-          data-profile-action="back-to-view"
-        >
-          ${tr("Back to profile", "प्रोफाइलमा फर्कनुहोस्")}
-        </button>
-      `;
+  function ensureStyles() {
+    if (document.getElementById("saino-public-profile-style")) {
       return;
     }
 
-    actions.innerHTML = `
-      <button
-        type="button"
-        class="saino-profile-primary saino-profile-action-compact"
-        data-profile-action="enter-edit"
-      >
-        ${tr("Edit profile", "प्रोफाइल सम्पादन")}
-      </button>
+    const style = document.createElement("style");
+
+    style.id = "saino-public-profile-style";
+    style.textContent = `
+      #saino-public-profile-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10050;
+        display: flex;
+        justify-content: center;
+        align-items: stretch;
+        background: var(--saino-bg, var(--background, #f5f6f8));
+        color: var(--saino-text, var(--text-primary, #202124));
+        overflow: auto;
+      }
+
+      #saino-public-profile-overlay[hidden] {
+        display: none !important;
+      }
+
+      .saino-public-shell {
+        width: 100%;
+        max-width: 760px;
+        min-height: 100%;
+        background: var(--saino-surface, var(--surface, #fff));
+      }
+
+      .saino-public-header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 54px;
+        padding: 8px 14px;
+        background: var(--saino-surface, #fff);
+        border-bottom: 1px solid var(--saino-border, #e5e7eb);
+      }
+
+      .saino-public-header h2 {
+        flex: 1;
+        margin: 0;
+        font-size: 17px;
+      }
+
+      .saino-public-header button,
+      .saino-public-action {
+        border: 1px solid var(--saino-border, #ddd);
+        border-radius: 9px;
+        padding: 8px 12px;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+      }
+
+      .saino-public-content {
+        padding: 14px;
+      }
+
+      .saino-public-cover {
+        width: 100%;
+        height: 190px;
+        overflow: hidden;
+        border-radius: 12px;
+        background: var(--saino-muted, #e8e8e8);
+      }
+
+      .saino-public-cover img,
+      .saino-public-avatar img,
+      .saino-public-post-media img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .saino-public-avatar {
+        width: 92px;
+        height: 92px;
+        margin-top: -42px;
+        margin-left: 18px;
+        position: relative;
+        overflow: hidden;
+        border: 4px solid var(--saino-surface, #fff);
+        border-radius: 50%;
+        background: var(--saino-muted, #eee);
+      }
+
+      .saino-public-placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--saino-text, #444);
+        font-weight: 700;
+        font-size: 22px;
+      }
+
+      .saino-public-identity {
+        padding: 10px 4px 16px;
+      }
+
+      .saino-public-identity h3 {
+        margin: 0 0 5px;
+        font-size: 21px;
+      }
+
+      .saino-public-identity p {
+        margin: 5px 0;
+        color: var(--saino-muted-text, #777);
+        overflow-wrap: anywhere;
+      }
+
+      .saino-public-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .saino-public-action.primary {
+        background: var(--saino-primary, #315efb);
+        border-color: var(--saino-primary, #315efb);
+        color: white;
+      }
+
+      .saino-public-section {
+        margin-top: 14px;
+        padding: 14px;
+        border: 1px solid var(--saino-border, #e5e7eb);
+        border-radius: 12px;
+        background: var(--saino-surface, #fff);
+      }
+
+      .saino-public-section h3 {
+        margin: 0 0 12px;
+        font-size: 17px;
+      }
+
+      .saino-public-post {
+        margin-top: 12px;
+        padding: 14px;
+        border: 1px solid var(--saino-border, #e5e7eb);
+        border-radius: 12px;
+        overflow-wrap: anywhere;
+      }
+
+      .saino-public-post p {
+        white-space: pre-wrap;
+        line-height: 1.5;
+      }
+
+      .saino-public-post-media {
+        width: 100%;
+        max-height: 420px;
+        overflow: hidden;
+        border-radius: 9px;
+        background: var(--saino-muted, #eee);
+      }
+
+      .saino-public-post-media img {
+        display: block;
+        max-height: 420px;
+      }
+
+      .saino-public-muted {
+        color: var(--saino-muted-text, #777);
+        font-size: 13px;
+      }
+
+      /* POST ACTIONS */
+
+      .saino-public-post-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--saino-border, #e8ecef);
+      }
+
+      .saino-public-post-actions button {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 38px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .saino-public-post-actions button.is-active {
+        color: var(--saino-primary, #0755d9);
+        background: var(--saino-surface-soft, rgba(7,85,217,.08));
+        font-weight: 700;
+      }
+
+      .saino-public-post-actions button:disabled {
+        opacity: .55;
+        cursor: wait;
+      }
+
+      /* REACTION PICKER */
+
+      .saino-public-reaction-picker {
+        display:flex; align-items:center; flex-wrap:wrap;
+        gap:7px; margin-top:8px;
+      }
+
+      .saino-public-reaction-picker button {
+        min-width:38px; min-height:36px; padding:5px 8px;
+        border:1px solid var(--saino-border,#e5e7eb);
+        border-radius:9px; background:var(--saino-surface,#fff);
+        color:inherit; font-size:19px; cursor:pointer;
+      }
+
+      .saino-public-reaction-picker button.is-active {
+        border-color:var(--saino-primary,#315efb);
+        background:var(--saino-surface-soft,rgba(7,85,217,.10));
+        box-shadow:inset 0 0 0 1px var(--saino-primary,#315efb);
+      }
+
+      .saino-public-reaction-picker button:disabled {
+        opacity:.55;
+        cursor:wait;
+      }
+
+      /* COMMENTS */
+
+      .saino-public-comments-panel {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--saino-border, #e8ecef);
+      }
+
+      .saino-public-comments-panel[hidden] {
+        display: none !important;
+      }
+
+      .saino-public-comments-list {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .saino-public-comment {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 9px 10px;
+        border-radius: 9px;
+        background: var(--saino-surface-soft, #f5f7f8);
+      }
+
+      .saino-public-comment-main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .saino-public-comment-author {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--saino-primary, #0755d9);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .saino-public-comment-text {
+        margin: 4px 0 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .saino-public-comment-delete {
+        border: 0;
+        background: transparent;
+        color: var(--saino-muted-text, #777);
+        cursor: pointer;
+      }
+
+      .saino-public-comment-form {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+      }
+
+      .saino-public-comment-form textarea {
+        flex: 1;
+        min-width: 0;
+        min-height: 40px;
+        max-height: 110px;
+        resize: vertical;
+        padding: 9px 10px;
+        border: 1px solid var(--saino-border, #ddd);
+        border-radius: 9px;
+        background: var(--saino-surface, #fff);
+        color: inherit;
+        font: inherit;
+      }
+
+      .saino-public-comment-form button {
+        min-height: 40px;
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--saino-primary, #0755d9);
+        color: #fff;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .saino-public-comment-form button:disabled {
+        opacity: .55;
+        cursor: wait;
+      }
+
+      .saino-public-loading,
+      .saino-public-error,
+      .saino-public-empty {
+        padding: 22px 12px;
+        text-align: center;
+      }
+
+      .saino-public-line {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--saino-border, #eee);
+      }
+
+      .saino-public-line:last-child {
+        border-bottom: 0;
+      }
+
+      @media (max-width: 520px) {
+        .saino-public-cover {
+          height: 150px;
+        }
+
+        .saino-public-content {
+          padding: 10px;
+        }
+      }
     `;
+
+    document.head.appendChild(style);
   }
 
-  function renderExperienceSummaryItems(type, ctx) {
-    const { experiences, formatMonthYear, tr, esc } = ctx;
-    const list = experiences.filter(item => item.type === type);
+  function ensureOverlay(tr) {
+    if (overlay?.isConnected) return overlay;
 
-    if (!list.length) {
+    overlay = document.getElementById(
+      "saino-public-profile-overlay"
+    );
+
+    if (overlay) return overlay;
+
+    ensureStyles();
+
+    overlay = document.createElement("div");
+    overlay.id = "saino-public-profile-overlay";
+    overlay.hidden = true;
+
+    overlay.innerHTML = `
+      <main class="saino-public-shell" role="dialog"
+        aria-modal="true"
+        aria-label="${tr("Public profile", "सार्वजनिक प्रोफाइल")}">
+
+        <header class="saino-public-header">
+
+          <h2>${tr("Profile", "प्रोफाइल")}</h2>
+
+          <button type="button"
+            data-public-action="refresh">
+            ${tr("Refresh", "रिफ्रेस")}
+          </button>
+        </header>
+
+        <div class="saino-public-content"
+          data-public-content
+          aria-live="polite">
+        </div>
+      </main>
+    `;
+
+    document.body.appendChild(overlay);
+
+    return overlay;
+  }
+
+  function content(root) {
+    return root?.querySelector("[data-public-content]") || null;
+  }
+
+  function renderLoading(root, tr) {
+    const node = content(root);
+    if (!node) return;
+
+    node.innerHTML = `
+      <div class="saino-public-loading">
+        ${tr("Loading profile…", "प्रोफाइल लोड हुँदैछ…")}
+      </div>`;
+  }
+
+  function renderError(root, message) {
+    const node = content(root);
+    if (!node) return;
+
+    node.innerHTML = `
+      <div class="saino-public-error">
+        ${message}
+      </div>`;
+  }
+
+  function formatDate(value, english) {
+    if (!value) return "";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return new Intl.DateTimeFormat(
+      english ? "en" : "ne",
+      { dateStyle: "medium" }
+    ).format(date);
+  }
+
+  function renderRelationship(ctx) {
+    const { relationship, busy, tr } = ctx;
+    const state = relationship?.state || "none";
+
+    if (state === "friend") {
       return `
-        <p class="saino-profile-muted-value">
-          ${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}
-        </p>`;
+        <button class="saino-public-action"
+          type="button" disabled>
+          ${tr("Friends", "साथी हुनुहुन्छ")}
+        </button>
+
+        <button class="saino-public-action primary"
+          type="button"
+          data-public-action="message"
+          ${busy ? "disabled" : ""}>
+          ${tr("Message", "मेसेज")}
+        </button>`;
+    }
+
+    if (state === "pending_sent") {
+      return `
+        <button class="saino-public-action"
+          type="button"
+          data-public-action="cancel-request"
+          ${busy ? "disabled" : ""}>
+          ${tr("Cancel request", "Request रद्द गर्नुहोस्")}
+        </button>`;
+    }
+
+    if (state === "pending_received") {
+      return `
+        <button class="saino-public-action primary"
+          type="button"
+          data-public-action="accept-request"
+          ${busy ? "disabled" : ""}>
+          ${tr("Accept request", "Request स्वीकार गर्नुहोस्")}
+        </button>
+
+        <button class="saino-public-action"
+          type="button"
+          data-public-action="reject-request"
+          ${busy ? "disabled" : ""}>
+          ${tr("Decline", "अस्वीकार")}
+        </button>`;
+    }
+
+    if (state === "blocked" || relationship?.blocked) {
+      return `
+        <button class="saino-public-action" type="button" disabled>
+          ${tr("Unavailable", "उपलब्ध छैन")}
+        </button>`;
     }
 
     return `
-      <div class="saino-profile-detail-entries">
-        ${list.map(item => {
-          const startLabel = formatMonthYear(item.startDate);
-          const endLabel = item.isCurrent
-            ? tr("Present", "हाल")
-            : formatMonthYear(item.endDate);
-
-          const period = [startLabel, endLabel]
-            .filter(Boolean)
-            .join(" – ");
-
-          return `
-            <div class="saino-profile-entry-item">
-              <div class="saino-profile-entry-title">
-                ${esc(item.roleTitle)}
-              </div>
-
-              <div class="saino-profile-entry-sub">
-                ${esc(item.organizationName)}
-                ${period ? ` · ${esc(period)}` : ""}
-              </div>
-
-              ${item.description
-                ? `<p class="saino-profile-entry-desc">${esc(item.description)}</p>`
-                : ""
-              }
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `;
+      <button class="saino-public-action primary"
+        type="button"
+        data-public-action="send-request"
+        ${busy ? "disabled" : ""}>
+        ${tr("Add friend", "साथी बनाउनुहोस्")}
+      </button>`;
   }
 
-  function renderProfileView(node, ctx) {
+  function renderBirthday(birthday, tr, esc, english) {
+    if (!birthday?.birthMonth || !birthday?.birthDay) {
+      return "";
+    }
+
+    const date = new Date(
+      2000,
+      birthday.birthMonth - 1,
+      birthday.birthDay
+    );
+
+    return `
+      <div class="saino-public-line">
+        <strong>${tr("Birthday", "जन्मदिन")}</strong>
+        <div>${esc(date.toLocaleDateString(
+          english ? "en" : "ne",
+          { month: "long", day: "numeric" }
+        ))}</div>
+      </div>`;
+  }
+
+  function renderExperiences(experiences, tr, esc, english) {
+    if (!experiences.length) return "";
+
+    return experiences.map(item => {
+      const title = item.roleTitle || "";
+      const organization = item.organizationName || "";
+
+      const dates = [
+        formatDate(item.startDate, english),
+        item.isCurrent
+          ? tr("Present", "हालसम्म")
+          : formatDate(item.endDate, english)
+      ].filter(Boolean).join(" – ");
+
+      return `
+        <div class="saino-public-line">
+          <strong>${esc(title)}</strong>
+          <div>${esc(organization)}</div>
+          ${dates
+            ? `<div class="saino-public-muted">${esc(dates)}</div>`
+            : ""}
+          ${item.description
+            ? `<p>${esc(item.description)}</p>`
+            : ""}
+        </div>`;
+    }).join("");
+  }
+
+  function getPostState(postId, postStates) {
+    return postStates[String(postId)] || {
+      likes: 0,
+      liked: false,
+      myReaction: null,
+      reactionCounts: {},
+      saved: false
+    };
+  }
+
+  function renderPost(post, ctx) {
     const {
-      profile,
-      birthday,
-      auth,
-      displayName,
-      initials,
-      imageMarkup,
-      formatBirthdayDisplay,
-      visibilityLabel,
+      postStates,
+      reactionEmojis,
+      tr,
+      esc,
+      english
+    } = ctx;
+
+    const postId = String(post.id || "");
+    const media = safeURL(post.mediaUrl);
+    const isImage = String(post.mediaType || "")
+      .startsWith("image/");
+    const state = getPostState(postId, postStates);
+
+    return `
+      <article class="saino-public-post"
+        data-public-post-id="${esc(postId)}">
+
+        <div class="saino-public-muted">
+          ${esc(formatDate(post.createdAt, english))}
+        </div>
+
+        ${post.text
+          ? `<p>${esc(post.text)}</p>`
+          : ""}
+
+        ${media && isImage
+          ? `
+            <div class="saino-public-post-media">
+              <img src="${esc(media)}"
+                alt="${tr("Post image", "पोस्टको फोटो")}"
+                loading="lazy"
+                referrerpolicy="no-referrer">
+            </div>`
+          : ""}
+
+        <div class="saino-public-post-actions">
+
+          <button type="button"
+            data-public-action="like-post"
+            data-post-id="${esc(postId)}"
+            class="${state.myReaction ? "is-active" : ""}"
+            aria-pressed="${String(Boolean(state.myReaction))}">
+            ${state.myReaction || "🌹"}
+            ${tr("Like", "मन पर्यो")}
+            <span data-public-like-count>
+              ${Number(state.likes || 0)}
+            </span>
+          </button>
+
+          <button type="button"
+            data-public-action="toggle-comments"
+            data-post-id="${esc(postId)}"
+            aria-expanded="false">
+            💬 ${tr("Comments", "टिप्पणी")}
+            <span data-public-comment-count>
+              ${Number(post.commentCount || 0)}
+            </span>
+          </button>
+
+        </div>
+
+        <div class="saino-public-reaction-picker"
+          role="group"
+          aria-label="${tr("Choose a reaction", "प्रतिक्रिया छान्नुहोस्")}">
+          ${reactionEmojis.map(emoji => `
+            <button type="button"
+              data-public-action="reaction-option"
+              data-post-id="${esc(postId)}"
+              data-emoji="${emoji}"
+              aria-label="${esc(
+                emoji === "🌹" ? tr("Like", "मन पर्यो") :
+                emoji === "😘" ? tr("Love", "माया") :
+                emoji === "😢" ? tr("Sad", "दुःखी") :
+                emoji === "😠" ? tr("Angry", "रिस") :
+                tr("Funny", "हाँसो")
+              )}"
+              aria-pressed="${String(state.myReaction === emoji)}"
+              class="${state.myReaction === emoji ? "is-active" : ""}">
+              ${emoji}
+            </button>
+          `).join("")}
+        </div>
+
+        <section class="saino-public-comments-panel"
+          data-public-comments-panel
+          hidden>
+
+          <div class="saino-public-comments-list"
+            data-public-comments-list>
+            <p class="saino-public-muted">
+              ${tr(
+                "Open comments to load them.",
+                "टिप्पणी हेर्न खोल्नुहोस्।"
+              )}
+            </p>
+          </div>
+
+          <form class="saino-public-comment-form"
+            data-public-comment-form
+            data-post-id="${esc(postId)}">
+
+            <textarea
+              name="comment"
+              rows="1"
+              maxlength="5000"
+              required
+              placeholder="${tr(
+                "Write a comment…",
+                "टिप्पणी लेख्नुहोस्…"
+              )}">
+            </textarea>
+
+            <button type="submit">
+              ${tr("Send", "पठाउनुहोस्")}
+            </button>
+
+          </form>
+        </section>
+
+      </article>`;
+  }
+
+  function findPostArticle(root, postId) {
+    const id = String(postId || "");
+
+    return [
+      ...(root?.querySelectorAll("[data-public-post-id]") || [])
+    ].find(article =>
+      article.dataset.publicPostId === id
+    ) || null;
+  }
+
+  function updatePostInteractionUI(root, postId, ctx) {
+    const {
+      postStates,
+      posts,
       tr,
       esc
     } = ctx;
 
-    const name = displayName();
-    const email = auth()?.getUser?.()?.email || "";
-    const bioText = String(profile.bio || "").trim();
-    const locationText = String(profile.location || "").trim();
-    const bdayText = formatBirthdayDisplay();
+    const id = String(postId || "");
+    const article = findPostArticle(root, id);
+
+    if (!article) return;
+
+    const state = getPostState(id, postStates);
+
+    const like = article.querySelector(
+      '[data-public-action="like-post"]'
+    );
+
+    if (like) {
+      like.classList.toggle(
+        "is-active",
+        Boolean(state.myReaction)
+      );
+
+      like.setAttribute(
+        "aria-pressed",
+        String(Boolean(state.myReaction))
+      );
+
+      like.innerHTML =
+        `${esc(state.myReaction || "🌹")} ` +
+        `${tr("Like", "मन पर्यो")} ` +
+        `<span data-public-like-count>` +
+        `${Number(state.likes || 0)}</span>`;
+    }
+
+    article.querySelectorAll(
+      '[data-public-action="reaction-option"]'
+    ).forEach(option => {
+      const selected = state.myReaction === option.dataset.emoji;
+      option.classList.toggle("is-active", selected);
+      option.setAttribute("aria-pressed", String(selected));
+    });
+
+    const post = posts.find(item =>
+      String(item.id) === id
+    );
+
+    const count = article.querySelector(
+      "[data-public-comment-count]"
+    );
+
+    if (count && post) {
+      count.textContent = String(
+        Number(post.commentCount || 0)
+      );
+    }
+  }
+
+  function renderPostComments(root, postId, comments, ctx) {
+    const { currentUserId, tr, esc } = ctx;
+
+    const host = findPostArticle(root, postId)?.querySelector(
+      "[data-public-comments-list]"
+    );
+
+    if (!host) return;
+
+    if (!comments.length) {
+      host.innerHTML = `
+        <p class="saino-public-muted">
+          ${tr("No comments yet.", "अहिलेसम्म टिप्पणी छैन।")}
+        </p>`;
+      return;
+    }
+
+    const me = currentUserId();
+
+    host.innerHTML = comments.map(comment => {
+      const authorId = String(comment.userId || "");
+      const own = authorId && authorId === me;
+
+      return `
+        <div class="saino-public-comment"
+          data-public-comment-id="${esc(comment.id)}">
+
+          <div class="saino-public-comment-main">
+
+            <button type="button"
+              class="saino-public-comment-author"
+              data-public-action="commenter-profile"
+              data-user-id="${esc(authorId)}"
+              ${authorId ? "" : "disabled"}>
+              ${esc(
+                comment.author ||
+                tr("Saino member", "Saino सदस्य")
+              )}
+            </button>
+
+            <p class="saino-public-comment-text">
+              ${esc(comment.text)}
+            </p>
+
+          </div>
+
+          ${own ? `
+            <button type="button"
+              class="saino-public-comment-delete"
+              data-public-action="delete-comment"
+              data-post-id="${esc(postId)}"
+              data-comment-id="${esc(comment.id)}"
+              aria-label="${tr(
+                "Delete comment",
+                "टिप्पणी मेटाउनुहोस्"
+              )}">
+              ×
+            </button>
+          ` : ""}
+
+        </div>`;
+    }).join("");
+  }
+
+  function render(ctx) {
+    const {
+      profile,
+      birthday,
+      experiences,
+      posts,
+      relationship,
+      busy,
+      postStates,
+      reactionEmojis,
+      tr,
+      esc,
+      english,
+      root
+    } = ctx;
+
+    const node = content(root);
+
+    if (!profile || !node) return;
+
+    const name =
+      profile.name ||
+      [profile.firstName, profile.lastName]
+        .filter(Boolean)
+        .join(" ") ||
+      tr("Saino member", "Saino सदस्य");
+
+    const avatar = profile.avatar || "";
+    const cover = profile.cover || "";
 
     node.innerHTML = `
-      <div class="saino-profile-hero">
-        ${imageMarkup(profile.cover, "saino-profile-cover", "")}
-        <div class="saino-profile-avatar-wrap">
-          ${imageMarkup(profile.avatar, "saino-profile-avatar", initials(name))}
-        </div>
-      </div>
+      <section>
+        ${image(cover, "saino-public-cover", "", esc)}
 
-      <div class="saino-profile-identity">
-        <h3>${esc(name)}</h3>
-        ${email ? `<p class="saino-profile-email">${esc(email)}</p>` : ""}
-      </div>
+        ${image(
+          avatar,
+          "saino-public-avatar",
+          initials(name),
+          esc
+        )}
 
-      <div class="saino-profile-details-list"
-        aria-label="${esc(tr("Profile details", "प्रोफाइल विवरण"))}">
+        <div class="saino-public-identity">
+          <h3>${esc(name)}</h3>
 
-        <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">${tr("About", "आफ्नो परिचय")}</div>
-          <div class="saino-profile-detail-value">
-            ${bioText
-              ? `<p>${esc(bioText)}</p>`
-              : `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`}
+          ${profile.bio
+            ? `<p>${esc(profile.bio)}</p>`
+            : ""}
+
+          ${profile.location
+            ? `<p>${esc(profile.location)}</p>`
+            : ""}
+
+          <div class="saino-public-actions">
+            ${renderRelationship({
+              relationship,
+              busy,
+              tr
+            })}
           </div>
         </div>
+      </section>
 
-        <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">${tr("Location", "ठेगाना")}</div>
-          <div class="saino-profile-detail-value">
-            ${locationText
-              ? `<p>${esc(locationText)}</p>`
-              : `<p class="saino-profile-muted-value">${esc(tr("Not added yet", "अहिलेसम्म थपिएको छैन"))}</p>`}
-          </div>
-        </div>
+      ${(birthday || experiences.length)
+        ? `
+          <section class="saino-public-section">
+            <h3>${tr("About", "विवरण")}</h3>
+            ${renderBirthday(birthday, tr, esc, english)}
+            ${renderExperiences(experiences, tr, esc, english)}
+          </section>`
+        : ""}
 
-        <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">
-            ${tr("Birthday", "जन्मदिन")}
-            <span class="saino-profile-privacy-tag">
-              ${esc(visibilityLabel(birthday?.birthdayVisibility))}
-            </span>
-          </div>
-          <div class="saino-profile-detail-value">
-            <p>${esc(bdayText)}</p>
-          </div>
-        </div>
+      <section class="saino-public-section">
+        <h3>${tr("Posts", "पोस्टहरू")}</h3>
 
-        <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">${tr("Work", "काम")}</div>
-          <div class="saino-profile-detail-value">
-            ${renderExperienceSummaryItems("work", ctx)}
-          </div>
-        </div>
-
-        <div class="saino-profile-detail-card">
-          <div class="saino-profile-detail-label">${tr("Study", "अध्ययन")}</div>
-          <div class="saino-profile-detail-value">
-            ${renderExperienceSummaryItems("study", ctx)}
-          </div>
-        </div>
-      </div>
-
-      <section class="saino-profile-settings-list"
-        aria-label="${esc(tr("Settings", "सेटिङ्स"))}">
-        ${[
-          ["account", "Account", "खाता"],
-          ["general", "General", "सामान्य"],
-          ["notifications", "Notifications", "सूचनाहरू"],
-          ["chat", "Chat", "च्याट"],
-          ["privacy", "Privacy", "गोपनीयता"],
-          ["security", "Security", "सुरक्षा"],
-          ["about", "About", "बारेमा"]
-        ].map(([key, en, ne]) => `
-          <button type="button"
-            class="saino-profile-settings-item"
-            data-profile-settings-tab="${key}">
-            <span>${esc(tr(en, ne))}</span>
-            <span class="saino-profile-settings-chevron" aria-hidden="true">›</span>
-          </button>
-        `).join("")}
+        ${posts.length
+          ? posts.map(post => renderPost(post, {
+              postStates,
+              reactionEmojis,
+              tr,
+              esc,
+              english
+            })).join("")
+          : `
+            <div class="saino-public-empty">
+              ${tr(
+                "No visible posts.",
+                "देखाउन मिल्ने पोस्ट छैन।"
+              )}
+            </div>`
+        }
       </section>
     `;
   }
 
-  function renderProfileEditForm(ctx) {
-    const {
-      profile,
-      profileNames,
-      displayName,
-      initials,
-      imageMarkup,
-      busy,
-      tr,
-      esc
-    } = ctx;
-
-    const names = profileNames();
-
-    return `
-      <form
-        class="saino-profile-form saino-profile-edit-card"
-        data-profile-form
-      >
-        <div class="saino-profile-hero">
-          ${imageMarkup(profile.cover, "saino-profile-cover", "")}
-
-          <label class="saino-profile-cover-change">
-            ${tr("Change cover", "कभर बदल्नुहोस्")}
-
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              data-profile-file="cover"
-            >
-          </label>
-
-          <div class="saino-profile-avatar-wrap">
-            ${imageMarkup(
-              profile.avatar,
-              "saino-profile-avatar",
-              initials(displayName())
-            )}
-
-            <label
-              class="saino-profile-avatar-change"
-              title="${tr("Change photo", "फोटो बदल्नुहोस्")}"
-            >
-              ＋
-
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                data-profile-file="avatar"
-              >
-            </label>
-          </div>
-        </div>
-
-        <div class="saino-profile-section-intro">
-          <h3>${tr("Basic information", "आधारभूत विवरण")}</h3>
-          <p>
-            ${tr(
-              "Update your name, about bio and location.",
-              "आफ्नो नाम, परिचय र ठेगाना अद्यावधिक गर्नुहोस्।"
-            )}
-          </p>
-        </div>
-
-        <div class="saino-profile-field-grid">
-          <label>
-            ${tr("First name", "पहिलो नाम")}
-            <input
-              name="firstName"
-              maxlength="60"
-              value="${esc(names.firstName)}"
-              required
-            >
-          </label>
-
-          <label>
-            ${tr("Last name", "थर")}
-            <input
-              name="lastName"
-              maxlength="60"
-              value="${esc(names.lastName)}"
-            >
-          </label>
-        </div>
-
-        <label>
-          ${tr("About", "आफ्नो परिचय")}
-          <textarea
-            name="bio"
-            maxlength="240"
-            rows="3"
-            placeholder="${tr(
-              "A little about you…",
-              "आफ्नो बारेमा केही लेख्नुहोस्…"
-            )}"
-          >${esc(profile.bio)}</textarea>
-          <small>
-            240 ${tr("characters maximum", "अक्षर अधिकतम")}
-          </small>
-        </label>
-
-        <label>
-          ${tr("Location", "ठेगाना")}
-          <input
-            name="location"
-            maxlength="100"
-            value="${esc(profile.location)}"
-            placeholder="${tr("City or area", "सहर वा ठाउँ")}"
-          >
-        </label>
-
-        <div class="saino-profile-actions">
-          <button
-            class="saino-profile-primary"
-            type="submit"
-            ${busy ? "disabled" : ""}
-          >
-            ${tr("Submit profile", "प्रोफाइल बुझाउनुहोस्")}
-          </button>
-        </div>
-      </form>
-    `;
-  }
-
-  function renderBirthdayEditForm(ctx) {
-    const { birthday, busy, tr, esc } = ctx;
-
-    return `
-      <form
-        class="saino-profile-form saino-profile-edit-card"
-        data-birthday-form
-      >
-        <div class="saino-profile-section-intro">
-          <h3>${tr("Birthday & privacy", "जन्मदिन र गोपनीयता")}</h3>
-          <p>
-            ${tr(
-              "Choose who can see your birthday.",
-              "तपाईंको जन्मदिन कसले देख्न पाउने भन्ने छान्नुहोस्।"
-            )}
-          </p>
-        </div>
-
-        <label>
-          ${tr("Date of birth", "जन्ममिति")}
-          <input
-            type="date"
-            name="dateOfBirth"
-            max="${new Date().toISOString().slice(0, 10)}"
-            value="${esc(birthday.dateOfBirth)}"
-          >
-        </label>
-
-        <label>
-          ${tr("Who can see your birthday?", "जन्मदिन कसले देख्न पाउने?")}
-          <select name="birthdayVisibility">
-            <option
-              value="only_me"
-              ${birthday.birthdayVisibility === "only_me" ? "selected" : ""}
-            >
-              ${tr("Only me", "मात्र म")}
-            </option>
-            <option
-              value="friends"
-              ${birthday.birthdayVisibility === "friends" ? "selected" : ""}
-            >
-              ${tr("Friends", "साथीहरू")}
-            </option>
-            <option
-              value="public"
-              ${birthday.birthdayVisibility === "public" ? "selected" : ""}
-            >
-              ${tr("Everyone", "सबैले")}
-            </option>
-          </select>
-        </label>
-
-        <label class="saino-profile-check">
-          <input
-            type="checkbox"
-            name="showBirthYear"
-            ${birthday.showBirthYear ? "checked" : ""}
-          >
-          <span>
-            ${tr("Show my birth year", "मेरो जन्म वर्ष पनि देखाउनुहोस्")}
-          </span>
-        </label>
-
-        <div class="saino-profile-actions">
-          <button
-            class="saino-profile-primary"
-            type="submit"
-            ${busy ? "disabled" : ""}
-          >
-            ${tr("Submit birthday", "जन्मदिन बुझाउनुहोस्")}
-          </button>
-        </div>
-      </form>
-    `;
-  }
-
-  function renderExperienceForm(type, item, ctx) {
-    const { editingExpId, busy, tr, esc } = ctx;
-    const current = item || {};
-    const isWork = type === "work";
-    const isEditingThis = Boolean(
-      editingExpId && current.id === editingExpId
-    );
-
-    return `
-      <form
-        class="saino-profile-form saino-experience-form"
-        data-experience-form
-        data-exp-type="${esc(type)}"
-      >
-        <h4>
-          ${isEditingThis
-            ? tr("Edit details", "विवरण सम्पादन")
-            : isWork
-              ? tr("Add work experience", "कामको अनुभव थप्नुहोस्")
-              : tr("Add education", "अध्ययन विवरण थप्नुहोस्")
-          }
-        </h4>
-
-        <label>
-          ${isWork
-            ? tr("Company / organization", "कम्पनी / संस्था")
-            : tr("School / college", "विद्यालय / कलेज")
-          }
-          <input
-            name="organizationName"
-            maxlength="120"
-            required
-            value="${esc(current.organizationName)}"
-          >
-        </label>
-
-        <label>
-          ${isWork
-            ? tr("Job title", "पद")
-            : tr("Degree / subject", "तह / विषय")
-          }
-          <input
-            name="roleTitle"
-            maxlength="120"
-            required
-            value="${esc(current.roleTitle)}"
-          >
-        </label>
-
-        <label>
-          ${tr("Description", "विवरण")}
-          <textarea
-            name="description"
-            maxlength="500"
-            rows="2"
-          >${esc(current.description)}</textarea>
-        </label>
-
-        <div class="saino-profile-field-grid">
-          <label>
-            ${tr("Start date", "सुरु मिति")}
-            <input
-              type="date"
-              name="startDate"
-              value="${esc(current.startDate)}"
-            >
-          </label>
-
-          <label>
-            ${tr("End date", "अन्त्य मिति")}
-            <input
-              type="date"
-              name="endDate"
-              value="${esc(current.endDate)}"
-              ${current.isCurrent ? "disabled" : ""}
-            >
-          </label>
-        </div>
-
-        <label class="saino-profile-check">
-          <input
-            type="checkbox"
-            name="isCurrent"
-            ${current.isCurrent ? "checked" : ""}
-          >
-          <span>
-            ${isWork
-              ? tr("I currently work here", "म अहिले यहाँ काम गर्छु")
-              : tr("I currently study here", "म अहिले यहाँ पढ्छु")
-            }
-          </span>
-        </label>
-
-        <label>
-          ${tr("Who can see this?", "यो विवरण कसले देख्न पाउने?")}
-          <select name="visibility">
-            <option
-              value="only_me"
-              ${(!current.visibility || current.visibility === "only_me") ? "selected" : ""}
-            >
-              ${tr("Only me", "मात्र म")}
-            </option>
-            <option
-              value="friends"
-              ${current.visibility === "friends" ? "selected" : ""}
-            >
-              ${tr("Friends", "साथीहरू")}
-            </option>
-            <option
-              value="public"
-              ${current.visibility === "public" ? "selected" : ""}
-            >
-              ${tr("Everyone", "सबैले")}
-            </option>
-          </select>
-        </label>
-
-        <div class="saino-profile-actions">
-          <button
-            class="saino-profile-primary"
-            type="submit"
-            ${busy ? "disabled" : ""}
-          >
-            ${tr("Submit", "बुझाउनुहोस्")}
-          </button>
-
-          ${isEditingThis ? `
-            <button
-              type="button"
-              class="saino-profile-secondary"
-              data-profile-action="cancel-edit"
-            >
-              ${tr("Cancel", "रद्द")}
-            </button>
-          ` : ""}
-        </div>
-      </form>
-    `;
-  }
-
-  function renderExperienceSection(type, ctx) {
-    const {
-      experiences,
-      editingExpId,
-      formatMonthYear,
-      visibilityLabel,
-      tr,
-      esc
-    } = ctx;
-
-    const list = experiences.filter(item => item.type === type);
-    const isWork = type === "work";
-
-    const title = isWork
-      ? tr("Work experience", "कामको अनुभव")
-      : tr("Education", "शिक्षा");
-
-    const editing = editingExpId
-      ? experiences.find(item => item.id === editingExpId && item.type === type)
-      : null;
-
-    return `
-      <div class="saino-profile-edit-card">
-        <div class="saino-profile-section-intro">
-          <h3>${title}</h3>
-          <p>
-            ${isWork
-              ? tr(
-                  "Add or update places where you work.",
-                  "तपाईंले काम गर्ने संस्था थप्नुहोस् वा सच्याउनुहोस्।"
-                )
-              : tr(
-                  "Add or update your school, college or study details.",
-                  "विद्यालय, कलेज वा अध्ययन विवरण थप्नुहोस् वा सच्याउनुहोस्।"
-                )
-            }
-          </p>
-        </div>
-
-        ${renderExperienceForm(type, editing, ctx)}
-
-        <div class="saino-experience-list">
-          ${list.length ? list.map(item => `
-            <article class="saino-experience-card">
-              <div class="saino-experience-icon">
-                ${isWork ? "▣" : "▤"}
-              </div>
-
-              <div class="saino-experience-copy">
-                <h4>${esc(item.roleTitle)}</h4>
-                <p>${esc(item.organizationName)}</p>
-
-                <small>
-                  ${esc(formatMonthYear(item.startDate))}
-                  ${item.startDate ? " – " : ""}
-                  ${item.isCurrent
-                    ? tr("Present", "हाल")
-                    : esc(formatMonthYear(item.endDate))
-                  }
-                  · ${esc(visibilityLabel(item.visibility))}
-                </small>
-
-                ${item.description
-                  ? `<p class="saino-experience-description">${esc(item.description)}</p>`
-                  : ""
-                }
-              </div>
-
-              <div class="saino-experience-actions">
-                <button
-                  type="button"
-                  data-profile-action="edit-experience"
-                  data-id="${esc(item.id)}"
-                >
-                  ${tr("Edit", "सम्पादन")}
-                </button>
-
-                <button
-                  type="button"
-                  class="danger"
-                  data-profile-action="delete-experience"
-                  data-id="${esc(item.id)}"
-                >
-                  ${tr("Delete", "हटाउनुहोस्")}
-                </button>
-              </div>
-            </article>
-          `).join("") : `
-            <p class="saino-profile-empty">
-              ${tr("No details added yet.", "अहिलेसम्म कुनै विवरण थपिएको छैन।")}
-            </p>
-          `}
-        </div>
-      </div>
-    `;
-  }
-
-  function renderEditMode(node, ctx) {
-    const { editSection, tr, esc } = ctx;
-
-    const sections = [
-      { id: "all", label: tr("All details", "सबै विवरण") },
-      { id: "profile", label: tr("Name & About", "नाम र परिचय") },
-      { id: "birthday", label: tr("Birthday", "जन्मदिन") },
-      { id: "work", label: tr("Work", "काम") },
-      { id: "study", label: tr("Study", "अध्ययन") }
-    ];
-
-    const showProfile =
-      editSection === "all" || editSection === "profile";
-    const showBirthday =
-      editSection === "all" || editSection === "birthday";
-    const showWork =
-      editSection === "all" || editSection === "work";
-    const showStudy =
-      editSection === "all" || editSection === "study";
-
-    node.innerHTML = `
-      <nav
-        class="saino-profile-tabs saino-profile-edit-tabs"
-        aria-label="${esc(tr("Edit sections", "सम्पादन खण्डहरू"))}"
-      >
-        ${sections.map(sec => `
-          <button
-            type="button"
-            data-profile-edit-section="${sec.id}"
-            class="${editSection === sec.id ? "active" : ""}"
-            aria-current="${editSection === sec.id ? "page" : "false"}"
-          >
-            ${sec.label}
-          </button>
-        `).join("")}
-      </nav>
-
-      <div class="saino-profile-edit-stack">
-        ${showProfile ? renderProfileEditForm(ctx) : ""}
-        ${showBirthday ? renderBirthdayEditForm(ctx) : ""}
-        ${showWork ? renderExperienceSection("work", ctx) : ""}
-        ${showStudy ? renderExperienceSection("study", ctx) : ""}
-      </div>
-    `;
-  }
-
-  function render(ctx) {
-    const overlay = root();
-
-    if (!overlay || overlay.hidden || !ctx.profile) return;
-
-    const titleEl = overlay.querySelector("#saino-profile-title");
-
-    if (titleEl) {
-      titleEl.textContent = ctx.mode === "edit"
-        ? ctx.tr("Edit profile", "प्रोफाइल सम्पादन")
-        : ctx.tr("Your profile", "तपाईंको प्रोफाइल");
-    }
-
-    renderHeaderActions(ctx.mode, ctx.tr);
-
-    const node = content();
-    if (!node) return;
-
-    if (ctx.mode === "edit") {
-      renderEditMode(node, ctx);
-    } else {
-      renderProfileView(node, ctx);
-    }
-  }
-
-  global.SainoProfileView = Object.freeze({
+  global.SainoPublicProfileView = Object.freeze({
     ensureOverlay,
     renderLoading,
-    render
+    renderError,
+    render,
+    renderPostComments,
+    updatePostInteractionUI
   });
 
 })(window);
