@@ -1,6 +1,7 @@
+
 /* =========================================================
    SAINO — SHARED DIALOG SYSTEM
-   Confirm | Alert | Prompt
+   Confirm | Alert | Prompt | Select
 ========================================================= */
 
 (function (global) {
@@ -26,7 +27,9 @@
       .saino-dialog {
         width: min(420px, calc(100vw - 32px));
         max-width: 100%;
+        max-height: calc(100vh - 40px);
         padding: 0;
+        overflow: auto;
         border: 1px solid var(--saino-border);
         border-radius: 20px;
         background: var(--saino-surface);
@@ -57,20 +60,24 @@
         overflow-wrap: anywhere;
       }
 
-      .saino-dialog-input {
+      .saino-dialog-input,
+      .saino-dialog-select {
         display: block;
+        box-sizing: border-box;
         width: 100%;
-        min-height: 44px;
+        min-height: 48px;
         margin-top: 18px;
-        padding: 10px 12px;
+        padding: 11px 13px;
         border: 1px solid var(--saino-border);
-        border-radius: 10px;
+        border-radius: 11px;
         outline: none;
         background: var(--saino-bg);
         color: var(--saino-text);
+        font: inherit;
       }
 
-      .saino-dialog-input:focus {
+      .saino-dialog-input:focus,
+      .saino-dialog-select:focus {
         border-color: var(--saino-primary);
       }
 
@@ -89,6 +96,7 @@
         border: 0;
         border-radius: 10px;
         font-weight: 650;
+        cursor: pointer;
       }
 
       .saino-dialog-cancel {
@@ -104,6 +112,11 @@
       .saino-dialog-danger {
         background: var(--saino-danger);
         color: white;
+      }
+
+      .saino-dialog-actions button:disabled {
+        opacity: .55;
+        cursor: not-allowed;
       }
 
       @media (max-width: 480px) {
@@ -150,6 +163,7 @@
     box.append(title, message);
 
     let input = null;
+    let select = null;
 
     if (options.type === "prompt") {
       input = document.createElement("input");
@@ -158,7 +172,55 @@
       input.value = options.defaultValue ?? "";
       input.placeholder = options.placeholder || "";
       input.autocomplete = "off";
+      input.maxLength = Number(options.maxLength) > 0
+        ? Number(options.maxLength)
+        : 500;
+
       box.appendChild(input);
+    }
+
+    if (options.type === "select") {
+      select = document.createElement("select");
+      select.className = "saino-dialog-select";
+      select.setAttribute(
+        "aria-label",
+        options.selectLabel || options.title || t("Choose an option", "विकल्प छान्नुहोस्")
+      );
+
+      const choices = Array.isArray(options.options)
+        ? options.options
+        : [];
+
+      choices.forEach(choice => {
+        if (
+          !choice ||
+          choice.value === undefined ||
+          choice.value === null
+        ) return;
+
+        const option = document.createElement("option");
+        option.value = String(choice.value);
+        option.textContent = String(choice.label ?? choice.value);
+
+        if (
+          String(choice.value) ===
+          String(options.selectedValue ?? "")
+        ) {
+          option.selected = true;
+        }
+
+        select.appendChild(option);
+      });
+
+      if (!select.options.length) {
+        active = false;
+        item.resolve(null);
+        dialog.remove();
+        queueMicrotask(processQueue);
+        return;
+      }
+
+      box.appendChild(select);
     }
 
     const actions = document.createElement("div");
@@ -187,7 +249,12 @@
         t("Cancel", "रद्द गर्नुहोस्");
 
       cancel.addEventListener("click", () => {
-        finish(options.type === "prompt" ? null : false);
+        finish(
+          options.type === "prompt" ||
+          options.type === "select"
+            ? null
+            : false
+        );
       });
 
       actions.appendChild(cancel);
@@ -206,11 +273,17 @@
         : t("Confirm", "पुष्टि गर्नुहोस्"));
 
     confirm.addEventListener("click", () => {
-      finish(
-        options.type === "prompt"
-          ? input.value
-          : true
-      );
+      if (options.type === "prompt") {
+        finish(input.value);
+        return;
+      }
+
+      if (options.type === "select") {
+        finish(select.value);
+        return;
+      }
+
+      finish(true);
     });
 
     actions.appendChild(confirm);
@@ -219,12 +292,23 @@
 
     dialog.addEventListener("cancel", event => {
       event.preventDefault();
-      finish(options.type === "prompt" ? null : false);
+
+      finish(
+        options.type === "prompt" ||
+        options.type === "select"
+          ? null
+          : false
+      );
     });
 
     dialog.addEventListener("click", event => {
       if (event.target === dialog) {
-        finish(options.type === "prompt" ? null : false);
+        finish(
+          options.type === "prompt" ||
+          options.type === "select"
+            ? null
+            : false
+        );
       }
     });
 
@@ -239,6 +323,8 @@
     if (input) {
       input.focus();
       input.select();
+    } else if (select) {
+      select.focus();
     } else {
       confirm.focus();
     }
@@ -265,6 +351,14 @@
       return createDialog({
         ...options,
         type: "prompt",
+        message
+      });
+    },
+
+    select(message, options = {}) {
+      return createDialog({
+        ...options,
+        type: "select",
         message
       });
     }
