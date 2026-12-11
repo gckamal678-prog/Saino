@@ -220,8 +220,12 @@
 
       if (!own && api()?.recordView) {
         try {
-          await api().recordView(story.id);
+          const result = await api().recordView(story.id);
+
+          // Database बाट सफलता पुष्टि भएपछि मात्र Viewed बनाउने।
+          context.resultData(result);
           context.markViewed(story.id);
+
         } catch (error) {
           console.warn("Story view record:", error);
         }
