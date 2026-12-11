@@ -1,3 +1,4 @@
+
 /* =========================================================
    SAINO — SETTINGS ENHANCEMENTS
    Account | Email | Password | MFA | Legal | Feedback
@@ -365,6 +366,97 @@
     scheduleDecorate();
   }
 
+  /* =======================================================
+     CHANGE EMAIL
+  ======================================================= */
+
+  async function handleEmailSubmit(event) {
+    const form = event.target.closest("[data-saino-email-form]");
+    if (!form) return false;
+
+    event.preventDefault();
+
+    const button = form.querySelector('[type="submit"]');
+
+    const currentPassword = String(
+      form.elements.currentPassword?.value || ""
+    );
+
+    const newEmail = String(
+      form.elements.newEmail?.value || ""
+    ).trim().toLowerCase();
+
+    if (!currentPassword) {
+      showStatus(
+        tr("Enter your current password.", "हालको पासवर्ड लेख्नुहोस्।"),
+        "error"
+      );
+      return true;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      showStatus(
+        tr("Enter a valid email address.", "मान्य इमेल ठेगाना लेख्नुहोस्।"),
+        "error"
+      );
+      return true;
+    }
+
+    const auth = AUTH();
+
+    if (!auth?.changeEmail) {
+      showStatus(
+        tr(
+          "Email change service is unavailable.",
+          "इमेल परिवर्तन सेवा उपलब्ध छैन।"
+        ),
+        "error"
+      );
+      return true;
+    }
+
+    buttonBusy(button, true);
+
+    try {
+      const result = await auth.changeEmail(currentPassword, newEmail);
+
+      if (result?.confirmationRequired !== true) {
+        throw new Error(
+          tr(
+            "The email change confirmation was not started.",
+            "इमेल परिवर्तनको पुष्टि प्रक्रिया सुरु भएन।"
+          )
+        );
+      }
+
+      form.reset();
+
+      showStatus(
+        tr(
+          "Confirmation links have been requested. Check your current and new email inboxes, including spam. Your email changes only after the required confirmation is completed.",
+          "पुष्टि लिंक पठाउने अनुरोध भयो। हालको र नयाँ दुवै इमेलको Inbox तथा Spam जाँच्नुहोस्। आवश्यक पुष्टि पूरा भएपछि मात्र इमेल परिवर्तन हुन्छ।"
+        )
+      );
+    } catch (error) {
+      showStatus(
+        error?.message ||
+          tr(
+            "Email address could not be changed.",
+            "इमेल ठेगाना परिवर्तन गर्न सकिएन।"
+          ),
+        "error"
+      );
+    } finally {
+      buttonBusy(button, false);
+    }
+
+    return true;
+  }
+
+  /* =======================================================
+     CHANGE PASSWORD
+  ======================================================= */
+
   async function handlePasswordSubmit(event) {
     const form = event.target.closest("[data-saino-password-form]");
     if (!form) return false;
@@ -394,10 +486,9 @@
       return true;
     }
 
-    const user = USER();
-    const client = CLIENT();
+    const auth = AUTH();
 
-    if (!user?.email || !client) {
+    if (!USER()?.email || !auth?.changePassword) {
       showStatus(tr("Authentication service unavailable.", "प्रमाणीकरण सेवा उपलब्ध छैन।"), "error");
       return true;
     }
@@ -405,18 +496,7 @@
     buttonBusy(button, true);
 
     try {
-      const verification = await client.auth.signInWithPassword({
-        email: user.email,
-        password: currentPassword
-      });
-
-      if (verification.error) throw verification.error;
-
-      const updated = await client.auth.updateUser({
-        password: newPassword
-      });
-
-      if (updated.error) throw updated.error;
+      await auth.changePassword(currentPassword, newPassword);
 
       form.reset();
 
@@ -431,6 +511,10 @@
 
     return true;
   }
+
+  /* =======================================================
+     MFA
+  ======================================================= */
 
   async function renderMFA() {
     const panel = settingsRoot()?.querySelector("[data-saino-mfa-panel]");
@@ -747,6 +831,10 @@ Content that violates these guidelines may be removed and accounts may be restri
     );
   }
 
+  /* =======================================================
+     FEEDBACK
+  ======================================================= */
+
   async function submitFeedback(event) {
     const form = event.target.closest("[data-saino-feedback-form]");
     if (!form) return false;
@@ -842,6 +930,10 @@ Content that violates these guidelines may be removed and accounts may be restri
     return true;
   }
 
+  /* =======================================================
+     CLICK HANDLER
+  ======================================================= */
+
   async function handleClick(event) {
     const legal = event.target.closest("[data-saino-legal]");
 
@@ -888,6 +980,10 @@ Content that violates these guidelines may be removed and accounts may be restri
       }
     }
   }
+
+  /* =======================================================
+     SUBMIT ROUTER
+  ======================================================= */
 
   async function handleSubmit(event) {
     if (await handleEmailSubmit(event)) return;
