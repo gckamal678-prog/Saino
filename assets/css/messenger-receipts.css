@@ -1,14 +1,19 @@
 
 /* =========================================================
-   SAINO — WHATSAPP STYLE MESSAGE RECEIPTS
-   UI ONLY — Existing status attributes preserved
+   SAINO — NEPALI MESSAGE RECEIPTS DESIGN
+   Crimson • Himalayan Blue • Clean Message Details
+   UI only — Existing JavaScript behavior preserved
    ========================================================= */
 
 .saino-message-status {
-  display: inline-block;
-  min-width: 18px;
-  margin-left: 3px;
-  color: #8696a0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  min-height: 15px;
+  margin-left: 4px;
+  color: var(--saino-text-muted, #667085);
+  font-family: var(--saino-font-english, Inter, sans-serif);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
@@ -22,31 +27,46 @@
 /* Sent */
 
 .saino-message-status[data-state="sent"] {
-  color: #8696a0;
+  color: var(--saino-text-muted, #667085);
 }
 
 /* Delivered */
 
 .saino-message-status[data-state="delivered"] {
-  color: #8696a0;
+  color: var(--saino-blue, #003893);
 }
 
 /* Read */
 
 .saino-message-status[data-state="read"] {
-  color: #53bdeb;
+  color: var(--saino-primary, #dc143c);
+}
+
+/* Incoming message metadata */
+
+.saino-message-in .saino-message-status,
+.saino-message-row:not(.saino-message-out) .saino-message-status {
+  color: var(--saino-text-muted, #667085);
 }
 
 /* Dark theme */
 
+html[data-theme="dark"] .saino-message-status,
 [data-theme="dark"] .saino-message-status,
 .dark .saino-message-status {
-  color: #8696a0;
+  color: #9aa9ba;
 }
 
+html[data-theme="dark"] .saino-message-status[data-state="delivered"],
+[data-theme="dark"] .saino-message-status[data-state="delivered"],
+.dark .saino-message-status[data-state="delivered"] {
+  color: #80a9f4;
+}
+
+html[data-theme="dark"] .saino-message-status[data-state="read"],
 [data-theme="dark"] .saino-message-status[data-state="read"],
 .dark .saino-message-status[data-state="read"] {
-  color: #53bdeb;
+  color: #ff7188;
 }
 
 /* Mobile */
@@ -54,7 +74,8 @@
 @media (max-width: 480px) {
   .saino-message-status {
     min-width: 17px;
-    margin-left: 2px;
+    min-height: 14px;
+    margin-left: 3px;
     font-size: 11px;
   }
 }
