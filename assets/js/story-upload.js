@@ -1,4 +1,3 @@
-
 /* =========================================================
    SAINO — STORY UPLOAD MODULE
    Upload Modal • File Preview • Upload Process
@@ -10,7 +9,19 @@
   if (global.SainoStoryUpload) return;
 
   function create(context) {
-    let previewUrl = null;
+    const previewUrls = new WeakMap();
+
+    const IMAGE_TYPES = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif"
+    ];
+
+    const VIDEO_TYPES = [
+      "video/mp4",
+      "video/webm"
+    ];
 
     const page = () => context.currentPage();
     const api = () => context.api();
@@ -18,11 +29,28 @@
     const tr = context.tr;
     const notify = context.notify;
 
-    function clearPreview() {
-      if (!previewUrl) return;
+    function clearPreview(modal) {
+      if (!modal) return;
 
-      URL.revokeObjectURL(previewUrl);
-      previewUrl = null;
+      const url = previewUrls.get(modal);
+
+      if (url) {
+        URL.revokeObjectURL(url);
+        previewUrls.delete(modal);
+      }
+    }
+
+    function closeUpload(targetModal = null) {
+      const modals = targetModal
+        ? [targetModal]
+        : [...(page()?.querySelectorAll(
+            ".saino-story-upload-modal"
+          ) || [])];
+
+      modals.forEach(modal => {
+        clearPreview(modal);
+        modal.remove();
+      });
     }
 
     function openUpload() {
@@ -108,11 +136,35 @@
       panel.appendChild(modal);
     }
 
+    function validateFile(file) {
+      if (!file || !file.type) return null;
+
+      const type = String(file.type).toLowerCase();
+      const isImage = IMAGE_TYPES.includes(type);
+      const isVideo = VIDEO_TYPES.includes(type);
+
+      if (!isImage && !isVideo) return null;
+      if (file.size <= 0) return null;
+
+      const maxSize = isVideo
+        ? 50 * 1024 * 1024
+        : 15 * 1024 * 1024;
+
+      if (file.size > maxSize) return null;
+
+      return {
+        isVideo,
+        isImage
+      };
+    }
+
     function showPreview(file, modal) {
       const preview = modal.querySelector("[data-story-preview]");
+      const input = modal.querySelector('input[name="media"]');
+
       if (!preview) return;
 
-      clearPreview();
+      clearPreview(modal);
 
       if (!file) {
         preview.hidden = true;
@@ -120,54 +172,48 @@
         return;
       }
 
-      if (
-        !file.type.startsWith("image/") &&
-        !file.type.startsWith("video/")
-      ) {
-        notify(T.invalid(), "error");
+      const validation = validateFile(file);
+
+      if (!validation) {
+        notify(
+          tr(
+            "यो फाइल प्रकार वा आकार स्वीकार्य छैन।",
+            "This file type or size is not supported."
+          ),
+          "error"
+        );
+
         preview.hidden = true;
         preview.innerHTML = "";
+
+        if (input) input.value = "";
+
         return;
       }
 
-      previewUrl = URL.createObjectURL(file);
+      const url = URL.createObjectURL(file);
+      previewUrls.set(modal, url);
+
       preview.hidden = false;
 
-      preview.innerHTML = file.type.startsWith("video/")
-        ? `<video src="${previewUrl}" controls playsinline></video>`
-        : `<img src="${previewUrl}" alt="Story preview">`;
-    }
-
-    function closeUpload() {
-      page()?.querySelector(".saino-story-upload-modal")?.remove();
-      clearPreview();
+      preview.innerHTML = validation.isVideo
+        ? `<video src="${url}" controls playsinline muted></video>`
+        : `<img src="${url}" alt="Story preview">`;
     }
 
     async function uploadStory(form) {
       if (form.dataset.uploading === "true") return;
 
+      const modal = form.closest(".saino-story-upload-modal");
+
       const file = form.querySelector('[name="media"]')?.files?.[0];
       const caption =
         form.querySelector('[name="caption"]')?.value || "";
 
-      if (!file) {
+      const validation = validateFile(file);
+
+      if (!validation) {
         notify(T.invalid(), "error");
-        return;
-      }
-
-      const isVideo = file.type.startsWith("video/");
-      const isImage = file.type.startsWith("image/");
-
-      if (!isVideo && !isImage) {
-        notify(T.invalid(), "error");
-        return;
-      }
-
-      if (file.size > (isVideo ? 50 : 15) * 1024 * 1024) {
-        notify(
-          tr("फाइलको आकार धेरै ठूलो छ।", "File is too large."),
-          "error"
-        );
         return;
       }
 
@@ -195,10 +241,14 @@
 
         context.resultData(result);
 
-        closeUpload();
+        closeUpload(modal);
         notify(T.uploaded(), "success");
 
-        await context.loadStories();
+        // Upload पूरा हुँदा Story पेज बन्द भइसकेको छ भने
+        // loadStories() ले नयाँ पेज सिर्जना गर्न पाउँदैन।
+        if (context.currentPage()) {
+          await context.loadStories();
+        }
       } catch (error) {
         console.error("Story upload:", error);
         notify(error.message || T.error(), "error");
