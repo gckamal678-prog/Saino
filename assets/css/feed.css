@@ -1,23 +1,25 @@
-
 /* =========================================================
-   SAINO — FEED UI
-   Responsive, Theme-aware Feed
-   ========================================================= */
+   SAINO — NEPALI FEED DESIGN
+   Nepal Flag • Himalayan Minimalism • Clean Social Feed
+   Responsibility: Feed layout and visual presentation only
+========================================================= */
+
+/* Feed container */
 
 .saino-feed-panel {
   display: flex;
-  min-width: 0;
-  height: 100%;
-  min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--saino-bg, #f4f7f6);
-  color: var(--saino-text, #172b27);
+  background: var(--saino-bg);
+  color: var(--saino-text);
   scrollbar-width: thin;
-  scrollbar-color: var(--saino-border, #dce5e1) transparent;
+  scrollbar-color: var(--saino-border) transparent;
 }
 
 .saino-feed-panel::-webkit-scrollbar {
@@ -25,65 +27,93 @@
 }
 
 .saino-feed-panel::-webkit-scrollbar-thumb {
-  border-radius: 10px;
-  background: var(--saino-border, #dce5e1);
+  border-radius: 99px;
+  background: var(--saino-border);
 }
 
-/* Feed header removed */
+/* Feed header remains hidden */
+
 .saino-feed-header {
-  display: none !important;
+  display: none;
 }
 
-/* Composer and posts */
+/* Composer and post cards */
 
 .saino-feed-composer,
 .saino-feed-post {
-  width: min(100% - 28px, 720px);
-  margin: 20px auto 0;
+  width: min(calc(100% - 32px), 720px);
+  margin: 18px auto 0;
   padding: 18px;
   border: 1px solid var(--saino-border);
-  border-radius: 18px;
+  border-radius: var(--saino-radius-lg);
   background: var(--saino-surface);
   color: var(--saino-text);
-  box-shadow: var(--saino-shadow);
+  box-shadow: var(--saino-shadow-sm);
+}
+
+.saino-feed-composer {
+  position: relative;
+  isolation: isolate;
+}
+
+.saino-feed-composer::before {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 2px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(
+    90deg,
+    var(--saino-primary) 0 48%,
+    var(--saino-blue) 48% 100%
+  );
+  content: "";
 }
 
 .saino-feed-composer-title {
   display: block;
-  margin-bottom: 12px;
+  margin: 2px 0 13px;
   color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 15px;
-  font-weight: 750;
+  font-weight: 700;
 }
+
+/* Post text input */
 
 .saino-feed-composer textarea {
   display: block;
   width: 100%;
-  min-height: 100px;
-  resize: vertical;
+  min-height: 104px;
   padding: 13px 14px;
   border: 1px solid var(--saino-border);
-  border-radius: 14px;
+  border-radius: var(--saino-radius-md);
   outline: none;
+  resize: vertical;
   background: var(--saino-surface-muted);
   color: var(--saino-text);
-  font-family: inherit;
+  font-family: var(--saino-font-nepali);
   font-size: 14px;
-  line-height: 1.5;
-  transition: border-color .18s ease, box-shadow .18s ease;
+  line-height: 1.7;
+  transition:
+    border-color var(--saino-transition),
+    box-shadow var(--saino-transition),
+    background var(--saino-transition);
 }
 
 .saino-feed-composer textarea::placeholder {
   color: var(--saino-text-muted);
-  opacity: .9;
+  opacity: 0.85;
 }
 
 .saino-feed-composer textarea:focus {
   border-color: var(--saino-primary);
+  background: var(--saino-surface);
   box-shadow: 0 0 0 3px var(--saino-primary-soft);
 }
 
-/* Post privacy selector */
+/* Post privacy */
 
 .saino-feed-privacy {
   display: flex;
@@ -96,25 +126,28 @@
 
 .saino-feed-privacy label {
   color: var(--saino-text-muted);
-  font-size: 13px;
-  font-weight: 650;
+  font-family: var(--saino-font-nepali);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .saino-feed-privacy select {
   min-width: 145px;
   max-width: 100%;
-  min-height: 38px;
-  padding: 7px 32px 7px 11px;
+  min-height: 40px;
+  padding: 7px 32px 7px 12px;
   border: 1px solid var(--saino-border);
-  border-radius: 10px;
+  border-radius: var(--saino-radius-sm);
   outline: none;
   background: var(--saino-surface-muted);
   color: var(--saino-text);
-  font-family: inherit;
+  font-family: var(--saino-font-nepali);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
-  transition: border-color .18s ease, box-shadow .18s ease;
+  transition:
+    border-color var(--saino-transition),
+    box-shadow var(--saino-transition);
 }
 
 .saino-feed-privacy select:focus {
@@ -123,7 +156,7 @@
 }
 
 .saino-feed-privacy select:disabled {
-  opacity: .6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
@@ -138,29 +171,34 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 13px;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .saino-feed-file-label {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
   padding: 0 15px;
   border: 1px solid var(--saino-border);
-  border-radius: 24px;
-  background: var(--saino-surface-muted);
-  color: var(--saino-primary);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-blue-soft);
+  color: var(--saino-blue);
+  font-family: var(--saino-font-nepali);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 650;
   cursor: pointer;
-  transition: background .18s ease;
+  transition:
+    background var(--saino-transition),
+    border-color var(--saino-transition),
+    color var(--saino-transition);
 }
 
 .saino-feed-file-label:hover {
-  background: var(--saino-primary-soft);
+  border-color: var(--saino-blue);
+  background: var(--saino-surface-muted);
 }
 
 .saino-feed-file-label input {
@@ -169,11 +207,13 @@
   height: 1px;
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .saino-feed-file-name {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 120px;
   overflow: hidden;
   color: var(--saino-text-muted);
   font-size: 12px;
@@ -184,340 +224,51 @@
 .saino-feed-composer-actions .saino-button {
   min-height: 44px;
   padding: 0 22px;
-  border-radius: 24px;
+  border: 1px solid var(--saino-primary);
+  border-radius: var(--saino-radius-md);
   background: var(--saino-primary);
   color: #fff;
-  font-weight: 750;
+  font-family: var(--saino-font-nepali);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background var(--saino-transition),
+    transform var(--saino-transition);
 }
 
-.saino-feed-composer-actions .saino-button:hover {
+.saino-feed-composer-actions .saino-button:hover:not(:disabled) {
   background: var(--saino-primary-dark);
+}
+
+.saino-feed-composer-actions .saino-button:active {
+  transform: scale(0.98);
 }
 
 /* Feed list */
 
 .saino-feed-list {
   width: 100%;
-  padding-bottom: 28px;
+  padding: 0 0 30px;
   background: var(--saino-bg);
 }
 
+/* Individual post */
+
 .saino-feed-post {
+  overflow: visible;
   margin-top: 14px;
+  transition:
+    border-color var(--saino-transition),
+    box-shadow var(--saino-transition);
+}
+
+.saino-feed-post:hover {
+  border-color: var(--saino-border);
+  box-shadow: var(--saino-shadow);
 }
 
 /* Post header */
-
-.saino-feed-post-header {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 11px;
-}
-
-.saino-feed-avatar {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  flex: 0 0 46px;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--saino-primary-soft);
-  color: var(--saino-primary-dark);
-  font-size: 15px;
-  font-weight: 750;
-}
-
-.saino-feed-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.saino-feed-author {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.saino-feed-author strong {
-  overflow: hidden;
-  color: var(--saino-text);
-  font-size: 14px;
-  font-weight: 750;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.saino-feed-author time {
-  color: var(--saino-text-muted);
-  font-size: 12px;
-}
-
-/* Visibility label on each post */
-
-.saino-feed-visibility {
-  display: inline-flex;
-  width: fit-content;
-  max-width: 100%;
-  align-items: center;
-  margin-top: 3px;
-  padding: 2px 7px;
-  border: 1px solid var(--saino-border);
-  border-radius: 6px;
-  background: var(--saino-surface-muted);
-  color: var(--saino-text-muted);
-  font-size: 10px;
-  font-weight: 650;
-  line-height: 1.5;
-}
-
-.saino-feed-delete {
-  flex: 0 0 auto;
-  padding: 7px 9px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--saino-danger);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.saino-feed-delete:hover {
-  background: rgba(217, 67, 67, .1);
-}
-
-/* Post text */
-
-.saino-feed-post-text {
-  margin: 16px 0;
-  overflow-wrap: anywhere;
-  color: var(--saino-text);
-  font-size: 15px;
-  line-height: 1.65;
-}
-
-/* Post media */
-
-.saino-feed-media-link {
-  display: block;
-  margin: 12px -2px 0;
-  overflow: hidden;
-  border: 1px solid var(--saino-border);
-  border-radius: 13px;
-  background: var(--saino-surface-muted);
-}
-
-.saino-feed-media {
-  display: block;
-  width: 100%;
-  max-height: 560px;
-  margin: 0 auto;
-  object-fit: contain;
-}
-
-/* Post footer */
-
-.saino-feed-post-footer {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--saino-border);
-  color: var(--saino-text-muted);
-  font-size: 12px;
-}
-
-/* Empty and loading state */
-
-.saino-feed-state {
-  width: min(100% - 28px, 720px);
-  margin: 22px auto;
-  padding: 26px;
-  border: 1px dashed var(--saino-border);
-  border-radius: 14px;
-  background: var(--saino-surface);
-  color: var(--saino-text-muted);
-  font-size: 14px;
-  line-height: 1.5;
-  text-align: center;
-}
-
-/* Feed more */
-
-.saino-feed-more-wrap {
-  display: flex;
-  justify-content: center;
-  padding: 4px 16px 28px;
-}
-
-.saino-feed-more-wrap button {
-  border-radius: 22px;
-}
-
-/* Feed open state */
-
-.saino-app.feed-open .saino-feed-panel {
-  display: flex;
-}
-
-/* Mobile */
-
-@media (max-width: 640px) {
-  .saino-app.feed-open .saino-sidebar {
-    display: none;
-  }
-
-  .saino-app.feed-open .saino-feed-panel {
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    height: 100%;
-    min-height: 0;
-    background: var(--saino-bg, #f2f5f2);
-    color: var(--saino-text, #24332e);
-  }
-
-  .saino-feed-composer,
-  .saino-feed-post {
-    width: calc(100% - 20px);
-    margin-top: 10px;
-    padding: 14px;
-    border-radius: 17px;
-    background: var(--saino-surface, #fbfcfa);
-  }
-
-  .saino-feed-composer-title {
-    font-size: 14px;
-  }
-
-  .saino-feed-composer textarea {
-    min-height: 100px;
-    padding: 12px;
-    border-radius: 14px;
-    background: var(--saino-surface-muted, #eaf0eb);
-    color: var(--saino-text, #24332e);
-    font-size: 14px;
-  }
-
-  .saino-feed-privacy {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 7px;
-    margin-top: 12px;
-  }
-
-  .saino-feed-privacy select {
-    width: 100%;
-    min-height: 42px;
-  }
-
-  .saino-feed-composer-actions {
-    gap: 9px;
-    margin-top: 12px;
-  }
-
-  .saino-feed-file-label {
-    min-height: 42px;
-    padding: 0 13px;
-    border-radius: 24px;
-    background: var(--saino-surface-muted, #eaf0eb);
-  }
-
-  .saino-feed-composer-actions .saino-button {
-    min-height: 44px;
-    padding: 0 21px;
-  }
-
-  .saino-feed-file-name {
-    flex-basis: 100%;
-    order: 3;
-  }
-
-  .saino-feed-list {
-    padding-bottom: 24px;
-    background: var(--saino-bg, #f2f5f2);
-  }
-
-  .saino-feed-post {
-    margin-top: 14px;
-  }
-
-  .saino-feed-avatar {
-    width: 44px;
-    height: 44px;
-    flex-basis: 44px;
-  }
-
-  .saino-feed-author strong {
-    font-size: 13px;
-  }
-
-  .saino-feed-author time {
-    font-size: 11px;
-  }
-
-  .saino-feed-visibility {
-    font-size: 10px;
-  }
-
-  .saino-feed-post-text {
-    margin: 14px 0;
-    font-size: 14px;
-  }
-
-  .saino-feed-media-link {
-    border-radius: 12px;
-  }
-
-  .saino-feed-media {
-    max-height: 560px;
-  }
-
-  .saino-feed-state {
-    width: calc(100% - 20px);
-    background: var(--saino-surface, #fbfcfa);
-  }
-
-  /* Follow the active KSK theme; do not force dark mode on mobile. */
-
-  .saino-feed-panel,
-  .saino-feed-list {
-    background-color: var(--saino-bg);
-    color: var(--saino-text);
-  }
-
-  .saino-feed-composer,
-  .saino-feed-post,
-  .saino-feed-state {
-    background-color: var(--saino-surface);
-    color: var(--saino-text);
-  }
-
-  .saino-feed-composer textarea,
-  .saino-feed-privacy select {
-    background-color: var(--saino-surface-muted);
-    color: var(--saino-text);
-  }
-
-  .saino-feed-post-text,
-  .saino-feed-author strong {
-    color: var(--saino-text);
-  }
-
-  .saino-feed-author time {
-    color: var(--saino-text-muted);
-  }
-}
-
-/* =========================================================
-   SAINO FEED — POST HEADER & MENU FIX
-   Permanent feed styling (not dialog-dependent)
-   ========================================================= */
 
 .saino-feed-post-header {
   position: relative;
@@ -530,16 +281,41 @@
 .saino-feed-post-header .saino-feed-avatar {
   appearance: none;
   -webkit-appearance: none;
-  border: 0;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  overflow: hidden;
   padding: 0;
+  border: 1px solid var(--saino-border);
+  border-radius: 50%;
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+  font-family: var(--saino-font-nepali);
+  font-size: 15px;
+  font-weight: 750;
   cursor: pointer;
+}
+
+.saino-feed-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.saino-feed-author {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .saino-feed-post-header .saino-feed-author {
   appearance: none;
   -webkit-appearance: none;
-  min-width: 0;
-  flex: 1 1 auto;
   margin: 0;
   padding: 0;
   border: 0;
@@ -561,6 +337,43 @@
   box-shadow: none;
 }
 
+.saino-feed-author strong {
+  overflow: hidden;
+  color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saino-feed-author time {
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-english);
+  font-size: 11px;
+}
+
+/* Post visibility */
+
+.saino-feed-visibility {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  margin-top: 3px;
+  padding: 3px 8px;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-xs);
+  background: var(--saino-surface-muted);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Post menu */
+
 .saino-feed-post-menu-wrap {
   position: relative;
   flex: 0 0 auto;
@@ -569,24 +382,29 @@
 
 .saino-feed-more-button {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
-  color: var(--saino-text);
-  font-family: inherit;
-  font-size: 25px;
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-english);
+  font-size: 24px;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background var(--saino-transition),
+    color var(--saino-transition),
+    border-color var(--saino-transition);
 }
 
 .saino-feed-more-button:hover,
 .saino-feed-more-button[aria-expanded="true"] {
   border-color: var(--saino-border);
   background: var(--saino-surface-muted);
+  color: var(--saino-primary);
 }
 
 .saino-feed-post-menu {
@@ -596,18 +414,18 @@
   right: 0;
   display: block;
   width: max-content;
-  min-width: 170px;
-  max-width: min(220px, calc(100vw - 40px));
+  min-width: 175px;
+  max-width: min(230px, calc(100vw - 36px));
   padding: 6px;
   border: 1px solid var(--saino-border);
-  border-radius: 13px;
+  border-radius: var(--saino-radius-md);
   background: var(--saino-surface);
   color: var(--saino-text);
-  box-shadow: var(--saino-shadow, 0 10px 30px #0003);
+  box-shadow: var(--saino-shadow-lg);
 }
 
 .saino-feed-post-menu[hidden] {
-  display: none !important;
+  display: none;
 }
 
 .saino-feed-post-menu button {
@@ -616,24 +434,28 @@
   min-height: 42px;
   align-items: center;
   gap: 9px;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--saino-radius-sm);
   background: transparent;
   color: var(--saino-text);
-  font-family: inherit;
-  font-size: 14px;
+  font-family: var(--saino-font-nepali);
+  font-size: 13px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  transition:
+    background var(--saino-transition),
+    color var(--saino-transition);
 }
 
 .saino-feed-post-menu button:hover {
-  background: var(--saino-surface-muted);
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
 }
 
 .saino-feed-post-menu button.danger {
-  color: var(--saino-danger, #d94343);
+  color: var(--saino-danger);
 }
 
 .saino-feed-post-menu button:focus-visible,
@@ -642,45 +464,278 @@
   outline-offset: 2px;
 }
 
-.saino-feed-selected-preview[hidden] {
-  display: none !important;
+/* Post content */
+
+.saino-feed-post-text {
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+  color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
+  font-size: 14px;
+  line-height: 1.8;
 }
+
+/* Post media */
+
+.saino-feed-media-link {
+  display: block;
+  margin: 12px 0 0;
+  overflow: hidden;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface-muted);
+}
+
+.saino-feed-media {
+  display: block;
+  width: 100%;
+  max-height: 560px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.saino-feed-photo-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+/* Selected image preview */
 
 .saino-feed-selected-preview {
   width: 100%;
-  margin-top: 12px;
+  margin-top: 13px;
+}
+
+.saino-feed-selected-preview[hidden] {
+  display: none;
 }
 
 .saino-feed-selected-preview img {
   display: block;
   width: 100%;
-  max-height: 320px;
+  max-height: 340px;
   object-fit: contain;
   border: 1px solid var(--saino-border);
-  border-radius: 12px;
+  border-radius: var(--saino-radius-md);
   background: var(--saino-surface-muted);
 }
 
 .saino-feed-selected-preview button {
-  min-height: 38px;
-  margin-top: 8px;
+  min-height: 40px;
+  margin-top: 9px;
   padding: 8px 14px;
   border: 1px solid var(--saino-border);
-  border-radius: 10px;
+  border-radius: var(--saino-radius-sm);
   background: var(--saino-surface-muted);
   color: var(--saino-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 650;
+  font-family: var(--saino-font-nepali);
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 }
 
+/* Post footer */
+
+.saino-feed-post-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid var(--saino-border);
+  color: var(--saino-text-muted);
+  font-size: 11px;
+}
+
+/* Loading and empty states */
+
+.saino-feed-state {
+  width: min(calc(100% - 32px), 720px);
+  margin: 22px auto;
+  padding: 28px 20px;
+  border: 1px dashed var(--saino-border);
+  border-radius: var(--saino-radius-lg);
+  background: var(--saino-surface);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+/* Load more */
+
+.saino-feed-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 6px 16px 30px;
+}
+
+.saino-feed-more-wrap button {
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: var(--saino-radius-md);
+}
+
+/* Feed open state */
+
+.saino-app.feed-open .saino-feed-panel {
+  display: flex;
+}
+
+/* Accessibility */
+
+.saino-feed-panel button:focus-visible,
+.saino-feed-panel textarea:focus-visible,
+.saino-feed-panel select:focus-visible {
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 3px;
+}
+
+.saino-feed-panel button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Mobile */
+
 @media (max-width: 640px) {
+  .saino-app.feed-open .saino-sidebar {
+    display: none;
+  }
+
+  .saino-app.feed-open .saino-feed-panel {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    background: var(--saino-bg);
+    color: var(--saino-text);
+  }
+
+  .saino-feed-composer,
+  .saino-feed-post {
+    width: calc(100% - 20px);
+    margin-top: 10px;
+    padding: 14px;
+    border-radius: var(--saino-radius-md);
+  }
+
+  .saino-feed-composer-title {
+    font-size: 14px;
+  }
+
+  .saino-feed-composer textarea {
+    min-height: 96px;
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .saino-feed-privacy {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .saino-feed-privacy select {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .saino-feed-composer-actions {
+    gap: 8px;
+  }
+
+  .saino-feed-file-label {
+    min-height: 42px;
+    padding: 0 12px;
+  }
+
+  .saino-feed-composer-actions .saino-button {
+    min-height: 44px;
+    padding: 0 18px;
+  }
+
+  .saino-feed-file-name {
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .saino-feed-list {
+    padding-bottom: 24px;
+  }
+
   .saino-feed-post-header {
     gap: 9px;
   }
 
+  .saino-feed-avatar {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+
+  .saino-feed-author strong {
+    font-size: 13px;
+  }
+
+  .saino-feed-post-text {
+    margin: 14px 0;
+    font-size: 13px;
+  }
+
+  .saino-feed-media-link {
+    border-radius: var(--saino-radius-sm);
+  }
+
+  .saino-feed-media {
+    max-height: 520px;
+  }
+
+  .saino-feed-state {
+    width: calc(100% - 20px);
+    padding: 23px 16px;
+  }
+}
+
+/* Small mobile screens */
+
+@media (max-width: 380px) {
+  .saino-feed-composer,
+  .saino-feed-post {
+    padding: 12px;
+  }
+
+  .saino-feed-composer-actions {
+    gap: 7px;
+  }
+
+  .saino-feed-file-label {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .saino-feed-composer-actions .saino-button {
+    padding: 0 14px;
+  }
+
   .saino-feed-post-menu {
     min-width: 165px;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .saino-feed-panel *,
+  .saino-feed-panel *::before,
+  .saino-feed-panel *::after {
+    scroll-behavior: auto;
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
   }
 }
