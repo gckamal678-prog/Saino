@@ -1,40 +1,37 @@
 
 /* =========================================================
-   SAINO — WHATSAPP STYLE MESSAGE ACTIONS
-   UI ONLY — No JavaScript or functionality changes
+   SAINO — NEPALI MESSENGER ACTIONS DESIGN
+   Nepal Crimson • Himalayan Blue • Premium Minimal UI
+   Selection • Copy • Edit • Forward • Delete
    ========================================================= */
 
 /* Message selection */
 
-.saino-message-row {
+#saino-app .saino-message-row {
   position: relative;
   border-radius: 12px;
-  transition:
-    background-color 0.18s ease,
-    border-radius 0.18s ease;
+  transition: background-color 160ms ease, border-radius 160ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-.saino-message-row .saino-message {
-  transition:
-    box-shadow 0.18s ease,
-    outline-color 0.18s ease;
+#saino-app .saino-message-row .saino-message {
+  transition: box-shadow 160ms ease, outline-color 160ms ease;
 }
 
-.saino-message-row.saino-message-selected {
+#saino-app .saino-message-row.saino-message-selected {
   border-radius: 13px;
-  background: rgba(0, 168, 132, 0.10);
+  background: var(--saino-primary-soft, rgba(220, 20, 60, 0.09));
 }
 
-.saino-message-row.saino-message-selected .saino-message {
-  outline: 2px solid var(--saino-primary, #00a884);
+#saino-app .saino-message-row.saino-message-selected .saino-message {
+  outline: 2px solid var(--saino-primary, #dc143c);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(0, 168, 132, 0.09);
+  box-shadow: 0 0 0 4px rgba(220, 20, 60, 0.08);
 }
 
 /* Selection toolbar */
 
-.saino-selection-toolbar {
+#saino-app .saino-selection-toolbar {
   position: relative;
   z-index: 40;
   display: flex;
@@ -43,72 +40,122 @@
   align-items: center;
   gap: 7px;
   padding: 8px 14px;
-  border-bottom: 1px solid var(--saino-border, #e9edef);
-  background: var(--saino-surface, #ffffff);
-  color: var(--saino-text, #202c33);
-  box-shadow: 0 2px 8px rgba(11, 20, 26, 0.08);
+  border: 0;
+  border-bottom: 1px solid var(--saino-border, #e2e6ec);
+  border-radius: 0;
+  background: var(--saino-surface, #fff);
+  color: var(--saino-text, #202938);
+  box-shadow: var(--saino-shadow-sm, 0 2px 8px rgba(20, 30, 45, 0.06));
 }
 
-.saino-selection-toolbar[hidden] {
+#saino-app .saino-selection-toolbar[hidden] {
   display: none !important;
 }
 
-.saino-selection-toolbar button {
+#saino-app .saino-selection-toolbar button {
   display: inline-flex;
   width: 42px;
   height: 42px;
   flex: 0 0 42px;
   align-items: center;
   justify-content: center;
-  border: 0;
-  border-radius: 50%;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
   background: transparent;
-  color: inherit;
+  color: var(--saino-text, #202938);
   font: inherit;
   font-size: 21px;
   cursor: pointer;
-  transition:
-    background-color 0.16s ease,
-    transform 0.16s ease;
+  transition: background 150ms ease, color 150ms ease, transform 150ms ease;
 }
 
-.saino-selection-toolbar button:hover:not(:disabled) {
-  background: rgba(127, 127, 127, 0.13);
+#saino-app .saino-selection-toolbar button:hover:not(:disabled) {
+  border-color: var(--saino-primary-soft, #f9dce2);
+  background: var(--saino-primary-soft, #f9dce2);
+  color: var(--saino-primary, #dc143c);
 }
 
-.saino-selection-toolbar button:active:not(:disabled) {
-  transform: scale(0.92);
+#saino-app .saino-selection-toolbar button:active:not(:disabled) {
+  transform: scale(0.94);
 }
 
-.saino-selection-toolbar button:focus-visible {
-  outline: 2px solid var(--saino-primary, #00a884);
+#saino-app .saino-selection-toolbar button:focus-visible {
+  outline: 2px solid var(--saino-primary, #dc143c);
   outline-offset: 2px;
 }
 
-.saino-selection-toolbar button:disabled {
-  opacity: 0.3;
+#saino-app .saino-selection-toolbar button:disabled {
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
-.saino-selection-toolbar .saino-selection-close {
-  font-size: 27px;
-  font-weight: 300;
+#saino-app .saino-selection-toolbar .saino-selection-close {
+  font-size: 25px;
+  font-weight: 400;
 }
 
-.saino-selection-count {
-  min-width: 24px;
-  color: var(--saino-text, #202c33);
+#saino-app .saino-selection-count {
+  min-width: 26px;
+  color: var(--saino-primary, #dc143c);
+  font-family: var(--saino-font-english, Inter, sans-serif);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 750;
   text-align: center;
 }
 
-.saino-selection-spacer {
+#saino-app .saino-selection-spacer {
   flex: 1;
+}
+
+/* More actions menu */
+
+#saino-app .saino-actions-more {
+  position: relative;
+}
+
+#saino-app .saino-actions-menu {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  z-index: 1000;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--saino-border, #e2e6ec);
+  border-radius: 14px;
+  background: var(--saino-surface, #fff);
+  color: var(--saino-text, #202938);
+  box-shadow: var(--saino-shadow-lg, 0 12px 32px rgba(20, 30, 45, 0.16));
+}
+
+#saino-app .saino-actions-menu[hidden] {
+  display: none !important;
+}
+
+#saino-app .saino-actions-menu button {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--saino-text, #202938);
+  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  font-size: 13px;
+  text-align: left;
+}
+
+#saino-app .saino-actions-menu button:hover:not(:disabled) {
+  background: var(--saino-primary-soft, #f9dce2);
+  color: var(--saino-primary, #dc143c);
 }
 
 /* Delete confirmation backdrop */
 
+.saino-delete-backdrop,
 .saino-delete-dialog-backdrop {
   position: fixed;
   z-index: 10000;
@@ -117,98 +164,126 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(11, 20, 26, 0.52);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  background: rgba(12, 20, 32, 0.56);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 /* Delete confirmation dialog */
 
-.saino-delete-dialog {
+.saino-delete-backdrop .saino-delete-dialog,
+.saino-delete-dialog-backdrop .saino-delete-dialog {
   display: flex;
   width: min(100%, 360px);
   flex-direction: column;
   gap: 10px;
   padding: 22px;
-  border: 1px solid var(--saino-border, #e9edef);
+  border: 1px solid var(--saino-border, #e2e6ec);
   border-radius: 18px;
-  background: var(--saino-surface, #ffffff);
-  color: var(--saino-text, #202c33);
-  box-shadow: 0 18px 55px rgba(0, 0, 0, 0.24);
-  animation: saino-dialog-enter 0.18s ease-out;
+  background: var(--saino-surface, #fff);
+  color: var(--saino-text, #202938);
+  box-shadow: var(--saino-shadow-lg, 0 18px 55px rgba(0, 0, 0, 0.24));
+  animation: saino-actions-dialog-enter 180ms ease-out;
 }
 
-.saino-delete-dialog > strong {
-  color: var(--saino-text, #202c33);
-  font-size: 18px;
+.saino-delete-backdrop .saino-delete-dialog > strong,
+.saino-delete-dialog-backdrop .saino-delete-dialog > strong {
+  color: var(--saino-text, #202938);
+  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.5;
 }
 
-.saino-delete-dialog > p {
+.saino-delete-backdrop .saino-delete-dialog > p,
+.saino-delete-dialog-backdrop .saino-delete-dialog > p,
+.saino-delete-backdrop .saino-delete-dialog p,
+.saino-delete-dialog-backdrop .saino-delete-dialog p {
   margin: 0 0 7px;
-  color: var(--saino-text-muted, #667781);
-  font-size: 14px;
-  line-height: 1.55;
+  color: var(--saino-text-muted, #667085);
+  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  font-size: 12px;
+  line-height: 1.7;
 }
 
-.saino-delete-dialog button {
+/* Dialog buttons */
+
+.saino-delete-backdrop .saino-delete-dialog button,
+.saino-delete-dialog-backdrop .saino-delete-dialog button {
   display: flex;
+  width: 100%;
   min-height: 44px;
   align-items: center;
   justify-content: flex-start;
   padding: 10px 14px;
-  border: 0;
+  border: 1px solid var(--saino-border, #e2e6ec);
   border-radius: 11px;
-  background: rgba(127, 127, 127, 0.10);
-  color: inherit;
-  font: inherit;
-  font-size: 14px;
+  background: var(--saino-surface-muted, #f5f6f8);
+  color: var(--saino-text, #202938);
+  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  font-size: 13px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition:
-    background-color 0.16s ease,
-    transform 0.16s ease;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
-.saino-delete-dialog button:hover {
-  background: rgba(127, 127, 127, 0.17);
+.saino-delete-backdrop .saino-delete-dialog button:hover,
+.saino-delete-dialog-backdrop .saino-delete-dialog button:hover {
+  border-color: var(--saino-blue, #003893);
+  background: var(--saino-blue-soft, #eaf0fa);
 }
 
-.saino-delete-dialog button:active {
+.saino-delete-backdrop .saino-delete-dialog button:active,
+.saino-delete-dialog-backdrop .saino-delete-dialog button:active {
   transform: scale(0.98);
 }
 
-.saino-delete-dialog button:focus-visible {
-  outline: 2px solid var(--saino-primary, #00a884);
+.saino-delete-backdrop .saino-delete-dialog button:focus-visible,
+.saino-delete-dialog-backdrop .saino-delete-dialog button:focus-visible {
+  outline: 2px solid var(--saino-primary, #dc143c);
   outline-offset: 2px;
 }
 
-.saino-delete-dialog button.is-danger {
-  background: rgba(217, 48, 37, 0.08);
-  color: #d93025;
+/* Danger action */
+
+.saino-delete-backdrop .saino-delete-dialog button.is-danger,
+.saino-delete-backdrop .saino-delete-dialog button.danger,
+.saino-delete-dialog-backdrop .saino-delete-dialog button.is-danger,
+.saino-delete-dialog-backdrop .saino-delete-dialog button.danger {
+  border-color: rgba(198, 40, 40, 0.18);
+  background: rgba(198, 40, 40, 0.08);
+  color: var(--saino-danger, #c62828);
 }
 
-.saino-delete-dialog button.is-danger:hover {
-  background: rgba(217, 48, 37, 0.15);
+.saino-delete-backdrop .saino-delete-dialog button.is-danger:hover,
+.saino-delete-backdrop .saino-delete-dialog button.danger:hover,
+.saino-delete-dialog-backdrop .saino-delete-dialog button.is-danger:hover,
+.saino-delete-dialog-backdrop .saino-delete-dialog button.danger:hover {
+  border-color: var(--saino-danger, #c62828);
+  background: rgba(198, 40, 40, 0.14);
 }
 
-.saino-delete-dialog button.is-cancel {
+/* Cancel action */
+
+.saino-delete-backdrop .saino-delete-dialog button.is-cancel,
+.saino-delete-backdrop .saino-delete-dialog button.cancel,
+.saino-delete-dialog-backdrop .saino-delete-dialog button.is-cancel,
+.saino-delete-dialog-backdrop .saino-delete-dialog button.cancel {
   margin-top: 3px;
   justify-content: center;
+  border-color: transparent;
   background: transparent;
-  color: var(--saino-text-muted, #667781);
+  color: var(--saino-text-muted, #667085);
 }
 
 /* Dialog animation */
 
-@keyframes saino-dialog-enter {
+@keyframes saino-actions-dialog-enter {
   from {
     opacity: 0;
     transform: translateY(8px) scale(0.97);
   }
-
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -217,92 +292,151 @@
 
 /* Dark theme */
 
+html[data-theme="dark"] .saino-selection-toolbar,
 [data-theme="dark"] .saino-selection-toolbar,
 .dark .saino-selection-toolbar {
-  border-bottom-color: var(--saino-border, #26353d);
-  background: var(--saino-surface, #111b21);
-  color: var(--saino-text, #e9edef);
+  border-bottom-color: var(--saino-border, #344354);
+  background: var(--saino-surface, #192431);
+  color: var(--saino-text, #edf1f6);
 }
 
+html[data-theme="dark"] .saino-selection-toolbar button,
+[data-theme="dark"] .saino-selection-toolbar button,
+.dark .saino-selection-toolbar button {
+  color: var(--saino-text, #edf1f6);
+}
+
+html[data-theme="dark"] .saino-selection-toolbar button:hover:not(:disabled),
+[data-theme="dark"] .saino-selection-toolbar button:hover:not(:disabled),
+.dark .saino-selection-toolbar button:hover:not(:disabled) {
+  background: rgba(240, 68, 96, 0.13);
+  color: var(--saino-primary, #f04460);
+}
+
+html[data-theme="dark"] .saino-selection-count,
 [data-theme="dark"] .saino-selection-count,
 .dark .saino-selection-count {
-  color: var(--saino-text, #e9edef);
+  color: var(--saino-primary, #f04460);
 }
 
+html[data-theme="dark"] .saino-message-row.saino-message-selected,
 [data-theme="dark"] .saino-message-row.saino-message-selected,
 .dark .saino-message-row.saino-message-selected {
-  background: rgba(0, 168, 132, 0.14);
+  background: rgba(240, 68, 96, 0.12);
 }
 
-[data-theme="dark"] .saino-delete-dialog,
-.dark .saino-delete-dialog {
-  border-color: var(--saino-border, #26353d);
-  background: var(--saino-surface, #202c33);
-  color: var(--saino-text, #e9edef);
+html[data-theme="dark"] .saino-actions-menu,
+[data-theme="dark"] .saino-actions-menu,
+.dark .saino-actions-menu {
+  border-color: var(--saino-border, #344354);
+  background: var(--saino-surface, #192431);
+  color: var(--saino-text, #edf1f6);
 }
 
-[data-theme="dark"] .saino-delete-dialog > strong,
-.dark .saino-delete-dialog > strong {
-  color: var(--saino-text, #e9edef);
+html[data-theme="dark"] .saino-actions-menu button,
+[data-theme="dark"] .saino-actions-menu button,
+.dark .saino-actions-menu button {
+  color: var(--saino-text, #edf1f6);
 }
 
-[data-theme="dark"] .saino-delete-dialog > p,
-.dark .saino-delete-dialog > p {
-  color: var(--saino-text-muted, #aebac1);
+html[data-theme="dark"] .saino-actions-menu button:hover,
+[data-theme="dark"] .saino-actions-menu button:hover,
+.dark .saino-actions-menu button:hover {
+  background: rgba(240, 68, 96, 0.13);
+  color: var(--saino-primary, #f04460);
 }
 
-[data-theme="dark"] .saino-delete-dialog button.is-cancel,
-.dark .saino-delete-dialog button.is-cancel {
-  color: var(--saino-text-muted, #aebac1);
+html[data-theme="dark"] .saino-delete-backdrop .saino-delete-dialog,
+html[data-theme="dark"] .saino-delete-dialog-backdrop .saino-delete-dialog,
+[data-theme="dark"] .saino-delete-backdrop .saino-delete-dialog,
+[data-theme="dark"] .saino-delete-dialog-backdrop .saino-delete-dialog,
+.dark .saino-delete-backdrop .saino-delete-dialog,
+.dark .saino-delete-dialog-backdrop .saino-delete-dialog {
+  border-color: var(--saino-border, #344354);
+  background: var(--saino-surface, #192431);
+  color: var(--saino-text, #edf1f6);
 }
 
-/* Mobile layout */
+html[data-theme="dark"] .saino-delete-backdrop .saino-delete-dialog > strong,
+html[data-theme="dark"] .saino-delete-backdrop .saino-delete-dialog p,
+html[data-theme="dark"] .saino-delete-dialog-backdrop .saino-delete-dialog > strong,
+html[data-theme="dark"] .saino-delete-dialog-backdrop .saino-delete-dialog p,
+[data-theme="dark"] .saino-delete-backdrop .saino-delete-dialog > strong,
+[data-theme="dark"] .saino-delete-backdrop .saino-delete-dialog p,
+[data-theme="dark"] .saino-delete-dialog-backdrop .saino-delete-dialog > strong,
+[data-theme="dark"] .saino-delete-dialog-backdrop .saino-delete-dialog p,
+.dark .saino-delete-backdrop .saino-delete-dialog > strong,
+.dark .saino-delete-backdrop .saino-delete-dialog p,
+.dark .saino-delete-dialog-backdrop .saino-delete-dialog > strong,
+.dark .saino-delete-dialog-backdrop .saino-delete-dialog p {
+  color: var(--saino-text-muted, #aeb9c8);
+}
+
+html[data-theme="dark"] .saino-delete-backdrop .saino-delete-dialog button,
+html[data-theme="dark"] .saino-delete-dialog-backdrop .saino-delete-dialog button,
+[data-theme="dark"] .saino-delete-backdrop .saino-delete-dialog button,
+[data-theme="dark"] .saino-delete-dialog-backdrop .saino-delete-dialog button,
+.dark .saino-delete-backdrop .saino-delete-dialog button,
+.dark .saino-delete-dialog-backdrop .saino-delete-dialog button {
+  border-color: var(--saino-border, #344354);
+  background: var(--saino-surface-muted, #222f3d);
+  color: var(--saino-text, #edf1f6);
+}
+
+/* Mobile */
 
 @media (max-width: 480px) {
-  .saino-selection-toolbar {
+  #saino-app .saino-selection-toolbar {
     min-height: 52px;
-    gap: 2px;
+    gap: 3px;
     padding: 5px 8px;
   }
 
-  .saino-selection-toolbar button {
+  #saino-app .saino-selection-toolbar button {
     width: 38px;
     height: 38px;
     flex-basis: 38px;
+    border-radius: 10px;
     font-size: 19px;
   }
 
-  .saino-selection-count {
+  #saino-app .saino-selection-count {
     font-size: 14px;
   }
 
-  .saino-delete-dialog {
+  .saino-delete-backdrop .saino-delete-dialog,
+  .saino-delete-dialog-backdrop .saino-delete-dialog {
     width: min(100%, 340px);
     gap: 9px;
     padding: 19px;
     border-radius: 16px;
   }
 
-  .saino-delete-dialog > strong {
-    font-size: 17px;
+  .saino-delete-backdrop .saino-delete-dialog > strong,
+  .saino-delete-dialog-backdrop .saino-delete-dialog > strong {
+    font-size: 16px;
   }
 
-  .saino-delete-dialog > p {
-    font-size: 13px;
+  .saino-delete-backdrop .saino-delete-dialog p,
+  .saino-delete-dialog-backdrop .saino-delete-dialog p {
+    font-size: 12px;
   }
 }
 
-/* Reduced motion accessibility */
+/* Reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
-  .saino-message-row,
-  .saino-message-row .saino-message,
-  .saino-selection-toolbar button,
-  .saino-delete-dialog button {
-    transition: none;
+  #saino-app .saino-message-row,
+  #saino-app .saino-message-row .saino-message,
+  #saino-app .saino-selection-toolbar button,
+  #saino-app .saino-actions-menu button,
+  .saino-delete-backdrop .saino-delete-dialog button,
+  .saino-delete-dialog-backdrop .saino-delete-dialog button {
+    transition: none !important;
   }
 
-  .saino-delete-dialog {
-    animation: none;
+  .saino-delete-backdrop .saino-delete-dialog,
+  .saino-delete-dialog-backdrop .saino-delete-dialog {
+    animation: none !important;
   }
 }
