@@ -1,0 +1,270 @@
+
+/* =========================================================
+   SAINO — STORY UPLOAD MODAL STYLES
+   Upload form • File picker • Preview • Responsive layout
+========================================================= */
+
+.saino-story-upload-modal
+{
+  position: fixed;
+  z-index: 12000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.saino-story-upload-form
+{
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: min(100%, 460px);
+  max-height: 90vh;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 23px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 18px;
+  background: var(--story-surface);
+  box-shadow: 0 20px 65px rgba(0, 0, 0, .25);
+}
+.saino-story-upload-form header
+{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.saino-story-upload-form header h2
+{
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+}
+.saino-story-upload-form header button
+{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--story-background);
+  color: var(--story-text);
+  font-size: 23px;
+  cursor: pointer;
+}
+.saino-story-file-label
+{
+  display: flex;
+  min-height: 150px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 20px;
+  border: 2px dashed #a9c4b4;
+  border-radius: 14px;
+  background: #f3faf6;
+  text-align: center;
+  cursor: pointer;
+}
+.saino-story-file-label input
+{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+.saino-story-file-label:focus-within
+{
+  outline: 2px solid var(--story-primary);
+  outline-offset: 3px;
+}
+.saino-story-file-icon
+{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: #e1f5e9;
+  color: #159957;
+  font-size: 27px;
+}
+.saino-story-file-label strong
+{
+  font-size: 13px;
+}
+.saino-story-file-label small
+{
+  color: var(--story-muted);
+  font-size: 11px;
+}
+.saino-story-upload-form textarea
+{
+  width: 100%;
+  min-height: 85px;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid var(--story-border);
+  border-radius: 10px;
+  outline: none;
+  background: var(--story-background);
+  color: var(--story-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.saino-story-upload-form textarea:focus
+{
+  border-color: var(--story-primary);
+  box-shadow: 0 0 0 3px rgba(32, 200, 117, .12);
+}
+.saino-story-upload-preview
+{
+  max-height: 250px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #101820;
+}
+.saino-story-upload-preview img,
+.saino-story-upload-preview video
+{
+  display: block;
+  width: 100%;
+  max-height: 250px;
+  object-fit: contain;
+}
+.saino-story-upload-actions
+{
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.saino-story-upload-status
+{
+  margin: 0;
+  color: var(--story-muted);
+  font-size: 12px;
+  text-align: center;
+}
+@media (max-width: 480px){
+.saino-story-upload-modal
+{
+    padding: 10px;
+}
+.saino-story-upload-form
+{
+    padding: 17px;
+    border-radius: 15px;
+}
+}
+html[data-theme] .saino-story-upload-form
+{
+  background: var(--story-surface);
+  color: var(--story-text);
+  border-color: var(--story-border);
+}
+html[data-theme] .saino-story-file-label,
+html[data-theme] .saino-story-file-icon
+{
+  background: var(--story-surface-muted);
+  color: var(--story-text);
+  border-color: var(--story-border);
+}
+html[data-theme] .saino-story-upload-status
+{
+  color: var(--story-muted);
+}
+html[data-theme] .saino-story-upload-form input,
+html[data-theme] .saino-story-upload-form textarea
+{
+  background: var(--story-background);
+  color: var(--story-text);
+  border-color: var(--story-border);
+}
+.saino-story-upload-form
+{
+  gap: 13px;
+  width: min(100%, 500px);
+  max-height: min(90dvh, 850px);
+  padding: 20px;
+  overscroll-behavior: contain;
+}
+.saino-story-file-label
+{
+  min-height: 125px;
+  gap: 7px;
+  padding: 16px;
+  border-color: var(--story-primary);
+  background: color-mix(in srgb, var(--story-primary) 7%, var(--story-surface));
+  color: var(--story-text);
+}
+.saino-story-file-icon
+{
+  width: 38px;
+  height: 38px;
+  background: color-mix(in srgb, var(--story-primary) 16%, transparent);
+  color: var(--story-primary-dark);
+  font-size: 23px;
+}
+.saino-story-file-label strong
+{
+  font-size: 14px;
+}
+.saino-story-file-label small
+{
+  font-size: 11px;
+  color: var(--story-muted);
+}
+.saino-story-upload-form textarea
+{
+  min-height: 76px;
+  margin: 0;
+  resize: vertical;
+}
+.saino-story-upload-actions
+{
+  align-items: center;
+  margin-top: 2px;
+}
+.saino-story-upload-status:empty
+{
+  display: none;
+}
+@media (max-width: 480px){
+.saino-story-upload-modal
+{
+    align-items: center;
+    padding: 9px;
+}
+.saino-story-upload-form
+{
+    width: 100%;
+    max-height: 88dvh;
+    gap: 11px;
+    padding: 15px;
+}
+.saino-story-file-label
+{
+    min-height: 112px;
+}
+.saino-story-upload-preview
+{
+    max-height: 210px;
+}
+.saino-story-upload-preview img,
+.saino-story-upload-preview video
+{
+    max-height: 210px;
+}
+.saino-story-upload-actions button
+{
+    min-height: 43px;
+}
+}
