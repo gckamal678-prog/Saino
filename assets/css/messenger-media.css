@@ -1,46 +1,45 @@
-
 /* =========================================================
-   SAINO — WHATSAPP STYLE MESSENGER MEDIA
-   UI ONLY — No JavaScript changes
-   ========================================================= */
+   SAINO — NEPALI MESSENGER MEDIA DESIGN
+   Crimson • Himalayan Blue • Clean Media Experience
+   UI only — existing media functionality preserved
+========================================================= */
 
-/* Media attachment button */
+/* Attachment button */
 
 .saino-media-button {
   display: grid;
-  width: 42px;
+  width: 44px;
   height: 44px;
-  flex: 0 0 42px;
+  flex: 0 0 44px;
   place-items: center;
   align-self: flex-end;
-  border: 0;
-  border-radius: 50%;
+  border: 1px solid transparent;
+  border-radius: 13px;
   background: transparent;
-  color: var(--saino-primary, #00a884);
-  font-size: 27px;
+  color: var(--saino-primary);
+  font-size: 25px;
   line-height: 1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 0.18s ease,
-    transform 0.18s ease;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
 }
 
 .saino-media-button:hover:not(:disabled) {
-  background: var(--saino-primary-soft, rgba(0, 168, 132, 0.12));
+  border-color: var(--saino-border);
+  background: var(--saino-primary-soft);
 }
 
 .saino-media-button:active:not(:disabled) {
-  transform: scale(0.91);
+  transform: scale(.94);
 }
 
 .saino-media-button:focus-visible {
-  outline: 2px solid var(--saino-primary, #00a884);
-  outline-offset: 2px;
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 3px;
 }
 
 .saino-media-button:disabled {
-  opacity: 0.5;
+  opacity: .5;
   cursor: wait;
 }
 
@@ -48,11 +47,12 @@
 
 .saino-media-image-link {
   display: block;
-  width: min(100%, 320px);
-  margin: 5px 0 8px;
+  width: min(100%, 330px);
+  margin: 6px 0 9px;
   overflow: hidden;
-  border-radius: 12px;
-  background: var(--saino-surface-muted, #f0f2f5);
+  border: 1px solid var(--saino-border);
+  border-radius: 15px;
+  background: var(--saino-surface-muted);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -60,11 +60,11 @@
 .saino-media-image {
   display: block;
   width: 100%;
-  max-height: 340px;
+  max-height: 360px;
   border-radius: inherit;
   object-fit: cover;
-  background: var(--saino-surface-muted, #f0f2f5);
-  transition: transform 0.2s ease;
+  background: var(--saino-surface-muted);
+  transition: transform .22s ease;
 }
 
 .saino-media-image-link:hover .saino-media-image {
@@ -75,12 +75,13 @@
 
 .saino-media-video {
   display: block;
-  width: min(100%, 340px);
-  max-height: 360px;
-  margin: 5px 0 8px;
+  width: min(100%, 350px);
+  max-height: 370px;
+  margin: 6px 0 9px;
   overflow: hidden;
-  border-radius: 12px;
-  background: #111;
+  border: 1px solid var(--saino-border);
+  border-radius: 15px;
+  background: #101722;
   object-fit: contain;
 }
 
@@ -88,49 +89,48 @@
 
 .saino-media-file {
   display: flex;
-  width: min(100%, 320px);
+  width: min(100%, 330px);
   min-width: 190px;
-  min-height: 68px;
+  min-height: 72px;
   align-items: center;
   gap: 12px;
-  margin: 5px 0 8px;
-  padding: 11px 13px;
+  margin: 6px 0 9px;
+  padding: 12px 14px;
   overflow: hidden;
-  border: 1px solid var(--saino-border, #e9edef);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--saino-text, #202c33);
+  border: 1px solid var(--saino-border);
+  border-radius: 14px;
+  background: var(--saino-surface);
+  color: var(--saino-text);
   text-decoration: none;
-  transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    transform 0.18s ease;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .saino-media-file:hover {
-  border-color: var(--saino-primary, #00a884);
-  background: var(--saino-primary-soft, rgba(0, 168, 132, 0.08));
+  border-color: var(--saino-primary);
+  background: var(--saino-primary-soft);
 }
 
 .saino-media-file:active {
-  transform: scale(0.985);
+  transform: scale(.985);
 }
 
 .saino-media-file:focus-visible {
-  outline: 2px solid var(--saino-primary, #00a884);
-  outline-offset: 2px;
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 3px;
 }
 
 .saino-media-file-icon {
   display: grid;
-  width: 44px;
+  width: 46px;
   height: 48px;
-  flex: 0 0 44px;
+  flex: 0 0 46px;
   place-items: center;
-  border-radius: 9px;
-  background: var(--saino-primary-soft, rgba(0, 168, 132, 0.12));
-  color: var(--saino-primary, #00a884);
+  border: 1px solid var(--saino-border);
+  border-radius: 12px;
+  background: var(--saino-blue-soft);
+  color: var(--saino-blue);
+  font-family: var(--saino-font-english);
   font-size: 11px;
   font-weight: 800;
 }
@@ -145,34 +145,38 @@
 
 .saino-media-file-details strong {
   overflow: hidden;
-  color: var(--saino-text, #202c33);
+  color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 13px;
-  font-weight: 650;
-  line-height: 1.4;
+  font-weight: 700;
+  line-height: 1.5;
   text-overflow: ellipsis;
   overflow-wrap: anywhere;
 }
 
 .saino-media-file-details small {
-  color: var(--saino-text-muted, #667781);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-english);
   font-size: 11px;
-  line-height: 1.4;
-}
-
-/* Unavailable media message */
-
-.saino-media-unavailable {
-  margin: 5px 0 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--saino-border, #e9edef);
-  border-radius: 10px;
-  background: var(--saino-surface-muted, #f0f2f5);
-  color: var(--saino-text-muted, #667781);
-  font-size: 12px;
   line-height: 1.5;
 }
 
-/* Empty message text */
+/* Unavailable media */
+
+.saino-media-unavailable {
+  margin: 6px 0 9px;
+  padding: 11px 13px;
+  border: 1px solid var(--saino-border);
+  border-left: 3px solid var(--saino-blue);
+  border-radius: 11px;
+  background: var(--saino-surface-muted);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* Message text */
 
 .saino-message-text:empty {
   display: none;
@@ -182,32 +186,32 @@
 
 [data-theme="dark"] .saino-media-file,
 .dark .saino-media-file {
-  border-color: var(--saino-border, #34434b);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--saino-text, #e9edef);
+  border-color: var(--saino-border);
+  background: var(--saino-surface);
+  color: var(--saino-text);
 }
 
 [data-theme="dark"] .saino-media-file:hover,
 .dark .saino-media-file:hover {
-  border-color: var(--saino-primary, #00a884);
-  background: rgba(0, 168, 132, 0.12);
+  border-color: var(--saino-primary);
+  background: var(--saino-primary-soft);
 }
 
 [data-theme="dark"] .saino-media-file-details strong,
 .dark .saino-media-file-details strong {
-  color: var(--saino-text, #e9edef);
+  color: var(--saino-text);
 }
 
 [data-theme="dark"] .saino-media-file-details small,
 .dark .saino-media-file-details small {
-  color: var(--saino-text-muted, #aebac1);
+  color: var(--saino-text-muted);
 }
 
 [data-theme="dark"] .saino-media-unavailable,
 .dark .saino-media-unavailable {
-  border-color: var(--saino-border, #34434b);
-  background: var(--saino-surface-muted, #182229);
-  color: var(--saino-text-muted, #aebac1);
+  border-color: var(--saino-border);
+  background: var(--saino-surface-muted);
+  color: var(--saino-text-muted);
 }
 
 /* Mobile */
@@ -216,11 +220,11 @@
   .saino-media-image-link,
   .saino-media-video,
   .saino-media-file {
-    max-width: min(75vw, 300px);
+    max-width: min(78vw, 310px);
   }
 
   .saino-media-image {
-    max-height: 300px;
+    max-height: 310px;
   }
 
   .saino-media-video {
@@ -228,15 +232,15 @@
   }
 
   .saino-media-button {
-    width: 38px;
+    width: 40px;
     height: 42px;
-    flex-basis: 38px;
-    font-size: 25px;
+    flex-basis: 40px;
+    font-size: 23px;
   }
 
   .saino-media-file {
     min-width: 170px;
-    min-height: 64px;
+    min-height: 66px;
     gap: 10px;
     padding: 10px;
   }
@@ -248,6 +252,6 @@
   .saino-media-button,
   .saino-media-image,
   .saino-media-file {
-    transition: none;
+    transition: none !important;
   }
 }
