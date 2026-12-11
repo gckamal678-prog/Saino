@@ -1,61 +1,59 @@
 
 /* =========================================================
-   SAINO — FEED INTERACTIONS
-   Reactions / Comments / Save / Confirmation Dialog
-   ========================================================= */
+   SAINO — NEPALI FEED INTERACTIONS
+   Reactions • Comments • Save • Confirmation Dialog
+   Nepal Crimson • Himalayan Blue • Light / Dark
+========================================================= */
 
 .saino-feed-interactions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 9px 0 2px;
-  margin-top: 11px;
-  border-top: 1px solid var(--saino-border, #e8ecef);
+  padding: 10px 0 2px;
+  margin-top: 12px;
+  border-top: 1px solid var(--saino-border);
 }
 
 .saino-feed-interactions button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   flex: 1 1 0;
+  gap: 6px;
   min-width: 0;
-  min-height: 38px;
+  min-height: 42px;
   padding: 8px 5px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 11px;
   background: transparent;
-  color: var(--saino-text, #46515a);
+  color: var(--saino-text-muted);
   font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
+  font-weight: 650;
+  line-height: 1.35;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background .18s ease,
-    color .18s ease,
+  transition: background .18s ease, color .18s ease,
     transform .15s ease;
   -webkit-tap-highlight-color: transparent;
   touch-action: pan-y;
   user-select: none;
-  -webkit-user-select: none;
+}
+
+.saino-feed-interactions button:hover,
+.saino-feed-interactions button.is-active {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
 }
 
 .saino-feed-interactions button:active {
   transform: scale(.96);
 }
 
-.saino-feed-interactions button:hover,
-.saino-feed-interactions button.is-active {
-  background: rgba(7, 94, 84, .09);
-  color: #075e54;
-}
-
 .saino-feed-interactions button:focus-visible {
-  outline: 2px solid #128c7e;
-  outline-offset: 2px;
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 3px;
 }
 
 .saino-feed-interactions button:disabled {
@@ -70,9 +68,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* -------------------------
-   REACTION PICKER
-   ------------------------- */
+/* Reaction picker */
 
 .saino-reaction-picker {
   position: relative;
@@ -83,15 +79,13 @@
   gap: 7px;
   width: fit-content;
   max-width: calc(100% - 20px);
-  margin: 9px 0 2px;
+  margin: 9px 0 3px;
   padding: 8px 10px;
-  border: 1px solid var(--saino-border, #e1e7e8);
+  border: 1px solid var(--saino-border);
   border-radius: 24px;
-  background: var(--saino-surface, #fff);
-  box-shadow:
-    0 5px 22px rgba(0, 0, 0, .13),
-    0 1px 4px rgba(0, 0, 0, .06);
-  animation: sainoReactionPickerIn .16s ease-out;
+  background: var(--saino-surface-raised);
+  box-shadow: var(--saino-shadow-md);
+  animation: sainoReactionPickerIn .17s ease-out;
 }
 
 .saino-reaction-picker[hidden] {
@@ -114,29 +108,27 @@
   font-size: 25px;
   line-height: 1;
   cursor: pointer;
-  transition:
-    transform .16s ease,
-    background .16s ease;
+  transition: transform .16s ease, background .16s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .saino-reaction-picker button:hover {
-  transform: scale(1.2);
-  background: var(--saino-surface-soft, #f0f5f4);
+  transform: scale(1.16);
+  background: var(--saino-surface-muted);
 }
 
 .saino-reaction-picker button:active {
-  transform: scale(1.12);
-}
-
-.saino-reaction-picker button.is-selected {
-  background: rgba(18, 140, 126, .14);
-  box-shadow: inset 0 0 0 2px #128c7e;
   transform: scale(1.08);
 }
 
+.saino-reaction-picker button.is-selected {
+  background: var(--saino-primary-soft);
+  box-shadow: inset 0 0 0 2px var(--saino-primary);
+  transform: scale(1.07);
+}
+
 .saino-reaction-picker button:focus-visible {
-  outline: 2px solid #128c7e;
+  outline: 2px solid var(--saino-primary);
   outline-offset: 2px;
 }
 
@@ -145,21 +137,18 @@
     opacity: 0;
     transform: translateY(5px) scale(.96);
   }
-
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
 
-/* -------------------------
-   COMMENTS PANEL
-   ------------------------- */
+/* Comments panel */
 
 .saino-feed-comments-panel {
-  margin-top: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--saino-border, #e8ecef);
+  margin-top: 11px;
+  padding-top: 13px;
+  border-top: 1px solid var(--saino-border);
   animation: sainoCommentPanelIn .2s ease;
 }
 
@@ -172,7 +161,6 @@
     opacity: 0;
     transform: translateY(-4px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
@@ -190,12 +178,12 @@
 .saino-feed-comment {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
-  padding: 10px 11px;
-  border: 1px solid var(--saino-border, #edf0f2);
-  border-radius: 12px;
-  background: var(--saino-surface-soft, #f5f7f7);
+  padding: 11px 12px;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface-muted);
 }
 
 .saino-feed-comment-body {
@@ -206,18 +194,18 @@
 .saino-feed-comment-body strong {
   display: block;
   margin-bottom: 4px;
-  color: var(--saino-text, #263238);
+  color: var(--saino-text);
   font-size: 12px;
-  font-weight: 700;
-  line-height: 1.35;
+  font-weight: 750;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .saino-feed-comment-body p {
   margin: 0;
-  color: var(--saino-text, #39464d);
+  color: var(--saino-text);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -226,15 +214,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
   margin: -4px -5px 0 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #b34b4b;
+  color: var(--saino-danger);
   font-size: 21px;
   line-height: 1;
   cursor: pointer;
@@ -242,21 +230,24 @@
 }
 
 .saino-feed-comment-delete:hover {
-  background: rgba(179, 75, 75, .1);
+  background: color-mix(in srgb, var(--saino-danger) 12%, transparent);
+}
+
+.saino-feed-comment-delete:focus-visible {
+  outline: 2px solid var(--saino-danger);
+  outline-offset: 2px;
 }
 
 .saino-feed-comments-empty {
   margin: 0;
-  padding: 12px 8px;
-  color: var(--saino-muted, #7b858b);
+  padding: 14px 8px;
+  color: var(--saino-text-muted);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
   text-align: center;
 }
 
-/* -------------------------
-   COMMENT INPUT
-   ------------------------- */
+/* Comment input */
 
 .saino-feed-comment-form {
   display: flex;
@@ -266,32 +257,32 @@
 }
 
 .saino-feed-comment-form textarea {
+  box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   max-height: 120px;
   resize: vertical;
-  padding: 10px 12px;
-  border: 1px solid var(--saino-border, #dfe4e7);
-  border-radius: 18px;
+  padding: 11px 13px;
+  border: 1px solid var(--saino-border);
+  border-radius: 16px;
   outline: none;
-  background: var(--saino-input-bg, #fff);
-  color: var(--saino-text, #263238);
-  font-family: inherit;
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 13px;
-  line-height: 1.45;
-  transition:
-    border-color .18s ease,
-    box-shadow .18s ease;
+  line-height: 1.5;
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
 
 .saino-feed-comment-form textarea::placeholder {
-  color: var(--saino-muted, #929ca2);
+  color: var(--saino-text-muted);
+  opacity: .8;
 }
 
 .saino-feed-comment-form textarea:focus {
-  border-color: #128c7e;
-  box-shadow: 0 0 0 2px rgba(18, 140, 126, .1);
+  border-color: var(--saino-primary);
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
 }
 
 .saino-feed-comment-form button {
@@ -299,24 +290,22 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  min-width: 66px;
-  min-height: 40px;
-  padding: 9px 14px;
+  min-width: 68px;
+  min-height: 44px;
+  padding: 9px 15px;
   border: 0;
-  border-radius: 18px;
-  background: #075e54;
+  border-radius: 13px;
+  background: var(--saino-primary);
   color: #fff;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 750;
   cursor: pointer;
-  transition:
-    background .18s ease,
-    transform .15s ease;
+  transition: background .18s ease, transform .15s ease;
 }
 
 .saino-feed-comment-form button:hover {
-  background: #064d46;
+  background: var(--saino-primary-dark);
 }
 
 .saino-feed-comment-form button:active {
@@ -329,27 +318,31 @@
   transform: none;
 }
 
-/* -------------------------
-   SAINO CONFIRMATION DIALOG
-   ------------------------- */
+.saino-feed-comment-form button:focus-visible {
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 3px;
+}
+
+/* Confirmation dialog */
 
 .saino-comment-confirm {
+  box-sizing: border-box;
   width: min(92vw, 420px);
   max-width: 420px;
   max-height: 90dvh;
   margin: auto;
   padding: 0;
-  border: 1px solid var(--saino-border, #dce5e1);
-  border-radius: 22px;
-  background: var(--saino-surface, #fff);
-  color: var(--saino-text, #172b27);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .3);
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-xl);
+  background: var(--saino-surface);
+  color: var(--saino-text);
+  box-shadow: var(--saino-shadow-lg);
   overflow: auto;
   animation: sainoCommentDialogIn .22s ease-out;
 }
 
 .saino-comment-confirm::backdrop {
-  background: rgba(0, 0, 0, .58);
+  background: rgb(10 18 28 / 58%);
   backdrop-filter: blur(4px);
 }
 
@@ -367,6 +360,7 @@
 .saino-comment-confirm .saino-dialog-heading h2 {
   margin: 0;
   color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 18px;
   font-weight: 750;
 }
@@ -375,9 +369,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -387,11 +381,16 @@
   cursor: pointer;
 }
 
+.saino-comment-confirm .saino-dialog-close:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
 .saino-comment-confirm .saino-dialog-content {
   margin: 18px 0 22px;
-  color: var(--saino-text-muted, #68756f);
+  color: var(--saino-text-muted);
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .saino-comment-confirm .saino-dialog-content p {
@@ -406,30 +405,49 @@
 }
 
 .saino-comment-confirm .saino-dialog-actions button {
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 19px;
   border: 0;
   border-radius: 12px;
-  background: var(--saino-primary, #138b55);
+  background: var(--saino-primary);
   color: #fff;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 750;
   cursor: pointer;
+  transition: background .18s ease, transform .15s ease;
+}
+
+.saino-comment-confirm .saino-dialog-actions button:hover {
+  background: var(--saino-primary-dark);
+}
+
+.saino-comment-confirm .saino-dialog-actions button:active {
+  transform: scale(.97);
 }
 
 .saino-comment-confirm .saino-dialog-actions button.secondary {
+  border: 1px solid var(--saino-border);
   background: var(--saino-surface-muted);
   color: var(--saino-text);
 }
 
+.saino-comment-confirm .saino-dialog-actions button.secondary:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
 .saino-comment-confirm .saino-dialog-actions button.danger {
-  background: var(--saino-danger, #d94343);
+  background: var(--saino-danger);
   color: #fff;
 }
 
+.saino-comment-confirm .saino-dialog-actions button.danger:hover {
+  filter: brightness(.92);
+}
+
 .saino-comment-confirm button:focus-visible {
-  outline: 2px solid var(--saino-primary, #138b55);
+  outline: 2px solid var(--saino-primary);
   outline-offset: 3px;
 }
 
@@ -438,16 +456,13 @@
     opacity: 0;
     transform: translateY(14px) scale(.97);
   }
-
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
 
-/* -------------------------
-   SMALL MOBILE SCREENS
-   ------------------------- */
+/* Small screens */
 
 @media (max-width: 420px) {
   .saino-feed-interactions {
@@ -456,7 +471,7 @@
 
   .saino-feed-interactions button {
     gap: 4px;
-    min-height: 36px;
+    min-height: 40px;
     padding: 7px 3px;
     font-size: 12px;
   }
@@ -474,8 +489,8 @@
   }
 
   .saino-feed-comment {
-    gap: 7px;
-    padding: 9px;
+    gap: 8px;
+    padding: 9px 10px;
   }
 
   .saino-feed-comment-form {
@@ -498,52 +513,60 @@
   }
 }
 
-/* -------------------------
-   DARK MODE
-   ------------------------- */
+/* Dark mode */
 
 [data-theme="dark"] .saino-feed-interactions button:hover,
 [data-theme="dark"] .saino-feed-interactions button.is-active {
-  background: rgba(18, 140, 126, .18);
-  color: #64c8ba;
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
 }
 
 [data-theme="dark"] .saino-reaction-picker {
-  border-color: var(--saino-border, #3a454b);
-  background: var(--saino-surface, #202a30);
-  box-shadow: 0 5px 22px rgba(0, 0, 0, .35);
+  border-color: var(--saino-border);
+  background: var(--saino-surface-raised);
+  box-shadow: var(--saino-shadow-lg);
 }
 
 [data-theme="dark"] .saino-reaction-picker button:hover {
-  background: var(--saino-surface-soft, #303b40);
+  background: var(--saino-surface-muted);
 }
 
 [data-theme="dark"] .saino-reaction-picker button.is-selected {
-  background: rgba(18, 140, 126, .24);
+  background: var(--saino-primary-soft);
 }
 
 [data-theme="dark"] .saino-feed-comment {
-  border-color: var(--saino-border, #303a40);
-  background: var(--saino-surface-soft, #202a30);
+  border-color: var(--saino-border);
+  background: var(--saino-surface-muted);
 }
 
 [data-theme="dark"] .saino-feed-comment-body strong,
 [data-theme="dark"] .saino-feed-comment-body p {
-  color: var(--saino-text, #e7edef);
+  color: var(--saino-text);
 }
 
 [data-theme="dark"] .saino-feed-comment-form textarea {
-  border-color: var(--saino-border, #3a454b);
-  background: var(--saino-input-bg, #202a30);
-  color: var(--saino-text, #e7edef);
+  border-color: var(--saino-border);
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
 }
 
 [data-theme="dark"] .saino-comment-confirm {
-  border-color: var(--saino-border, #3a454b);
-  background: var(--saino-surface, #202a30);
-  color: var(--saino-text, #e7edef);
+  border-color: var(--saino-border);
+  background: var(--saino-surface);
+  color: var(--saino-text);
 }
 
-[data-theme="dark"] .saino-comment-confirm .saino-dialog-content {
-  color: var(--saino-text-muted, #aab7b2);
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .saino-reaction-picker,
+  .saino-feed-comments-panel,
+  .saino-comment-confirm,
+  .saino-feed-interactions button,
+  .saino-reaction-picker button,
+  .saino-feed-comment-form button {
+    animation: none !important;
+    transition: none !important;
+  }
 }
