@@ -101,7 +101,7 @@
           data-group-details="${esc(group.id)}"
           aria-label="${t("Group details", "समूह विवरण")}"
           title="${t("Group details", "समूह विवरण")}"
-          style="flex:0 0 36px;width:36px;height:36px;margin-left:4px;border:0;border-radius:50%;color:var(--saino-muted,#667781);background:transparent;font-size:21px;cursor:pointer"
+          style="flex:0 0 36px;width:36px;height:36px;margin-left:4px;border:0;border-radius:50%;color:var(--saino-text-muted);background:transparent;font-size:21px;cursor:pointer"
         >ⓘ</button>
       </div>
     `;
