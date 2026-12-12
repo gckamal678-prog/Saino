@@ -93,7 +93,8 @@
         </header>
 
         <nav class="saino-profile-tabs"
-          aria-label="${tr("Profile sections", "प्रोफाइल खण्डहरू")}">
+          aria-label="${tr("Profile sections", "प्रोफाइल खण्डहरू")}"
+          hidden>
 
           <button type="button"
             class="active"
@@ -696,6 +697,14 @@
     const content = root.querySelector("[data-profile-content]");
 
     if (!content) return;
+
+    /* Show section tabs only while editing.
+       Keep About / Work / Study editing available. */
+    const tabsNav = root.querySelector(".saino-profile-tabs");
+
+    if (tabsNav) {
+      tabsNav.hidden = ctx.mode !== "edit";
+    }
 
     const tabs = root.querySelectorAll(
       "[data-profile-edit-section]"
