@@ -111,11 +111,6 @@
             ${tr("Study", "अध्ययन")}
           </button>
 
-          <button type="button"
-            data-profile-settings-tab="general">
-            ${tr("Settings", "सेटिङ")}
-          </button>
-
         </nav>
 
         <main class="saino-profile-content"
@@ -611,6 +606,44 @@
         ${renderExperienceSection(ctx, work, "work")}
         ${renderExperienceSection(ctx, study, "study")}
 
+      </section>
+
+      ${renderProfileSettings(ctx)}
+    `;
+  }
+
+  function renderProfileSettings(ctx) {
+    const items = [
+      ["account", ctx.tr("Account", "खाता")],
+      ["general", ctx.tr("General", "सामान्य")],
+      ["notifications", ctx.tr("Notifications", "सूचनाहरू")],
+      ["chat", ctx.tr("Chat", "च्याट")],
+      ["privacy", ctx.tr("Privacy", "गोपनीयता")],
+      ["security", ctx.tr("Security", "सुरक्षा")],
+      ["about", ctx.tr("About", "बारेमा")]
+    ];
+
+    return `
+      <section class="saino-profile-settings-section">
+        <span class="saino-profile-detail-label">
+          ${ctx.tr("Settings", "सेटिङ")}
+        </span>
+
+        <nav
+          class="saino-profile-settings-list"
+          aria-label="${ctx.tr("Settings sections", "सेटिङका भागहरू")}"
+        >
+          ${items.map(([tab, label]) => `
+            <button
+              type="button"
+              class="saino-profile-settings-item"
+              data-profile-settings-tab="${tab}"
+            >
+              <span>${label}</span>
+              <span class="saino-profile-settings-chevron" aria-hidden="true">›</span>
+            </button>
+          `).join("")}
+        </nav>
       </section>
     `;
   }
