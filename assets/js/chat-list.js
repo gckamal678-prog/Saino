@@ -1,12 +1,12 @@
 
 /* =========================================================
    SAINO CHAT LIST
-   Complete replacement
-   - Supabase conversation loading
-   - Realtime message and group membership refresh
-   - Safe asynchronous refresh handling
+   Offline-first conversation list
+   - User-specific IndexedDB cache
+   - Cached conversations render before network refresh
+   - Supabase refresh and realtime updates
    - Search, unread count and conversation selection
-   - Open a conversation from a public profile
+   - Direct conversation navigation
 ========================================================= */
 
 (function (global) {
@@ -24,6 +24,7 @@
   let refreshVersion = 0;
 
   const language = () => global.KSKLanguage;
+  const offlineStore = () => global.SainoOfflineStore;
 
   const isEnglish = () =>
     language()?.getLanguage?.() === "en";
@@ -104,6 +105,102 @@
     return Number.isFinite(value) && value > 0
       ? Math.floor(value)
       : 0;
+  }
+
+  /* -------------------------------------------------------
+     OFFLINE CACHE
+     Do not persist temporary signed media URLs.
+  ------------------------------------------------------- */
+
+  function prepareOfflineConversations(items) {
+    return (Array.isArray(items) ? items : [])
+      .filter(item => item && item.id)
+      .map(item => {
+        const message = item.lastMessage || null;
+
+        return {
+          id: item.id,
+          type: item.type || "direct",
+          title: item.title || "",
+          name: item.name || "कुराकानी",
+          avatar: "",
+          userId: item.userId || "",
+
+          members: (item.members || []).map(member => ({
+            id: member.id || "",
+            role: member.role || "member",
+            name: member.name || "सदस्य",
+            avatar: "",
+            lastReadAt: member.lastReadAt || null
+          })),
+
+          messages: [],
+
+          lastMessage: message
+            ? {
+                id: message.id || "",
+                text: message.text || "",
+                content: message.content || "",
+                type: message.type || "text",
+                deletedAt: message.deletedAt || null,
+                deletedForEveryone: Boolean(
+                  message.deletedForEveryone
+                ),
+                createdAt: message.createdAt || null
+              }
+            : null,
+
+          lastMessageAt: item.lastMessageAt || null,
+          lastReadAt: item.lastReadAt || null,
+          role: item.role || "member",
+
+          disappearingMessagesSeconds:
+            Number(item.disappearingMessagesSeconds) || 0,
+
+          isPinned: Boolean(item.isPinned),
+          isArchived: Boolean(item.isArchived),
+          isMuted: Boolean(item.isMuted),
+          createdAt: item.createdAt || null
+        };
+      });
+  }
+
+  async function saveOfflineConversations(items) {
+    const store = offlineStore();
+
+    if (!store?.put) return false;
+
+    const safeItems = prepareOfflineConversations(items);
+
+    return store.put(
+      "chat",
+      "conversations",
+      safeItems
+    );
+  }
+
+  async function restoreOfflineConversations() {
+    const store = offlineStore();
+
+    if (!store?.get) return [];
+
+    const cached = await store.get(
+      "chat",
+      "conversations"
+    );
+
+    return Array.isArray(cached) ? cached : [];
+  }
+
+  function announceConversationUpdate() {
+    global.dispatchEvent(new CustomEvent(
+      "saino:chat-list-updated",
+      {
+        detail: {
+          conversations: conversations.slice()
+        }
+      }
+    ));
   }
 
   /* -------------------------------------------------------
@@ -219,7 +316,6 @@
     );
 
     const preview = previewText(item);
-
     const isActive = item.id === activeId;
 
     return `
@@ -422,10 +518,7 @@
     const auth = global.KSKSupabaseAuth;
     const messenger = global.KSKSupabaseMessages;
 
-    if (
-      !auth?.isAuthenticated?.() ||
-      typeof messenger?.getConversations !== "function"
-    ) {
+    if (!auth?.isAuthenticated?.()) {
       conversations = [];
       loading = false;
       loadError = "";
@@ -434,26 +527,58 @@
       return;
     }
 
-    loading = true;
-    loadError = "";
+    /*
+     * Restore cached data first.
+     * This lets the list appear without waiting for Supabase.
+     */
+    if (!conversations.length) {
+      const cached = await restoreOfflineConversations();
 
+      if (requestVersion !== refreshVersion) return;
+
+      if (cached.length) {
+        conversations = cached;
+        loadError = "";
+        render();
+      }
+    }
+
+    if (
+      typeof messenger?.getConversations !== "function"
+    ) {
+      loading = false;
+
+      if (!conversations.length) {
+        loadError = t(
+          "genericError",
+          "Chat service is unavailable.",
+          "Chat सेवा उपलब्ध छैन।"
+        );
+      }
+
+      render();
+      return;
+    }
+
+    loading = !conversations.length;
+    loadError = "";
     render();
 
     try {
       const result = await messenger.getConversations();
 
-      if (requestVersion !== refreshVersion) {
-        return;
-      }
+      if (requestVersion !== refreshVersion) return;
 
       loading = false;
 
       if (!result?.ok) {
-        loadError = result?.message || t(
-          "genericError",
-          "Something went wrong. Please try again.",
-          "केही समस्या भयो। फेरि प्रयास गर्नुहोस्।"
-        );
+        if (!conversations.length) {
+          loadError = result?.message || t(
+            "genericError",
+            "Something went wrong. Please try again.",
+            "केही समस्या भयो। फेरि प्रयास गर्नुहोस्।"
+          );
+        }
 
         render();
         return;
@@ -472,30 +597,30 @@
 
       render();
 
-      global.dispatchEvent(new CustomEvent(
-        "saino:chat-list-updated",
-        {
-          detail: {
-            conversations: conversations.slice()
-          }
-        }
-      ));
+      /*
+       * Save only safe conversation fields.
+       * Temporary signed media URLs are excluded.
+       */
+      await saveOfflineConversations(conversations);
+
+      if (requestVersion !== refreshVersion) return;
+
+      announceConversationUpdate();
 
     } catch (error) {
-      if (requestVersion !== refreshVersion) {
-        return;
-      }
+      if (requestVersion !== refreshVersion) return;
 
       loading = false;
 
-      loadError = error?.message || t(
-        "genericError",
-        "Something went wrong. Please try again.",
-        "केही समस्या भयो। फेरि प्रयास गर्नुहोस्।"
-      );
+      if (!conversations.length) {
+        loadError = error?.message || t(
+          "genericError",
+          "Something went wrong. Please try again.",
+          "केही समस्या भयो। फेरि प्रयास गर्नुहोस्।"
+        );
+      }
 
       console.error("Saino chat list refresh:", error);
-
       render();
     }
   }
@@ -535,7 +660,6 @@
     if (!conversation) return false;
 
     activeId = targetId;
-
     render();
 
     global.dispatchEvent(new CustomEvent(
@@ -550,8 +674,6 @@
 
   /*
    * Open a conversation created from a public profile.
-   * Fetches the latest conversation list directly so a
-   * queued realtime refresh cannot race with this selection.
    */
   async function openConversation(conversationId) {
     const targetId = String(conversationId || "").trim();
@@ -581,14 +703,8 @@
 
       render();
 
-      global.dispatchEvent(new CustomEvent(
-        "saino:chat-list-updated",
-        {
-          detail: {
-            conversations: conversations.slice()
-          }
-        }
-      ));
+      await saveOfflineConversations(conversations);
+      announceConversationUpdate();
 
       return selectConversation(targetId);
 
@@ -597,6 +713,7 @@
         "Saino could not open the requested conversation:",
         error
       );
+
       return false;
     }
   }
@@ -690,6 +807,7 @@
     "ksk:auth-change",
     event => {
       if (event.detail?.user) {
+        conversations = [];
         refresh();
       } else {
         refreshVersion++;
