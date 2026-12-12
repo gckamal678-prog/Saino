@@ -1,4 +1,3 @@
-
 /* Saino Application Controller + Messaging */
 (function (global) {
   "use strict";
@@ -406,11 +405,12 @@
     }
   }
 
-  /* LOAD MESSAGE HISTORY */
+  /* LOAD MESSAGE HISTORY — OFFLINE FIRST */
 
   async function loadMessages(conversationId) {
     const id = String(conversationId || "");
     const service = messenger();
+    const offlineStore = global.SainoOfflineStore;
 
     const host = root()?.querySelector(
       `[data-saino-messages="${CSS.escape(id)}"]`
@@ -420,73 +420,222 @@
 
     const token = ++messageLoadToken;
 
+    const isCurrentRequest = () =>
+      token === messageLoadToken &&
+      String(activeConversation?.id || "") === id &&
+      host.isConnected;
+
+    function validMessages(items) {
+      const now = Date.now();
+
+      return (Array.isArray(items) ? items : [])
+        .filter(message => {
+          if (!message || !message.id) return false;
+
+          if (
+            message.expiresAt &&
+            new Date(message.expiresAt).getTime() <= now
+          ) {
+            return false;
+          }
+
+          return true;
+        });
+    }
+
+    function prepareOfflineMessages(items) {
+      return validMessages(items).map(message => ({
+        id: message.id,
+        conversationId: message.conversationId || id,
+        senderId: message.senderId || "",
+        text: message.text || "",
+        content: message.content || message.text || "",
+        type: message.type || "text",
+
+        mediaName: message.mediaName || null,
+        mediaMime: message.mediaMime || null,
+        mediaSize: message.mediaSize || null,
+
+        replyToId: message.replyToId || null,
+        forwardedFromId: message.forwardedFromId || null,
+
+        deletedAt: message.deletedAt || null,
+        deletedForEveryone: Boolean(
+          message.deletedForEveryone
+        ),
+
+        fromMe: Boolean(message.fromMe),
+        createdAt: message.createdAt || null,
+        editedAt: message.editedAt || null,
+        expiresAt: message.expiresAt || null,
+
+        senderProfile: {
+          id: message.senderProfile?.id || message.senderId || "",
+          name: message.senderProfile?.name || "Saino User",
+          avatar: ""
+        }
+      }));
+    }
+
+    async function saveOfflineMessages(items) {
+      if (!offlineStore?.put) return false;
+
+      const safeMessages = prepareOfflineMessages(items);
+
+      return offlineStore.put(
+        "chat",
+        "messages:" + id,
+        safeMessages
+      );
+    }
+
+    async function restoreOfflineMessages() {
+      if (!offlineStore?.get) return [];
+
+      const cached = await offlineStore.get(
+        "chat",
+        "messages:" + id
+      );
+
+      return validMessages(cached);
+    }
+
+    function showMessageError(message) {
+      host.innerHTML = `
+        <div class="saino-empty-state">
+          <p>${escapeHTML(message || t(
+            "genericError",
+            "Could not load messages.",
+            "सन्देश लोड गर्न सकिएन।"
+          ))}</p>
+
+          <button
+            class="saino-button-secondary"
+            type="button"
+            data-action="retry-messages"
+          >
+            ${escapeHTML(t(
+              "retry",
+              "Try again",
+              "फेरि प्रयास गर्नुहोस्"
+            ))}
+          </button>
+        </div>
+      `;
+    }
+
     const existingRows = host.querySelectorAll(
       ":scope > .saino-message-row"
     );
 
-    const hasExistingMessages = existingRows.length > 0;
+    let hasExistingMessages = existingRows.length > 0;
 
-    const scrollState = hasExistingMessages
+    let scrollState = hasExistingMessages
       ? {
           preserve: true,
           scrollTop: host.scrollTop,
           wasNearBottom:
-            host.scrollHeight - host.scrollTop - host.clientHeight <= 80
+            host.scrollHeight -
+            host.scrollTop -
+            host.clientHeight <= 80
         }
       : { preserve: false };
 
+    /*
+     * STEP 1:
+     * Show previously saved messages immediately.
+     */
+    if (!hasExistingMessages) {
+      const cachedMessages = await restoreOfflineMessages();
+
+      if (!isCurrentRequest()) return;
+
+      if (cachedMessages.length) {
+        renderMessages(
+          cachedMessages,
+          id,
+          { preserve: false }
+        );
+
+        hasExistingMessages = true;
+
+        scrollState = {
+          preserve: true,
+          scrollTop: host.scrollTop,
+          wasNearBottom: true
+        };
+      }
+    }
+
+    if (!isCurrentRequest()) return;
+
+    /*
+     * STEP 2:
+     * If offline, keep the cached messages visible.
+     * Do not attempt to fetch temporary media URLs.
+     */
+    if (global.navigator?.onLine === false) {
+      if (!hasExistingMessages) {
+        showMessageError(t(
+          "genericError",
+          "No saved messages are available offline.",
+          "अफलाइन अवस्थामा सुरक्षित सन्देश उपलब्ध छैनन्।"
+        ));
+      }
+
+      return;
+    }
+
+    /*
+     * STEP 3:
+     * Fetch fresh messages from Supabase.
+     */
     if (!hasExistingMessages) {
       host.innerHTML = `
         <div class="saino-empty-state">
-          <p>${escapeHTML(t("loading", "Loading…", "लोड हुँदैछ…"))}</p>
+          <p>${escapeHTML(t(
+            "loading",
+            "Loading…",
+            "लोड हुँदैछ…"
+          ))}</p>
         </div>
       `;
     }
 
     try {
-      const result = await service.getMessages(id, { limit: 50 });
+      const result = await service.getMessages(
+        id,
+        { limit: 50 }
+      );
 
-      if (
-        token !== messageLoadToken ||
-        String(activeConversation?.id || "") !== id ||
-        !host.isConnected
-      ) return;
+      if (!isCurrentRequest()) return;
 
       if (!result?.ok) {
         if (!hasExistingMessages) {
-          host.innerHTML = `
-            <div class="saino-empty-state">
-              <p>${escapeHTML(result?.message || t(
-                "genericError",
-                "Could not load messages.",
-                "सन्देश लोड गर्न सकिएन।"
-              ))}</p>
-              <button
-                class="saino-button-secondary"
-                type="button"
-                data-action="retry-messages"
-              >
-                ${escapeHTML(t("retry", "Try again", "फेरि प्रयास गर्नुहोस्"))}
-              </button>
-            </div>
-          `;
-        } else {
-          showToast(
-            result?.message || t(
-              "genericError",
-              "Could not refresh messages.",
-              "सन्देश अपडेट गर्न सकिएन।"
-            ),
-            "error"
-          );
+          showMessageError(result?.message || t(
+            "genericError",
+            "Could not load messages.",
+            "सन्देश लोड गर्न सकिएन।"
+          ));
         }
+
         return;
       }
 
-      const messages = Array.isArray(result.data)
-        ? result.data
-        : [];
+      const messages = validMessages(result.data);
 
+      /*
+       * Save text and safe metadata before loading media URLs.
+       * Temporary signed URLs are never saved in IndexedDB.
+       */
+      await saveOfflineMessages(messages);
+
+      if (!isCurrentRequest()) return;
+
+      /*
+       * STEP 4:
+       * Load media URLs only when online.
+       */
       if (typeof service.getMediaUrl === "function") {
         await Promise.all(messages.map(async message => {
           if (
@@ -494,7 +643,9 @@
             message.deletedForEveryone ||
             !message.mediaPath ||
             !["image", "video", "file"].includes(message.type)
-          ) return;
+          ) {
+            return;
+          }
 
           try {
             const mediaResult = await service.getMediaUrl(
@@ -505,57 +656,51 @@
               message.mediaUrl = mediaResult.data;
             }
           } catch (mediaError) {
-            console.warn("Messenger media URL:", mediaError);
+            console.warn(
+              "Messenger media URL:",
+              mediaError
+            );
           }
         }));
       }
 
-      if (
-        token !== messageLoadToken ||
-        String(activeConversation?.id || "") !== id ||
-        !host.isConnected
-      ) return;
+      if (!isCurrentRequest()) return;
 
-      renderMessages(messages, id, scrollState);
+      /*
+       * STEP 5:
+       * Display fresh messages.
+       */
+      renderMessages(
+        messages,
+        id,
+        scrollState
+      );
 
+      /*
+       * Mark read only after a successful online fetch.
+       */
       if (service.markRead) {
         service.markRead(id).catch(() => {});
       }
 
     } catch (error) {
-      if (
-        token !== messageLoadToken ||
-        String(activeConversation?.id || "") !== id ||
-        !host.isConnected
-      ) return;
+      if (!isCurrentRequest()) return;
 
+      /*
+       * Keep cached messages if network request fails.
+       */
       if (!hasExistingMessages) {
-        host.innerHTML = `
-          <div class="saino-empty-state">
-            <p>${escapeHTML(error?.message || t(
-              "genericError",
-              "Could not load messages.",
-              "सन्देश लोड गर्न सकिएन।"
-            ))}</p>
-            <button
-              class="saino-button-secondary"
-              type="button"
-              data-action="retry-messages"
-            >
-              ${escapeHTML(t("retry", "Try again", "फेरि प्रयास गर्नुहोस्"))}
-            </button>
-          </div>
-        `;
-      } else {
-        showToast(
-          error?.message || t(
-            "genericError",
-            "Could not refresh messages.",
-            "सन्देश अपडेट गर्न सकिएन।"
-          ),
-          "error"
-        );
+        showMessageError(error?.message || t(
+          "genericError",
+          "Could not load messages.",
+          "सन्देश लोड गर्न सकिएन।"
+        ));
       }
+
+      console.warn(
+        "Saino message history refresh:",
+        error
+      );
     }
   }
 
