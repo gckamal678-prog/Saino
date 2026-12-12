@@ -1,9 +1,9 @@
 
 /* =========================================================
-   SAINO — NEPALI MESSAGE RECEIPTS DESIGN
-   Crimson • Himalayan Blue • Clean Message Details
-   UI only — Existing JavaScript behavior preserved
-   ========================================================= */
+   SAINO — MESSAGE RECEIPTS
+   Shared Design System
+   Sent • Delivered • Read
+========================================================= */
 
 .saino-message-status {
   display: inline-flex;
@@ -12,8 +12,8 @@
   min-width: 19px;
   min-height: 15px;
   margin-left: 4px;
-  color: var(--saino-text-muted, #667085);
-  font-family: var(--saino-font-english, Inter, sans-serif);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-english);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
@@ -21,52 +21,32 @@
   white-space: nowrap;
   vertical-align: middle;
   user-select: none;
-  transition: color 160ms ease;
+  transition: color var(--saino-transition);
 }
 
 /* Sent */
 
 .saino-message-status[data-state="sent"] {
-  color: var(--saino-text-muted, #667085);
+  color: var(--saino-text-muted);
 }
 
 /* Delivered */
 
 .saino-message-status[data-state="delivered"] {
-  color: var(--saino-blue, #003893);
+  color: var(--saino-blue);
 }
 
 /* Read */
 
 .saino-message-status[data-state="read"] {
-  color: var(--saino-primary, #dc143c);
+  color: var(--saino-primary);
 }
 
 /* Incoming message metadata */
 
 .saino-message-in .saino-message-status,
 .saino-message-row:not(.saino-message-out) .saino-message-status {
-  color: var(--saino-text-muted, #667085);
-}
-
-/* Dark theme */
-
-html[data-theme="dark"] .saino-message-status,
-[data-theme="dark"] .saino-message-status,
-.dark .saino-message-status {
-  color: #9aa9ba;
-}
-
-html[data-theme="dark"] .saino-message-status[data-state="delivered"],
-[data-theme="dark"] .saino-message-status[data-state="delivered"],
-.dark .saino-message-status[data-state="delivered"] {
-  color: #80a9f4;
-}
-
-html[data-theme="dark"] .saino-message-status[data-state="read"],
-[data-theme="dark"] .saino-message-status[data-state="read"],
-.dark .saino-message-status[data-state="read"] {
-  color: #ff7188;
+  color: var(--saino-text-muted);
 }
 
 /* Mobile */
