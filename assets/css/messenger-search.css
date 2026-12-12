@@ -1,9 +1,9 @@
 
 /* =========================================================
-   SAINO — NEPALI MESSENGER SEARCH DESIGN
-   Crimson • Himalayan Blue • Clean Search Experience
-   UI only — Existing search functionality preserved
-   ========================================================= */
+   SAINO — MESSENGER SEARCH
+   Shared Design System only
+   UI styling only — Search functionality unchanged
+========================================================= */
 
 /* Search toggle */
 
@@ -15,19 +15,19 @@
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 13px;
+  border-radius: var(--saino-radius-md);
   background: transparent;
-  color: var(--saino-text-muted, #667085);
+  color: var(--saino-text-muted);
   font-size: 23px;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+  transition: var(--saino-transition);
 }
 
 .saino-search-toggle:hover,
 .saino-search-toggle[aria-expanded="true"] {
-  border-color: var(--saino-primary-soft, #f9dce2);
-  background: var(--saino-primary-soft, #f9dce2);
-  color: var(--saino-primary, #dc143c);
+  border-color: var(--saino-primary-soft);
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
 }
 
 /* Search panel */
@@ -35,10 +35,10 @@
 .saino-search-panel {
   position: relative;
   z-index: 20;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--saino-border, #e2e6ec);
-  background: var(--saino-surface, #fff);
-  box-shadow: var(--saino-shadow-md, 0 5px 18px rgba(20, 30, 45, 0.08));
+  padding: var(--saino-space-3) var(--saino-space-4);
+  border-bottom: 1px solid var(--saino-border);
+  background: var(--saino-surface);
+  box-shadow: var(--saino-shadow);
 }
 
 .saino-search-panel[hidden] {
@@ -51,7 +51,7 @@
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 9px;
+  gap: var(--saino-space-2);
 }
 
 .saino-search-form input {
@@ -59,24 +59,24 @@
   min-width: 0;
   min-height: 46px;
   padding: 0 15px;
-  border: 1px solid var(--saino-border, #e2e6ec);
-  border-radius: 13px;
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
   outline: none;
-  background: var(--saino-surface-muted, #f5f6f8);
-  color: var(--saino-text, #202938);
-  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  background: var(--saino-surface-muted);
+  color: var(--saino-text);
+  font-family: var(--saino-font-nepali);
   font-size: 13px;
-  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+  transition: var(--saino-transition);
 }
 
 .saino-search-form input::placeholder {
-  color: var(--saino-text-muted, #8792a2);
+  color: var(--saino-text-muted);
 }
 
 .saino-search-form input:focus {
-  border-color: var(--saino-primary, #dc143c);
-  background: var(--saino-surface, #fff);
-  box-shadow: 0 0 0 3px var(--saino-primary-soft, rgba(220, 20, 60, 0.1));
+  border-color: var(--saino-primary);
+  background: var(--saino-surface);
+  box-shadow: 0 0 0 3px var(--saino-primary-soft);
 }
 
 /* Search submit */
@@ -88,24 +88,24 @@
   align-items: center;
   justify-content: center;
   padding: 0 17px;
-  border: 1px solid var(--saino-primary, #dc143c);
-  border-radius: 12px;
-  background: var(--saino-primary, #dc143c);
-  color: #fff;
-  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  border: 1px solid var(--saino-primary);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-primary);
+  color: var(--saino-text-inverse);
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
   font-weight: 650;
   cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+  transition: var(--saino-transition);
 }
 
 .saino-search-submit:hover {
-  border-color: var(--saino-primary-dark, #b30f32);
-  background: var(--saino-primary-dark, #b30f32);
+  border-color: var(--saino-primary-dark);
+  background: var(--saino-primary-dark);
 }
 
 .saino-search-submit:active {
-  transform: scale(0.97);
+  transform: scale(.97);
 }
 
 /* Close button */
@@ -118,17 +118,17 @@
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 11px;
+  border-radius: var(--saino-radius-sm);
   background: transparent;
-  color: var(--saino-text-muted, #667085);
+  color: var(--saino-text-muted);
   font-size: 24px;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  transition: var(--saino-transition);
 }
 
 .saino-search-close:hover {
-  background: var(--saino-surface-muted, #f5f6f8);
-  color: var(--saino-danger, #c62828);
+  background: var(--saino-surface-muted);
+  color: var(--saino-danger);
 }
 
 /* Search status */
@@ -136,14 +136,14 @@
 .saino-search-status {
   min-height: 18px;
   margin: 10px 4px 7px;
-  color: var(--saino-text-muted, #667085);
-  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
   font-size: 11px;
   line-height: 1.6;
 }
 
 .saino-search-status[data-error="true"] {
-  color: var(--saino-danger, #c62828);
+  color: var(--saino-danger);
 }
 
 /* Search results */
@@ -156,7 +156,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--saino-border, #d5dbe3) transparent;
+  scrollbar-color: var(--saino-border) transparent;
 }
 
 .saino-search-result {
@@ -165,28 +165,28 @@
   min-height: 52px;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--saino-space-3);
   padding: 10px 13px;
-  border: 1px solid var(--saino-border, #e2e6ec);
-  border-radius: 12px;
-  background: var(--saino-surface, #fff);
-  color: var(--saino-text, #202938);
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface);
+  color: var(--saino-text);
   text-align: left;
   cursor: pointer;
-  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+  transition: var(--saino-transition);
 }
 
 .saino-search-result:hover {
-  border-color: var(--saino-blue, #003893);
-  background: var(--saino-blue-soft, #eaf0fa);
+  border-color: var(--saino-blue);
+  background: var(--saino-blue-soft);
 }
 
 .saino-search-result:active {
-  transform: scale(0.99);
+  transform: scale(.99);
 }
 
 .saino-search-result:focus-visible {
-  outline: 2px solid var(--saino-primary, #dc143c);
+  outline: 2px solid var(--saino-primary);
   outline-offset: 2px;
 }
 
@@ -194,7 +194,7 @@
   min-width: 0;
   overflow: hidden;
   color: inherit;
-  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
   line-height: 1.6;
   text-overflow: ellipsis;
@@ -203,8 +203,8 @@
 
 .saino-search-result time {
   flex: 0 0 auto;
-  color: var(--saino-text-muted, #8792a2);
-  font-family: var(--saino-font-english, Inter, sans-serif);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-english);
   font-size: 10px;
   white-space: nowrap;
 }
@@ -214,11 +214,11 @@
 .saino-search-empty {
   margin: 12px 4px;
   padding: 17px 14px;
-  border: 1px dashed var(--saino-border, #d5dbe3);
-  border-radius: 13px;
-  background: var(--saino-surface-muted, #f5f6f8);
-  color: var(--saino-text-muted, #667085);
-  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  border: 1px dashed var(--saino-border);
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-surface-muted);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
   line-height: 1.7;
   text-align: center;
@@ -229,98 +229,14 @@
 .saino-message-row.saino-search-result-active {
   position: relative;
   z-index: 2;
-  border-radius: 13px;
-  background: var(--saino-primary-soft, rgba(220, 20, 60, 0.09));
+  border-radius: var(--saino-radius-md);
+  background: var(--saino-primary-soft);
 }
 
 .saino-message-row.saino-search-result-active .saino-message {
-  outline: 2px solid var(--saino-primary, #dc143c);
+  outline: 2px solid var(--saino-primary);
   outline-offset: 3px;
-  box-shadow: 0 0 0 5px var(--saino-primary-soft, rgba(220, 20, 60, 0.1));
-}
-
-/* Dark theme */
-
-html[data-theme="dark"] .saino-search-toggle,
-[data-theme="dark"] .saino-search-toggle,
-.dark .saino-search-toggle {
-  color: var(--saino-text-muted, #aeb9c8);
-}
-
-html[data-theme="dark"] .saino-search-toggle:hover,
-html[data-theme="dark"] .saino-search-toggle[aria-expanded="true"],
-[data-theme="dark"] .saino-search-toggle:hover,
-[data-theme="dark"] .saino-search-toggle[aria-expanded="true"],
-.dark .saino-search-toggle:hover,
-.dark .saino-search-toggle[aria-expanded="true"] {
-  border-color: rgba(240, 68, 96, 0.2);
-  background: rgba(240, 68, 96, 0.12);
-  color: var(--saino-primary, #f04460);
-}
-
-html[data-theme="dark"] .saino-search-panel,
-[data-theme="dark"] .saino-search-panel,
-.dark .saino-search-panel {
-  border-color: var(--saino-border, #344354);
-  background: var(--saino-surface, #192431);
-}
-
-html[data-theme="dark"] .saino-search-form input,
-[data-theme="dark"] .saino-search-form input,
-.dark .saino-search-form input {
-  border-color: var(--saino-border, #344354);
-  background: var(--saino-surface-muted, #222f3d);
-  color: var(--saino-text, #edf1f6);
-}
-
-html[data-theme="dark"] .saino-search-form input:focus,
-[data-theme="dark"] .saino-search-form input:focus,
-.dark .saino-search-form input:focus {
-  border-color: var(--saino-primary, #f04460);
-  background: var(--saino-surface, #192431);
-}
-
-html[data-theme="dark"] .saino-search-close,
-[data-theme="dark"] .saino-search-close,
-.dark .saino-search-close {
-  color: var(--saino-text-muted, #aeb9c8);
-}
-
-html[data-theme="dark"] .saino-search-close:hover,
-[data-theme="dark"] .saino-search-close:hover,
-.dark .saino-search-close:hover {
-  background: var(--saino-surface-muted, #222f3d);
-  color: var(--saino-danger, #f06b72);
-}
-
-html[data-theme="dark"] .saino-search-result,
-[data-theme="dark"] .saino-search-result,
-.dark .saino-search-result {
-  border-color: var(--saino-border, #344354);
-  background: var(--saino-surface-muted, #222f3d);
-  color: var(--saino-text, #edf1f6);
-}
-
-html[data-theme="dark"] .saino-search-result:hover,
-[data-theme="dark"] .saino-search-result:hover,
-.dark .saino-search-result:hover {
-  border-color: var(--saino-blue, #5b91e8);
-  background: rgba(91, 145, 232, 0.12);
-}
-
-html[data-theme="dark"] .saino-search-empty,
-[data-theme="dark"] .saino-search-empty,
-.dark .saino-search-empty {
-  border-color: var(--saino-border, #344354);
-  background: var(--saino-surface-muted, #222f3d);
-  color: var(--saino-text-muted, #aeb9c8);
-}
-
-html[data-theme="dark"] .saino-message-row.saino-search-result-active .saino-message,
-[data-theme="dark"] .saino-message-row.saino-search-result-active .saino-message,
-.dark .saino-message-row.saino-search-result-active .saino-message {
-  outline-color: var(--saino-primary, #f04460);
-  box-shadow: 0 0 0 5px rgba(240, 68, 96, 0.12);
+  box-shadow: 0 0 0 5px var(--saino-primary-soft);
 }
 
 /* Mobile */
@@ -330,7 +246,7 @@ html[data-theme="dark"] .saino-message-row.saino-search-result-active .saino-mes
     width: 38px;
     height: 38px;
     flex-basis: 38px;
-    border-radius: 11px;
+    border-radius: var(--saino-radius-sm);
     font-size: 21px;
   }
 
@@ -345,14 +261,14 @@ html[data-theme="dark"] .saino-message-row.saino-search-result-active .saino-mes
   .saino-search-form input {
     min-height: 43px;
     padding: 0 12px;
-    border-radius: 11px;
+    border-radius: var(--saino-radius-sm);
     font-size: 12px;
   }
 
   .saino-search-submit {
     min-height: 41px;
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: var(--saino-radius-sm);
     font-size: 11px;
   }
 
@@ -375,9 +291,9 @@ html[data-theme="dark"] .saino-message-row.saino-search-result-active .saino-mes
 
   .saino-search-result {
     min-height: 48px;
-    gap: 8px;
+    gap: var(--saino-space-2);
     padding: 9px 10px;
-    border-radius: 10px;
+    border-radius: var(--saino-radius-sm);
   }
 
   .saino-search-result-text {
