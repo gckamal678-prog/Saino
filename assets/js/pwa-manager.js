@@ -2,13 +2,6 @@
 /* =========================================================
    SAINO — PWA INSTALL + UPDATE MANAGER
    Version: 2.0.0 compatible
-
-   - PWA install support
-   - Reliable waiting worker detection
-   - Saino logo in update popup
-   - Animated update dialog
-   - User-controlled activation
-   - Preserve existing app language support
 ========================================================= */
 (function (global) {
   "use strict";
@@ -50,68 +43,68 @@
 
     style.textContent = `
       .saino-pwa-install {
-        position: fixed;
-        z-index: 500;
-        right: 16px;
-        bottom: 20px;
-        display: none;
-        min-height: 46px;
-        align-items: center;
-        justify-content: center;
-        gap: 9px;
-        padding: 0 18px;
-        border: 0;
-        border-radius: 26px;
-        background: var(--saino-primary, #008f72);
-        color: #fff;
-        font: inherit;
-        font-weight: 700;
-        box-shadow: 0 5px 22px rgba(0,0,0,.20);
-        cursor: pointer;
+        position:fixed;
+        z-index:500;
+        right:16px;
+        bottom:20px;
+        display:none;
+        min-height:46px;
+        align-items:center;
+        justify-content:center;
+        gap:var(--saino-space-2);
+        padding:0 var(--saino-space-4);
+        border:1px solid var(--saino-primary);
+        border-radius:var(--saino-radius-full);
+        background:var(--saino-primary);
+        color:var(--saino-text-inverse);
+        font:inherit;
+        font-weight:700;
+        box-shadow:var(--saino-shadow);
+        cursor:pointer;
       }
 
       .saino-pwa-install.is-visible {
-        display: inline-flex;
+        display:inline-flex;
       }
 
       .saino-pwa-update-backdrop {
-        position: fixed;
-        z-index: 9000;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        background: rgba(0,0,0,.58);
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
+        position:fixed;
+        z-index:9000;
+        inset:0;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:var(--saino-space-5);
+        background:rgba(0,0,0,.58);
+        opacity:0;
+        visibility:hidden;
+        pointer-events:none;
         transition:
           opacity .28s ease,
           visibility .28s ease;
-        backdrop-filter: blur(5px);
-        -webkit-backdrop-filter: blur(5px);
+        backdrop-filter:blur(5px);
+        -webkit-backdrop-filter:blur(5px);
       }
 
       .saino-pwa-update-backdrop.is-visible {
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
+        opacity:1;
+        visibility:visible;
+        pointer-events:auto;
       }
 
       .saino-pwa-update-card {
-        position: relative;
-        overflow: hidden;
-        width: min(100%, 370px);
-        padding: 27px 23px 22px;
-        border: 1px solid var(--saino-border, #dce5de);
-        border-radius: 24px;
-        background: var(--saino-surface, #fff);
-        color: var(--saino-text, #24332e);
-        box-shadow: 0 22px 70px rgba(0,0,0,.30);
-        text-align: center;
-        transform: translateY(25px) scale(.92);
-        opacity: 0;
+        position:relative;
+        overflow:hidden;
+        width:min(100%,370px);
+        padding:27px 23px 22px;
+        border:1px solid var(--saino-border);
+        border-radius:var(--saino-radius-xl);
+        background:var(--saino-surface);
+        color:var(--saino-text);
+        box-shadow:var(--saino-shadow-lg);
+        text-align:center;
+        transform:translateY(25px) scale(.92);
+        opacity:0;
         transition:
           transform .38s cubic-bezier(.2,.8,.2,1),
           opacity .30s ease;
@@ -119,99 +112,99 @@
 
       .saino-pwa-update-backdrop.is-visible
       .saino-pwa-update-card {
-        transform: translateY(0) scale(1);
-        opacity: 1;
+        transform:translateY(0) scale(1);
+        opacity:1;
       }
 
       .saino-pwa-update-card::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: var(--saino-primary, #008f72);
+        content:"";
+        position:absolute;
+        top:0;
+        left:0;
+        right:0;
+        height:4px;
+        background:var(--saino-primary);
       }
 
       .saino-pwa-logo-wrap {
-        position: relative;
-        display: grid;
-        width: 94px;
-        height: 94px;
-        margin: 0 auto 18px;
-        place-items: center;
-        border-radius: 28px;
-        background: var(--saino-primary-soft, #e5f5ef);
-        animation: saino-logo-float 3s ease-in-out infinite;
+        position:relative;
+        display:grid;
+        width:94px;
+        height:94px;
+        margin:0 auto 18px;
+        place-items:center;
+        border-radius:var(--saino-radius-lg);
+        background:var(--saino-primary-soft);
+        animation:saino-logo-float 3s ease-in-out infinite;
       }
 
       .saino-pwa-logo-wrap::before {
-        content: "";
-        position: absolute;
-        inset: -7px;
-        border: 2px solid var(--saino-primary, #008f72);
-        border-radius: 33px;
-        opacity: .18;
-        animation: saino-logo-pulse 2.2s ease-out infinite;
+        content:"";
+        position:absolute;
+        inset:-7px;
+        border:2px solid var(--saino-primary);
+        border-radius:var(--saino-radius-xl);
+        opacity:.18;
+        animation:saino-logo-pulse 2.2s ease-out infinite;
       }
 
       .saino-pwa-update-logo {
-        display: block;
-        width: 76px;
-        height: 76px;
-        object-fit: contain;
-        border-radius: 20px;
+        display:block;
+        width:76px;
+        height:76px;
+        object-fit:contain;
+        border-radius:var(--saino-radius-md);
       }
 
       .saino-pwa-update-card h2 {
-        margin: 0 0 10px;
-        font-size: 21px;
-        font-weight: 750;
-        line-height: 1.35;
+        margin:0 0 10px;
+        font-size:21px;
+        font-weight:750;
+        line-height:1.35;
       }
 
       .saino-pwa-update-card p {
-        margin: 0 0 20px;
-        color: var(--saino-text-muted, #687770);
-        font-size: 14px;
-        line-height: 1.7;
+        margin:0 0 20px;
+        color:var(--saino-text-muted);
+        font-size:14px;
+        line-height:1.7;
       }
 
       .saino-pwa-version {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        margin: 0 auto 20px;
-        padding: 6px 12px;
-        border-radius: 20px;
-        background: var(--saino-primary-soft, #e5f5ef);
-        color: var(--saino-primary, #008f72);
-        font-size: 12px;
-        font-weight: 700;
+        display:inline-flex;
+        align-items:center;
+        gap:6px;
+        margin:0 auto 20px;
+        padding:6px 12px;
+        border-radius:var(--saino-radius-full);
+        background:var(--saino-primary-soft);
+        color:var(--saino-primary);
+        font-size:12px;
+        font-weight:700;
       }
 
       .saino-pwa-version-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: currentColor;
-        animation: saino-dot-blink 1.5s ease-in-out infinite;
+        width:7px;
+        height:7px;
+        border-radius:50%;
+        background:currentColor;
+        animation:saino-dot-blink 1.5s ease-in-out infinite;
       }
 
       .saino-pwa-update-actions {
-        display: flex;
-        gap: 10px;
+        display:flex;
+        gap:var(--saino-space-2);
       }
 
       .saino-pwa-update-actions button {
-        min-height: 46px;
-        flex: 1;
-        border: 0;
-        border-radius: 24px;
-        font: inherit;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
+        min-height:46px;
+        flex:1;
+        border:1px solid transparent;
+        border-radius:var(--saino-radius-full);
+        font:inherit;
+        font-size:14px;
+        font-weight:700;
+        cursor:pointer;
         transition:
           transform .18s ease,
           opacity .18s ease,
@@ -219,60 +212,62 @@
       }
 
       .saino-pwa-update-actions button:active {
-        transform: scale(.96);
+        transform:scale(.96);
       }
 
       .saino-pwa-update-later {
-        background: var(--saino-surface-muted, #eaf0eb);
-        color: var(--saino-text, #24332e);
+        border-color:var(--saino-border);
+        background:var(--saino-surface-muted);
+        color:var(--saino-text);
       }
 
       .saino-pwa-update-now {
-        background: var(--saino-primary, #008f72);
-        color: #fff;
-        box-shadow: 0 5px 15px rgba(0,143,114,.22);
+        border-color:var(--saino-primary);
+        background:var(--saino-primary);
+        color:var(--saino-text-inverse);
+        box-shadow:var(--saino-shadow-sm);
       }
 
       .saino-pwa-update-now:disabled {
-        opacity: .65;
-        cursor: wait;
+        opacity:.65;
+        cursor:wait;
       }
 
       @keyframes saino-logo-float {
-        0%, 100% { transform: translateY(0); }
-        50% { transform: translateY(-5px); }
+        0%, 100% { transform:translateY(0); }
+        50% { transform:translateY(-5px); }
       }
 
       @keyframes saino-logo-pulse {
         0% {
-          transform: scale(.92);
-          opacity: .28;
+          transform:scale(.92);
+          opacity:.28;
         }
         100% {
-          transform: scale(1.18);
-          opacity: 0;
+          transform:scale(1.18);
+          opacity:0;
         }
       }
 
       @keyframes saino-dot-blink {
-        0%, 100% { opacity: 1; }
-        50% { opacity: .35; }
+        0%, 100% { opacity:1; }
+        50% { opacity:.35; }
       }
 
-      @media (prefers-reduced-motion: reduce) {
+      @media (prefers-reduced-motion:reduce) {
         .saino-pwa-update-backdrop,
         .saino-pwa-update-card,
         .saino-pwa-logo-wrap,
         .saino-pwa-logo-wrap::before,
         .saino-pwa-version-dot {
-          animation: none !important;
-          transition: none !important;
+          animation:none!important;
+          transition:none!important;
         }
       }
 
-      @media (display-mode: standalone) {
+      @media (display-mode:standalone) {
         .saino-pwa-install {
-          display: none !important;
+          display:none!important;
         }
       }
     `;
@@ -445,7 +440,6 @@
   function showUpdatePopup(version) {
     if (applyingUpdate) return;
 
-    // पुरानो Worker नियन्त्रणमा नभएसम्म Update Popup नदेखाउने।
     if (!navigator.serviceWorker?.controller) return;
 
     updateAvailable = true;
@@ -540,7 +534,6 @@
         return existing;
       }
 
-      // Registration सुरु हुन बाँकी भए active registration को प्रतीक्षा।
       const ready = await navigator.serviceWorker.ready;
 
       if (ready) {
@@ -654,8 +647,6 @@
         type: "SAINO_SKIP_WAITING"
       });
 
-      // नयाँ Worker controller बनेपछि controllerchange ले reload गर्छ।
-
     } catch (error) {
       console.error("Saino update activation failed:", error);
 
@@ -694,8 +685,6 @@
 
           attachRegistration(reg);
 
-          // Worker install सन्देश आएको क्षणमा waiting नहुन सक्छ।
-          // त्यसैले Registration बाट वास्तविक waiting अवस्था जाँच्ने।
           if (reg.waiting) {
             showUpdatePopup(message.version);
             return;
@@ -723,7 +712,6 @@
 
     discoverRegistration();
 
-    // एप फेरि foreground मा आउँदा waiting update जाँच।
     global.addEventListener("pageshow", () => {
       discoverRegistration().then(checkWaitingWorker);
     });
