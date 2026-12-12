@@ -1,27 +1,27 @@
 
 /* =========================================================
-   SAINO — NEPALI MESSENGER PRESENCE DESIGN
-   Nepal Crimson • Himalayan Blue • Clean Typography
-   UI only — Existing JavaScript behavior preserved
-   ========================================================= */
+   SAINO — MESSENGER PRESENCE
+   Shared Design System
+   Online • Offline • Typing • Last Seen
+========================================================= */
 
 .saino-conversation .saino-contact-status {
   display: inline-flex;
   align-items: center;
   min-height: 17px;
   gap: 6px;
-  color: var(--saino-text-muted, #667085);
-  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  color: var(--saino-text-muted);
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.5;
-  transition: color 160ms ease;
+  transition: color var(--saino-transition);
 }
 
 /* Online */
 
 .saino-conversation .saino-contact-status[data-status="online"] {
-  color: var(--saino-success, #16845b);
+  color: var(--saino-success);
   font-weight: 600;
 }
 
@@ -31,13 +31,13 @@
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
-  background: var(--saino-success, #16845b);
+  background: var(--saino-success);
 }
 
 /* Typing */
 
 .saino-conversation .saino-contact-status[data-status="typing"] {
-  color: var(--saino-primary, #dc143c);
+  color: var(--saino-primary);
   font-weight: 600;
   font-style: normal;
 }
@@ -48,14 +48,14 @@
   height: 6px;
   flex: 0 0 6px;
   border-radius: 50%;
-  background: var(--saino-primary, #dc143c);
+  background: var(--saino-primary);
   animation: saino-presence-pulse 1.2s ease-in-out infinite;
 }
 
 /* Offline */
 
 .saino-conversation .saino-contact-status[data-status="offline"] {
-  color: var(--saino-text-muted, #667085);
+  color: var(--saino-text-muted);
   font-weight: 400;
 }
 
@@ -65,65 +65,24 @@
   height: 6px;
   flex: 0 0 6px;
   border-radius: 50%;
-  background: #98a2b3;
+  background: var(--saino-text-muted);
 }
 
 /* Last Seen */
 
 .saino-conversation .saino-contact-status[data-status="last-seen"] {
-  color: var(--saino-text-muted, #667085);
+  color: var(--saino-text-muted);
   font-size: 11px;
   font-weight: 400;
 }
 
-/* Default status */
+/* Default */
 
 .saino-conversation .saino-contact-status[data-status="default"] {
-  color: var(--saino-text-muted, #667085);
+  color: var(--saino-text-muted);
 }
 
-/* Dark theme */
-
-html[data-theme="dark"] .saino-conversation .saino-contact-status,
-[data-theme="dark"] .saino-conversation .saino-contact-status,
-.dark .saino-conversation .saino-contact-status {
-  color: #aeb9c8;
-}
-
-html[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="online"],
-[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="online"],
-.dark .saino-conversation .saino-contact-status[data-status="online"] {
-  color: #55c99a;
-}
-
-html[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="online"]::before,
-[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="online"]::before,
-.dark .saino-conversation .saino-contact-status[data-status="online"]::before {
-  background: #55c99a;
-}
-
-html[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="typing"],
-[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="typing"],
-.dark .saino-conversation .saino-contact-status[data-status="typing"] {
-  color: #ff7188;
-}
-
-html[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="typing"]::before,
-[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="typing"]::before,
-.dark .saino-conversation .saino-contact-status[data-status="typing"]::before {
-  background: #ff7188;
-}
-
-html[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="offline"],
-[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="offline"],
-.dark .saino-conversation .saino-contact-status[data-status="offline"],
-html[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="last-seen"],
-[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="last-seen"],
-.dark .saino-conversation .saino-contact-status[data-status="last-seen"] {
-  color: #8998aa;
-}
-
-/* Typing indicator animation */
+/* Typing animation */
 
 @keyframes saino-presence-pulse {
   0%, 100% {
@@ -132,8 +91,8 @@ html[data-theme="dark"] .saino-conversation .saino-contact-status[data-status="l
   }
 
   50% {
-    opacity: 0.4;
-    transform: scale(0.78);
+    opacity: .4;
+    transform: scale(.78);
   }
 }
 
