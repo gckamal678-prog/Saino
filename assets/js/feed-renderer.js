@@ -12,7 +12,9 @@
   function renderPost(post, index = 0, context = {}) {
     const { userId, t, escape, mediaURL, date, privacy } = context;
     const id = String(post.id || "");
-    const own = userId && String(post.authorId) === userId;
+    const own = Boolean(
+      userId && String(post.authorId) === String(userId)
+    );
 
     const name = escape(
       post.author || t("Saino member", "Saino सदस्य")
@@ -100,25 +102,25 @@
             </span>
           </button>
 
-          ${
-            own
-              ? `
-                <div class="saino-feed-post-menu-wrap">
-                  <button
-                    type="button"
-                    class="saino-feed-more-button"
-                    data-feed-action="menu"
-                    data-post-id="${escape(id)}"
-                    aria-label="${t("Post options", "पोस्ट विकल्प")}"
-                    aria-expanded="false"
-                    aria-haspopup="true"
-                  >⋮</button>
+          <div class="saino-feed-post-menu-wrap">
+            <button
+              type="button"
+              class="saino-feed-more-button"
+              data-feed-action="menu"
+              data-post-id="${escape(id)}"
+              aria-label="${t("Post options", "पोस्ट विकल्प")}"
+              aria-expanded="false"
+              aria-haspopup="true"
+            >⋮</button>
 
-                  <div
-                    class="saino-feed-post-menu"
-                    data-feed-menu="${escape(id)}"
-                    hidden
-                  >
+            <div
+              class="saino-feed-post-menu"
+              data-feed-menu="${escape(id)}"
+              hidden
+            >
+              ${
+                own
+                  ? `
                     <button
                       type="button"
                       data-feed-action="edit"
@@ -135,11 +137,27 @@
                     >
                       🗑 ${t("Delete post", "पोस्ट हटाउनुहोस्")}
                     </button>
-                  </div>
-                </div>
-              `
-              : ""
-          }
+                  `
+                  : `
+                    <button
+                      type="button"
+                      data-feed-action="hide"
+                      data-post-id="${escape(id)}"
+                    >
+                      ◉ ${t("Hide post", "पोस्ट लुकाउनुहोस्")}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-feed-action="report"
+                      data-post-id="${escape(id)}"
+                    >
+                      ⚑ ${t("Report post", "पोस्ट रिपोर्ट गर्नुहोस्")}
+                    </button>
+                  `
+              }
+            </div>
+          </div>
         </header>
 
         ${
