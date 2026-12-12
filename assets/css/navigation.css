@@ -1,6 +1,8 @@
+
 /* =========================================================
-   SAINO — NEPALI PRIMARY NAVIGATION
-   Nepal Flag Design System
+   SAINO — PRIMARY NAVIGATION
+   Shared Design System only
+   Navigation behavior unchanged
 ========================================================= */
 
 #saino-app {
@@ -17,13 +19,13 @@
   left: 0;
 
   display: flex;
-  width: var(--saino-sidebar-width, 390px);
+  width: var(--saino-sidebar-width);
   height: calc(70px + env(safe-area-inset-bottom, 0px));
   min-height: calc(70px + env(safe-area-inset-bottom, 0px));
 
   align-items: stretch;
   justify-content: space-around;
-  gap: 4px;
+  gap: var(--saino-space-1);
 
   margin: 0;
   padding: 6px 8px env(safe-area-inset-bottom, 0px);
@@ -35,7 +37,7 @@
   background: var(--saino-surface);
   color: var(--saino-text);
 
-  box-shadow: 0 -4px 18px rgba(15, 30, 55, 0.07);
+  box-shadow: var(--saino-shadow);
 
   box-sizing: border-box;
   visibility: visible;
@@ -56,7 +58,7 @@
   align-items: center;
   justify-content: center;
 
-  gap: 4px;
+  gap: var(--saino-space-1);
   margin: 0;
   padding: 5px 2px;
 
@@ -153,7 +155,7 @@
   height: 26px;
 
   border: 2px solid currentColor;
-  border-radius: 50%;
+  border-radius: var(--saino-radius-full);
 
   object-fit: cover;
 }
