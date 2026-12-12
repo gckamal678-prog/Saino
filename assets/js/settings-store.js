@@ -3,8 +3,14 @@
 
 /* =========================================================
    SAINO — SETTINGS STORE
-   Defaults | State | Load/Save | Preferences | Theme
+   Offline Cache | State | Load/Save | Preferences | Theme
    Shared Design System — No duplicate color palette
+
+   Offline:
+   - IndexedDB cache through SainoOfflineStore
+   - User-specific settings isolation
+   - Cache-first, network-refresh loading
+   - Safe settings and preference persistence
 ========================================================= */
 
 (function (global) {
@@ -15,8 +21,11 @@
   const api = () => global.KSKSupabaseSettings;
   const auth = () => global.KSKSupabaseAuth;
   const profile = () => global.KSKSupabaseProfile;
+  const offline = () => global.SainoOfflineStore;
 
   const THEME_KEY = "saino.theme";
+  const OFFLINE_FEATURE = "settings";
+  const OFFLINE_RECORD = "settings-snapshot";
 
   const DEFAULTS = Object.freeze({
     notifications: {
@@ -109,8 +118,16 @@
     privacyListsRequestId: 0
   };
 
+  /* =========================================================
+     USER AND BASIC HELPERS
+  ========================================================= */
+
   function currentUserId() {
     return String(auth()?.getUser?.()?.id || "");
+  }
+
+  function isOnline() {
+    return global.navigator?.onLine !== false;
   }
 
   function localDateString(date = new Date()) {
@@ -131,6 +148,297 @@
     } catch (_) {
       return "light";
     }
+  }
+
+  function clone(value) {
+    try {
+      return JSON.parse(JSON.stringify(value));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function hasObject(value) {
+    return Boolean(
+      value &&
+      typeof value === "object" &&
+      !Array.isArray(value)
+    );
+  }
+
+  /* =========================================================
+     OFFLINE CACHE
+
+     Only the current user's own settings are stored.
+
+     Never store:
+     - Passwords
+     - Access tokens
+     - Refresh tokens
+     - Session objects
+     - Push subscription credentials
+     - Authentication secrets
+  ========================================================= */
+
+  function safeSettingsSnapshot() {
+    const settings = normalize(state.settings);
+
+    return {
+      general: {
+        language: settings.general.language,
+        theme: settings.general.theme
+      },
+
+      chat: {
+        enterToSend: settings.chat.enterToSend,
+        fontSize: settings.chat.fontSize
+      }
+    };
+  }
+
+  function safePreferencesSnapshot() {
+    return {
+      notifications: {
+        ...DEFAULTS.notifications,
+        ...(state.preferences.notifications || {})
+      },
+
+      privacy: {
+        ...DEFAULTS.privacy,
+        ...(state.preferences.privacy || {})
+      },
+
+      chat: {
+        ...DEFAULTS.chatPreferences,
+        ...(state.preferences.chat || {})
+      }
+    };
+  }
+
+  function safePrivacyRows(rows, kind) {
+    if (!Array.isArray(rows)) return [];
+
+    const idField = kind === "blocked"
+      ? "blocked_id"
+      : "hidden_user_id";
+
+    return rows
+      .filter(row =>
+        row &&
+        typeof row === "object" &&
+        row[idField]
+      )
+      .map(row => {
+        const source = row.profile || {};
+
+        return {
+          [idField]: String(row[idField]),
+          created_at: row.created_at || null,
+
+          profile: {
+            id: String(source.id || row[idField]),
+            name: String(source.name || ""),
+            first_name: String(source.first_name || ""),
+            last_name: String(source.last_name || ""),
+            avatar_url: ""
+          }
+        };
+      });
+  }
+
+  function buildOfflineSnapshot(expectedUserId = currentUserId()) {
+    if (!expectedUserId) return null;
+
+    return {
+      userId: String(expectedUserId),
+
+      settings: safeSettingsSnapshot(),
+      preferences: safePreferencesSnapshot(),
+
+      birthdaySettings: state.birthdaySettings
+        ? {
+            dateOfBirth: String(
+              state.birthdaySettings.dateOfBirth || ""
+            ),
+            birthdayVisibility: String(
+              state.birthdaySettings.birthdayVisibility || "only_me"
+            ),
+            showBirthYear:
+              state.birthdaySettings.showBirthYear === true
+          }
+        : null,
+
+      blockedUsers: safePrivacyRows(
+        state.blockedUsers,
+        "blocked"
+      ),
+
+      hiddenStories: safePrivacyRows(
+        state.hiddenStories,
+        "hidden"
+      ),
+
+      cachedAt: new Date().toISOString()
+    };
+  }
+
+  async function saveOfflineSnapshot(
+    expectedUserId = currentUserId()
+  ) {
+    const store = offline();
+
+    if (
+      !store?.isAvailable?.() ||
+      !expectedUserId ||
+      currentUserId() !== expectedUserId
+    ) {
+      return false;
+    }
+
+    const snapshot = buildOfflineSnapshot(expectedUserId);
+
+    if (!snapshot) return false;
+
+    try {
+      const saved = await store.put(
+        OFFLINE_FEATURE,
+        OFFLINE_RECORD,
+        snapshot
+      );
+
+      if (currentUserId() !== expectedUserId) {
+        return false;
+      }
+
+      return saved === true;
+    } catch (error) {
+      console.warn(
+        "[Saino Settings] Offline cache save failed:",
+        error
+      );
+
+      return false;
+    }
+  }
+
+  async function readOfflineSnapshot(
+    expectedUserId = currentUserId()
+  ) {
+    const store = offline();
+
+    if (
+      !store?.isAvailable?.() ||
+      !expectedUserId
+    ) {
+      return null;
+    }
+
+    try {
+      const cached = await store.get(
+        OFFLINE_FEATURE,
+        OFFLINE_RECORD
+      );
+
+      if (
+        currentUserId() !== expectedUserId ||
+        !hasObject(cached) ||
+        String(cached.userId || "") !== String(expectedUserId)
+      ) {
+        return null;
+      }
+
+      return cached;
+    } catch (error) {
+      console.warn(
+        "[Saino Settings] Offline cache read failed:",
+        error
+      );
+
+      return null;
+    }
+  }
+
+  function restoreSettingsFromSnapshot(snapshot) {
+    if (!hasObject(snapshot?.settings)) return false;
+
+    state.settings = normalize(snapshot.settings);
+
+    applyTheme(state.settings.general.theme, false);
+    applyChatPreferences(state.settings.chat.fontSize);
+
+    return true;
+  }
+
+  function restorePreferencesFromSnapshot(snapshot) {
+    if (!hasObject(snapshot?.preferences)) return false;
+
+    const cached = snapshot.preferences;
+
+    state.preferences = {
+      notifications: {
+        ...DEFAULTS.notifications,
+        ...(cached.notifications || {})
+      },
+
+      privacy: {
+        ...DEFAULTS.privacy,
+        ...(cached.privacy || {})
+      },
+
+      chat: {
+        ...DEFAULTS.chatPreferences,
+        ...(cached.chat || {})
+      }
+    };
+
+    return true;
+  }
+
+  function restoreBirthdayFromSnapshot(snapshot) {
+    if (!hasObject(snapshot)) return false;
+
+    if (!hasObject(snapshot.birthdaySettings)) {
+      return false;
+    }
+
+    state.birthdaySettings = {
+      dateOfBirth: String(
+        snapshot.birthdaySettings.dateOfBirth || ""
+      ),
+      birthdayVisibility: String(
+        snapshot.birthdaySettings.birthdayVisibility || "only_me"
+      ),
+      showBirthYear:
+        snapshot.birthdaySettings.showBirthYear === true
+    };
+
+    state.birthdayLoadError = "";
+
+    return true;
+  }
+
+  function restorePrivacyListsFromSnapshot(snapshot) {
+    if (!hasObject(snapshot)) return false;
+
+    if (
+      !Array.isArray(snapshot.blockedUsers) &&
+      !Array.isArray(snapshot.hiddenStories)
+    ) {
+      return false;
+    }
+
+    state.blockedUsers = Array.isArray(snapshot.blockedUsers)
+      ? snapshot.blockedUsers
+      : [];
+
+    state.hiddenStories = Array.isArray(snapshot.hiddenStories)
+      ? snapshot.hiddenStories
+      : [];
+
+    state.privacyListsError = "";
+    state.privacyListsLoading = false;
+
+    return true;
   }
 
   /* =========================================================
@@ -226,6 +534,10 @@
     };
   }
 
+  /* =========================================================
+     STATE RESET
+  ========================================================= */
+
   function resetForUser(nextUserId = currentUserId()) {
     state.settingsRevision++;
     state.pushRequestId++;
@@ -256,27 +568,76 @@
     return state.userId;
   }
 
+  /* =========================================================
+     GENERAL SETTINGS — CACHE FIRST
+  ========================================================= */
+
   async function loadSettings(expectedUserId = currentUserId()) {
     if (!expectedUserId) {
       throw new Error("Please sign in first.");
     }
 
-    if (!api()?.loadMySettings) {
-      throw new Error("Settings service is unavailable.");
-    }
+    state.userId = expectedUserId;
 
-    const result = await api().loadMySettings();
+    const snapshot = await readOfflineSnapshot(expectedUserId);
 
     if (currentUserId() !== expectedUserId) return false;
 
-    state.userId = expectedUserId;
-    state.settings = normalize(result?.settings);
+    const hasCache = restoreSettingsFromSnapshot(snapshot);
 
-    applyTheme(state.settings.general.theme);
-    applyChatPreferences(state.settings.chat.fontSize);
+    if (hasCache) {
+      await Promise.resolve();
+    }
 
-    return true;
+    if (!isOnline()) {
+      if (hasCache) return true;
+
+      throw new Error(
+        "No saved settings are available offline. Connect to the internet once to load your settings."
+      );
+    }
+
+    const settingsApi = api();
+
+    if (typeof settingsApi?.loadMySettings !== "function") {
+      if (hasCache) return true;
+
+      throw new Error("Settings service is unavailable.");
+    }
+
+    try {
+      const result = await settingsApi.loadMySettings();
+
+      if (currentUserId() !== expectedUserId) return false;
+
+      state.userId = expectedUserId;
+      state.settings = normalize(result?.settings);
+
+      applyTheme(state.settings.general.theme);
+      applyChatPreferences(state.settings.chat.fontSize);
+
+      await saveOfflineSnapshot(expectedUserId);
+
+      return true;
+    } catch (error) {
+      if (currentUserId() !== expectedUserId) return false;
+
+      if (hasCache) {
+        console.warn(
+          "[Saino Settings] Online refresh failed. Using saved settings.",
+          error
+        );
+
+        return true;
+      }
+
+      throw error;
+    }
   }
+
+  /* =========================================================
+     SAVE GENERAL SETTINGS
+  ========================================================= */
 
   function savePatch(section, patch) {
     if (!["general", "chat"].includes(section)) {
@@ -304,7 +665,7 @@
     };
 
     const revision = ++state.settingsRevision;
-    const snapshot = JSON.parse(JSON.stringify(state.settings));
+    const snapshot = clone(state.settings);
 
     const task = state.saveQueue.catch(() => {}).then(async () => {
       if (currentUserId() !== expectedUserId) {
@@ -327,6 +688,8 @@
         state.settings = normalize(result?.settings || snapshot);
       }
 
+      await saveOfflineSnapshot(expectedUserId);
+
       return result;
     });
 
@@ -335,10 +698,30 @@
     return task;
   }
 
+  /* =========================================================
+     NOTIFICATION / PRIVACY / CHAT PREFERENCES
+     CACHE FIRST, THEN NETWORK REFRESH
+  ========================================================= */
+
   async function loadPreferences(expectedUserId = currentUserId()) {
     const requestId = ++state.preferenceLoadRequestId;
 
     if (!expectedUserId) return false;
+
+    const snapshot = await readOfflineSnapshot(expectedUserId);
+
+    if (
+      requestId !== state.preferenceLoadRequestId ||
+      currentUserId() !== expectedUserId
+    ) {
+      return false;
+    }
+
+    const hasCache = restorePreferencesFromSnapshot(snapshot);
+
+    if (!isOnline()) {
+      return hasCache;
+    }
 
     const settingsApi = api();
 
@@ -365,6 +748,8 @@
       return false;
     }
 
+    let refreshedAny = false;
+
     results.forEach((result, index) => {
       const key = tasks[index][0];
 
@@ -387,16 +772,26 @@
             ...data
           };
         }
+
+        refreshedAny = true;
       } else {
         console.warn(
-          `Saino ${key} preferences could not be loaded:`,
+          `[Saino Settings] ${key} preferences could not be refreshed:`,
           result.reason
         );
       }
     });
 
+    if (refreshedAny) {
+      await saveOfflineSnapshot(expectedUserId);
+    }
+
     return true;
   }
+
+  /* =========================================================
+     SAVE INDIVIDUAL PREFERENCES
+  ========================================================= */
 
   async function savePreference(section, key, value) {
     const method = PREFERENCE_METHODS[section];
@@ -480,29 +875,56 @@
         );
       }
 
+      await saveOfflineSnapshot(expectedUserId);
+
       return result;
     } catch (error) {
       if (currentUserId() === expectedUserId) {
         state.preferences[section][key] = previous;
+        await saveOfflineSnapshot(expectedUserId);
       }
 
       throw error;
     }
   }
 
+  /* =========================================================
+     BIRTHDAY PRIVACY — CACHE FIRST
+  ========================================================= */
+
   async function refreshBirthdaySettings() {
     const requestId = ++state.birthdayRequestId;
     const expectedUserId = currentUserId();
 
-    state.birthdaySettings = null;
+    if (!expectedUserId) return false;
+
     state.birthdayLoadError = "";
+
+    const snapshot = await readOfflineSnapshot(expectedUserId);
+
+    if (
+      requestId !== state.birthdayRequestId ||
+      currentUserId() !== expectedUserId
+    ) {
+      return false;
+    }
+
+    const hasCache = restoreBirthdayFromSnapshot(snapshot);
+
+    if (!isOnline()) {
+      if (!hasCache) {
+        state.birthdayLoadError =
+          "No saved birthday privacy settings are available offline.";
+      }
+
+      return hasCache;
+    }
 
     const profileApi = profile();
 
-    if (
-      !profileApi?.getMyBirthdaySettings ||
-      !profileApi?.updateMyBirthdaySettings
-    ) {
+    if (!profileApi?.getMyBirthdaySettings) {
+      if (hasCache) return true;
+
       state.birthdayLoadError =
         "Profile privacy service is unavailable.";
 
@@ -525,6 +947,10 @@
         showBirthYear: false
       };
 
+      state.birthdayLoadError = "";
+
+      await saveOfflineSnapshot(expectedUserId);
+
       return true;
     } catch (error) {
       if (
@@ -534,12 +960,26 @@
         return false;
       }
 
+      if (hasCache) {
+        state.birthdayLoadError = "";
+        console.warn(
+          "[Saino Settings] Birthday refresh failed. Using saved settings.",
+          error
+        );
+
+        return true;
+      }
+
       state.birthdayLoadError = error?.message ||
         "Could not load birthday privacy.";
 
       return false;
     }
   }
+
+  /* =========================================================
+     SAVE BIRTHDAY PRIVACY
+  ========================================================= */
 
   async function saveBirthdayPatch(patch) {
     if (!state.birthdaySettings) return false;
@@ -561,22 +1001,53 @@
 
       state.birthdaySettings = result || next;
 
+      await saveOfflineSnapshot(expectedUserId);
+
       return state.birthdaySettings;
     } catch (error) {
       if (currentUserId() === expectedUserId) {
         state.birthdaySettings = previous;
+        await saveOfflineSnapshot(expectedUserId);
       }
 
       throw error;
     }
   }
 
+  /* =========================================================
+     BLOCKED USERS / HIDDEN STORIES — CACHE FIRST
+  ========================================================= */
+
   async function refreshPrivacyLists() {
     const requestId = ++state.privacyListsRequestId;
     const expectedUserId = currentUserId();
 
-    state.privacyListsLoading = true;
+    if (!expectedUserId) return false;
+
     state.privacyListsError = "";
+
+    const snapshot = await readOfflineSnapshot(expectedUserId);
+
+    if (
+      requestId !== state.privacyListsRequestId ||
+      currentUserId() !== expectedUserId
+    ) {
+      return false;
+    }
+
+    const hasCache = restorePrivacyListsFromSnapshot(snapshot);
+
+    if (!isOnline()) {
+      if (!hasCache) {
+        state.privacyListsError =
+          "No saved privacy lists are available offline.";
+      }
+
+      state.privacyListsLoading = false;
+      return hasCache;
+    }
+
+    state.privacyListsLoading = true;
 
     try {
       const settingsApi = api();
@@ -605,6 +1076,10 @@
       state.blockedUsers = Array.isArray(blocked) ? blocked : [];
       state.hiddenStories = Array.isArray(hidden) ? hidden : [];
 
+      state.privacyListsError = "";
+
+      await saveOfflineSnapshot(expectedUserId);
+
       return true;
     } catch (error) {
       if (
@@ -612,6 +1087,17 @@
         currentUserId() !== expectedUserId
       ) {
         return false;
+      }
+
+      if (hasCache) {
+        state.privacyListsError = "";
+
+        console.warn(
+          "[Saino Settings] Privacy list refresh failed. Using saved lists.",
+          error
+        );
+
+        return true;
       }
 
       state.privacyListsError = error?.message ||
@@ -628,6 +1114,10 @@
     }
   }
 
+  /* =========================================================
+     PUBLIC STORE API
+  ========================================================= */
+
   const store = {
     DEFAULTS,
     PREFERENCE_METHODS,
@@ -635,10 +1125,10 @@
     getState: () => state,
 
     getSettings: () =>
-      JSON.parse(JSON.stringify(state.settings)),
+      clone(state.settings) || {},
 
     getPreferences: () =>
-      JSON.parse(JSON.stringify(state.preferences)),
+      clone(state.preferences) || {},
 
     currentUserId,
     localDateString,
@@ -656,9 +1146,16 @@
 
     refreshBirthdaySettings,
     saveBirthdayPatch,
-    refreshPrivacyLists
+    refreshPrivacyLists,
+
+    saveOfflineSnapshot,
+    readOfflineSnapshot
   };
 
   global.SainoSettingsStore = Object.freeze(store);
+
+  console.info(
+    "Saino Settings Store initialized with offline cache support."
+  );
 
 })(window);
