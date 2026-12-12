@@ -1,9 +1,9 @@
 
 /* =========================================================
-   SAINO — NEPALI MESSAGE HISTORY DESIGN
-   Older Messages • Crimson • Himalayan Blue
-   UI only — Existing pagination logic preserved
-   ========================================================= */
+   SAINO — MESSAGE HISTORY
+   Older Messages
+   Shared Design System only
+========================================================= */
 
 #saino-app .saino-history-load-button {
   display: inline-flex;
@@ -15,76 +15,51 @@
   gap: 8px;
   margin: 12px auto 16px;
   padding: 9px 18px;
-
-  border: 1px solid var(--saino-border, #e2e6ec);
-  border-radius: 999px;
-
-  background: var(--saino-surface, #ffffff);
-  color: var(--saino-blue, #003893);
-
-  font-family: var(--saino-font-nepali, "Noto Sans Devanagari", sans-serif);
+  border: 1px solid var(--saino-border);
+  border-radius: var(--saino-radius-full);
+  background: var(--saino-surface);
+  color: var(--saino-blue);
+  font-family: var(--saino-font-nepali);
   font-size: 12px;
   font-weight: 650;
   line-height: 1.5;
   text-align: center;
-
   cursor: pointer;
-  box-shadow: var(--saino-shadow-sm, 0 2px 7px rgba(20, 30, 45, 0.06));
-
+  box-shadow: var(--saino-shadow-sm);
   transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease,
-    opacity 160ms ease,
-    transform 160ms ease;
-
+    background var(--saino-transition),
+    border-color var(--saino-transition),
+    color var(--saino-transition),
+    box-shadow var(--saino-transition),
+    opacity var(--saino-transition),
+    transform var(--saino-transition);
   -webkit-tap-highlight-color: transparent;
 }
 
 #saino-app .saino-history-load-button:hover:not(:disabled) {
-  border-color: var(--saino-primary, #dc143c);
-  background: var(--saino-primary-soft, #fce8ed);
-  color: var(--saino-primary, #dc143c);
-  box-shadow: 0 3px 10px rgba(220, 20, 60, 0.09);
+  border-color: var(--saino-primary);
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+  box-shadow: var(--saino-shadow);
 }
 
 #saino-app .saino-history-load-button:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(.97);
 }
 
 #saino-app .saino-history-load-button:focus-visible {
-  outline: 2px solid var(--saino-primary, #dc143c);
+  outline: 2px solid var(--saino-primary);
   outline-offset: 3px;
 }
 
 #saino-app .saino-history-load-button:disabled {
-  opacity: 0.55;
+  opacity: .55;
   cursor: wait;
   box-shadow: none;
 }
 
 #saino-app .saino-history-load-button[hidden] {
   display: none !important;
-}
-
-/* Dark theme */
-
-html[data-theme="dark"] #saino-app .saino-history-load-button,
-[data-theme="dark"] #saino-app .saino-history-load-button,
-.dark #saino-app .saino-history-load-button {
-  border-color: var(--saino-border, #344354);
-  background: var(--saino-surface, #192431);
-  color: var(--saino-himalaya, #82b9ef);
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.16);
-}
-
-html[data-theme="dark"] #saino-app .saino-history-load-button:hover:not(:disabled),
-[data-theme="dark"] #saino-app .saino-history-load-button:hover:not(:disabled),
-.dark #saino-app .saino-history-load-button:hover:not(:disabled) {
-  border-color: var(--saino-primary, #f04460);
-  background: rgba(240, 68, 96, 0.13);
-  color: var(--saino-primary, #f04460);
 }
 
 /* Mobile */
