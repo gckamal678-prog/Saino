@@ -1,4 +1,3 @@
-
 /* Saino Post Interactions — reactions, comments and saved posts. */
 (function (global) {
   "use strict";
@@ -452,7 +451,7 @@
         throw new Error("पोस्ट ID उपलब्ध छैन।");
       }
 
-      const { client } = await getContext();
+      const { client, user } = await getContext();
 
       const requested = Number(
         options.limit || COMMENT_PAGE_SIZE
@@ -468,6 +467,18 @@
         )
       );
 
+      const { data: post, error: postError } = await client
+        .from("posts")
+        .select("id,user_id")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (postError) throw postError;
+
+      if (!post) {
+        throw new Error("पोस्ट भेटिएन वा हेर्ने अनुमति छैन।");
+      }
+
       const { data, error } = await client
         .from(COMMENTS)
         .select(
@@ -480,14 +491,49 @@
       if (error) throw error;
 
       const rows = Array.isArray(data) ? data : [];
+      const ids = rows.map(row => String(row.id));
+
+      const hiddenMap = new Map();
+
+      if (ids.length) {
+        const { data: hiddenRows, error: hiddenError } = await client
+          .from("post_comment_hides")
+          .select("comment_id,hidden_by,hidden_at")
+          .in("comment_id", ids);
+
+        if (hiddenError) throw hiddenError;
+
+        (hiddenRows || []).forEach(row => {
+          hiddenMap.set(String(row.comment_id), row);
+        });
+      }
 
       const authorMap = await getCommentAuthorMap(
         client,
         rows
       );
 
+      const isPostOwner = String(post.user_id) === String(user.id);
+
       const comments = rows
-        .map(row => normalizeComment(row, authorMap))
+        .map(row => {
+          const comment = normalizeComment(row, authorMap);
+          if (!comment) return null;
+
+          const hidden = hiddenMap.get(String(row.id));
+
+          return {
+            ...comment,
+            isHidden: Boolean(hidden),
+            hiddenBy: hidden?.hidden_by || null,
+            hiddenAt: hidden?.hidden_at || null,
+            canHide: isPostOwner ||
+              String(row.user_id) === String(user.id),
+            canDelete: isPostOwner ||
+              String(row.user_id) === String(user.id),
+            canEdit: String(row.user_id) === String(user.id)
+          };
+        })
         .filter(Boolean)
         .reverse();
 
@@ -830,7 +876,100 @@
   }
 
   /*
-   * DELETE OWN COMMENT
+   * HIDE / UNHIDE COMMENT
+   * Supabase RLS decides whether the current user
+   * is the comment author or the post owner.
+   */
+
+  async function toggleCommentHidden(commentId, hidden = true) {
+    try {
+      const id = String(commentId || "").trim();
+
+      if (!id) {
+        throw new Error("टिप्पणी ID उपलब्ध छैन।");
+      }
+
+      const { client, user } = await getContext();
+
+      if (hidden) {
+        const { data: existing, error: readError } = await client
+          .from("post_comment_hides")
+          .select("comment_id")
+          .eq("comment_id", id)
+          .maybeSingle();
+
+        if (readError) throw readError;
+
+        if (existing) {
+          return result(
+            true,
+            "COMMENT_ALREADY_HIDDEN",
+            { id, isHidden: true }
+          );
+        }
+
+        const { data, error } = await client
+          .from("post_comment_hides")
+          .insert({
+            comment_id: id,
+            hidden_by: user.id
+          })
+          .select("comment_id,hidden_by,hidden_at")
+          .single();
+
+        if (error) throw error;
+
+        return result(
+          true,
+          "COMMENT_HIDDEN",
+          {
+            id,
+            isHidden: true,
+            hiddenBy: data.hidden_by,
+            hiddenAt: data.hidden_at
+          }
+        );
+      }
+
+      const { data, error } = await client
+        .from("post_comment_hides")
+        .delete()
+        .eq("comment_id", id)
+        .select("comment_id")
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!data) {
+        throw new Error(
+          "टिप्पणी भेटिएन वा देखाउने अनुमति छैन।"
+        );
+      }
+
+      return result(
+        true,
+        "COMMENT_UNHIDDEN",
+        { id, isHidden: false }
+      );
+
+    } catch (error) {
+      console.error(
+        "Comment visibility update failed:",
+        error
+      );
+
+      return result(
+        false,
+        "COMMENT_VISIBILITY_FAILED",
+        null,
+        errorMessage(error)
+      );
+    }
+  }
+
+  /*
+   * DELETE OWN COMMENT OR COMMENT ON OWN POST
+   * Supabase RLS enforces the actual permission.
    */
 
   async function deleteComment(commentId) {
@@ -841,13 +980,12 @@
         throw new Error("टिप्पणी ID उपलब्ध छैन।");
       }
 
-      const { client, user } = await getContext();
+      const { client } = await getContext();
 
       const { data, error } = await client
         .from(COMMENTS)
         .delete()
         .eq("id", id)
-        .eq("user_id", user.id)
         .select("id")
         .maybeSingle();
 
@@ -1284,6 +1422,7 @@
     addComment,
     updateComment,
     deleteComment,
+    toggleCommentHidden,
     getCommentReactionStates,
     toggleCommentReaction,
     startRealtime,
