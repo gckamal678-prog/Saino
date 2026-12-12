@@ -1,4 +1,3 @@
-
 /* =========================================================
    SAINO — MAIN APPLICATION UI
    New Nepali identity • Clean • Premium • Responsive
@@ -7,7 +6,9 @@
 ========================================================= */
 
 /* =========================================================
-   01. FOUNDATION
+   01. APPLICATION FOUNDATION
+   Shared typography, colors and global styling:
+   assets/css/design-system.css
 ========================================================= */
 
 *,
@@ -24,26 +25,13 @@ body {
   margin: 0;
 }
 
-body {
-  background: var(--saino-bg);
-  color: var(--saino-text);
-  font-family: var(--saino-font-english);
-  font-size: 15px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-button,
-input,
-textarea,
-select {
-  font: inherit;
+#saino-app {
+  width: 100%;
+  min-height: 100dvh;
 }
 
 button {
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 button:disabled {
@@ -58,21 +46,6 @@ img {
 
 [hidden] {
   display: none !important;
-}
-
-::selection {
-  background: var(--saino-primary-soft);
-  color: var(--saino-text);
-}
-
-#saino-app {
-  width: 100%;
-  min-height: 100dvh;
-}
-
-:lang(ne),
-[lang="ne"] {
-  font-family: var(--saino-font-nepali);
 }
 
 /* =========================================================
@@ -127,7 +100,7 @@ img {
   border: 1px solid var(--saino-primary);
   border-radius: var(--saino-radius-md);
   background: var(--saino-primary);
-  color: #fff;
+  color: var(--saino-text-inverse);
   font-weight: 700;
   transition:
     background var(--saino-transition),
@@ -212,15 +185,18 @@ img {
   height: 39px;
   place-items: center;
   overflow: hidden;
-  border: 1px solid rgba(220, 20, 60, .15);
+  border: 1px solid color-mix(
+    in srgb,
+    var(--saino-primary) 18%,
+    transparent
+  );
   border-radius: 13px;
-  background:
-    linear-gradient(
-      145deg,
-      var(--saino-primary) 0 58%,
-      var(--saino-blue) 58% 100%
-    );
-  color: #fff;
+  background: linear-gradient(
+    145deg,
+    var(--saino-primary) 0 58%,
+    var(--saino-blue) 58% 100%
+  );
+  color: var(--saino-text-inverse);
   font-size: 20px;
   font-weight: 800;
   box-shadow: var(--saino-shadow-sm);
@@ -401,7 +377,7 @@ img {
   place-items: center;
   border-radius: var(--saino-radius-full);
   background: var(--saino-primary);
-  color: #fff;
+  color: var(--saino-text-inverse);
   font-size: 11px;
   font-weight: 750;
 }
@@ -498,6 +474,7 @@ img {
 
 /* =========================================================
    11. MESSAGE AREA
+   Nepali-inspired subtle chat wallpaper
 ========================================================= */
 
 .saino-messages {
@@ -505,7 +482,7 @@ img {
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--saino-space-2);
   overflow-x: hidden;
   overflow-y: auto;
   padding: 22px clamp(12px, 4vw, 65px);
@@ -514,15 +491,31 @@ img {
     linear-gradient(
       45deg,
       transparent 48%,
-      rgba(220, 20, 60, .025) 49%,
-      rgba(220, 20, 60, .025) 51%,
+      color-mix(
+        in srgb,
+        var(--saino-primary) 2.5%,
+        transparent
+      ) 49%,
+      color-mix(
+        in srgb,
+        var(--saino-primary) 2.5%,
+        transparent
+      ) 51%,
       transparent 52%
     ),
     linear-gradient(
       -45deg,
       transparent 48%,
-      rgba(0, 56, 147, .025) 49%,
-      rgba(0, 56, 147, .025) 51%,
+      color-mix(
+        in srgb,
+        var(--saino-blue) 2.5%,
+        transparent
+      ) 49%,
+      color-mix(
+        in srgb,
+        var(--saino-blue) 2.5%,
+        transparent
+      ) 51%,
       transparent 52%
     );
   background-size: 38px 38px;
@@ -531,7 +524,7 @@ img {
 
 .saino-date-label {
   align-self: center;
-  margin: 8px 0;
+  margin: var(--saino-space-2) 0;
   padding: 5px 13px;
   border: 1px solid var(--saino-border);
   border-radius: var(--saino-radius-full);
@@ -610,7 +603,11 @@ img {
 }
 
 .saino-message-row.outgoing .saino-message {
-  border-color: rgba(220, 20, 60, .14);
+  border-color: color-mix(
+    in srgb,
+    var(--saino-primary) 16%,
+    var(--saino-border)
+  );
   border-top-right-radius: 5px;
   background: var(--saino-message-out);
   color: var(--saino-text);
@@ -702,7 +699,7 @@ img {
   border: 1px solid var(--saino-primary);
   border-radius: var(--saino-radius-md);
   background: var(--saino-primary);
-  color: #fff;
+  color: var(--saino-text-inverse);
   font-size: 19px;
   transition:
     background var(--saino-transition),
@@ -753,14 +750,17 @@ img {
   width: 66px;
   height: 66px;
   place-items: center;
-  border: 1px solid rgba(220, 20, 60, .13);
-  border-radius: 20px;
-  background:
-    linear-gradient(
-      145deg,
-      var(--saino-primary-soft),
-      var(--saino-blue-soft)
-    );
+  border: 1px solid color-mix(
+    in srgb,
+    var(--saino-primary) 14%,
+    transparent
+  );
+  border-radius: var(--saino-radius-xl);
+  background: linear-gradient(
+    145deg,
+    var(--saino-primary-soft),
+    var(--saino-blue-soft)
+  );
   color: var(--saino-primary);
   font-size: 27px;
   font-weight: 800;
@@ -975,102 +975,15 @@ img {
 
 /* =========================================================
    20. THEME SUPPORT
+   Theme colors and color-scheme are managed centrally by
+   assets/css/design-system.css.
+   App components inherit shared theme tokens directly.
 ========================================================= */
-
-html[data-theme="light"],
-html[data-theme="dark"] {
-  color-scheme: light;
-}
-
-html[data-theme="dark"] {
-  color-scheme: dark;
-}
-
-html[data-theme] body,
-html[data-theme] #saino-app,
-html[data-theme] .saino-app,
-html[data-theme] .saino-sidebar,
-html[data-theme] .saino-chat-list,
-html[data-theme] .saino-conversation,
-html[data-theme] .saino-messages {
-  background-color: var(--saino-bg);
-  color: var(--saino-text);
-}
-
-html[data-theme] .saino-sidebar-header,
-html[data-theme] .saino-conversation-header,
-html[data-theme] .saino-composer {
-  border-color: var(--saino-border);
-  background-color: var(--saino-surface);
-  color: var(--saino-text);
-}
-
-html[data-theme] .saino-search input,
-html[data-theme] .saino-composer input,
-html[data-theme] .saino-composer textarea {
-  border-color: var(--saino-border);
-  background-color: var(--saino-surface-muted);
-  color: var(--saino-text);
-}
-
-html[data-theme] .saino-search input:focus,
-html[data-theme] .saino-composer input:focus,
-html[data-theme] .saino-composer textarea:focus {
-  border-color: var(--saino-primary);
-  background-color: var(--saino-surface);
-}
-
-html[data-theme] .saino-messages {
-  background-color: var(--saino-bg);
-}
-
-html[data-theme] .saino-message {
-  border-color: var(--saino-border);
-  background-color: var(--saino-message-in);
-  color: var(--saino-text);
-}
-
-html[data-theme] .saino-message-row.outgoing .saino-message {
-  border-color: rgba(220, 20, 60, .14);
-  background-color: var(--saino-message-out);
-  color: var(--saino-text);
-}
-
-html[data-theme] .saino-message-meta,
-html[data-theme] .saino-date-label {
-  color: var(--saino-text-muted);
-}
-
-html[data-theme] .saino-date-label {
-  border-color: var(--saino-border);
-  background: var(--saino-surface);
-}
-
-html[data-theme] .saino-chat-item,
-html[data-theme] .saino-chat-item:hover {
-  color: var(--saino-text);
-}
-
-html[data-theme] .saino-chat-preview,
-html[data-theme] .saino-chat-time,
-html[data-theme] .saino-contact-status,
-html[data-theme] .saino-muted {
-  color: var(--saino-text-muted);
-}
-
-html[data-theme] input,
-html[data-theme] textarea,
-html[data-theme] select {
-  accent-color: var(--saino-primary);
-}
-
-html[data-theme] .saino-message-text {
-  font-size: var(--saino-chat-font-size, 15px);
-}
 
 /* =========================================================
    21. CHAT WALLPAPER OPTIONS
-   Retains existing data-wallpaper preference values.
+   Existing data-wallpaper values preserved.
+   Brand colors inherit from Design System.
 ========================================================= */
 
 .saino-messages[data-wallpaper="default"] {
@@ -1079,15 +992,31 @@ html[data-theme] .saino-message-text {
     linear-gradient(
       45deg,
       transparent 48%,
-      rgba(220, 20, 60, .025) 49%,
-      rgba(220, 20, 60, .025) 51%,
+      color-mix(
+        in srgb,
+        var(--saino-primary) 2.5%,
+        transparent
+      ) 49%,
+      color-mix(
+        in srgb,
+        var(--saino-primary) 2.5%,
+        transparent
+      ) 51%,
       transparent 52%
     ),
     linear-gradient(
       -45deg,
       transparent 48%,
-      rgba(0, 56, 147, .025) 49%,
-      rgba(0, 56, 147, .025) 51%,
+      color-mix(
+        in srgb,
+        var(--saino-blue) 2.5%,
+        transparent
+      ) 49%,
+      color-mix(
+        in srgb,
+        var(--saino-blue) 2.5%,
+        transparent
+      ) 51%,
       transparent 52%
     );
   background-size: 38px 38px;
@@ -1100,15 +1029,31 @@ html[data-theme] .saino-message-text {
       45deg,
       transparent 0,
       transparent 12px,
-      rgba(220, 20, 60, .035) 12px,
-      rgba(220, 20, 60, .035) 13px
+      color-mix(
+        in srgb,
+        var(--saino-primary) 3.5%,
+        transparent
+      ) 12px,
+      color-mix(
+        in srgb,
+        var(--saino-primary) 3.5%,
+        transparent
+      ) 13px
     ),
     repeating-linear-gradient(
       -45deg,
       transparent 0,
       transparent 12px,
-      rgba(0, 56, 147, .03) 12px,
-      rgba(0, 56, 147, .03) 13px
+      color-mix(
+        in srgb,
+        var(--saino-blue) 3%,
+        transparent
+      ) 12px,
+      color-mix(
+        in srgb,
+        var(--saino-blue) 3%,
+        transparent
+      ) 13px
     );
   background-size: 26px 26px;
 }
@@ -1118,18 +1063,30 @@ html[data-theme] .saino-message-text {
   background-image:
     radial-gradient(
       ellipse at 12% 18%,
-      rgba(82, 120, 93, .13),
+      color-mix(
+        in srgb,
+        var(--saino-forest) 13%,
+        transparent
+      ),
       transparent 45%
     ),
     radial-gradient(
       ellipse at 88% 82%,
-      rgba(120, 150, 181, .14),
+      color-mix(
+        in srgb,
+        var(--saino-himalaya) 14%,
+        transparent
+      ),
       transparent 45%
     ),
     linear-gradient(
       145deg,
       transparent 48%,
-      rgba(82, 120, 93, .035) 49%,
+      color-mix(
+        in srgb,
+        var(--saino-forest) 3.5%,
+        transparent
+      ) 49%,
       transparent 52%
     );
 }
@@ -1139,61 +1096,20 @@ html[data-theme] .saino-message-text {
   background-image:
     radial-gradient(
       ellipse at 15% 15%,
-      rgba(220, 20, 60, .10),
+      color-mix(
+        in srgb,
+        var(--saino-primary) 10%,
+        transparent
+      ),
       transparent 50%
     ),
     radial-gradient(
       ellipse at 85% 85%,
-      rgba(0, 56, 147, .11),
-      transparent 48%
-    );
-}
-
-html[data-theme="dark"] .saino-messages[data-wallpaper="soft"] {
-  background-color: var(--saino-surface);
-  background-image:
-    repeating-linear-gradient(
-      45deg,
-      transparent 0,
-      transparent 12px,
-      rgba(240, 68, 96, .045) 12px,
-      rgba(240, 68, 96, .045) 13px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      transparent 0,
-      transparent 12px,
-      rgba(91, 145, 232, .045) 12px,
-      rgba(91, 145, 232, .045) 13px
-    );
-}
-
-html[data-theme="dark"] .saino-messages[data-wallpaper="nature"] {
-  background-color: var(--saino-surface);
-  background-image:
-    radial-gradient(
-      ellipse at 15% 20%,
-      rgba(105, 155, 110, .13),
-      transparent 50%
-    ),
-    radial-gradient(
-      ellipse at 85% 80%,
-      rgba(120, 160, 200, .10),
-      transparent 48%
-    );
-}
-
-html[data-theme="dark"] .saino-messages[data-wallpaper="dusk"] {
-  background-color: var(--saino-surface);
-  background-image:
-    radial-gradient(
-      ellipse at 15% 15%,
-      rgba(240, 68, 96, .13),
-      transparent 50%
-    ),
-    radial-gradient(
-      ellipse at 85% 85%,
-      rgba(91, 145, 232, .13),
+      color-mix(
+        in srgb,
+        var(--saino-blue) 11%,
+        transparent
+      ),
       transparent 48%
     );
 }
@@ -1277,14 +1193,18 @@ html[data-theme="dark"] .saino-messages[data-wallpaper="dusk"] {
   .saino-brand-mark {
     width: 39px;
     height: 39px;
+    border: 1px solid color-mix(
+      in srgb,
+      var(--saino-primary) 18%,
+      transparent
+    );
     border-radius: 13px;
-    background:
-      linear-gradient(
-        145deg,
-        var(--saino-primary) 0 58%,
-        var(--saino-blue) 58% 100%
-      );
-    color: #fff;
+    background: linear-gradient(
+      145deg,
+      var(--saino-primary) 0 58%,
+      var(--saino-blue) 58% 100%
+    );
+    color: var(--saino-text-inverse);
     font-size: 21px;
   }
 
@@ -1396,7 +1316,7 @@ html[data-theme="dark"] .saino-messages[data-wallpaper="dusk"] {
 
   .saino-unread-count {
     background: var(--saino-primary);
-    color: #fff;
+    color: var(--saino-text-inverse);
   }
 
   .saino-sidebar-footer {
@@ -1544,7 +1464,7 @@ html[data-theme="dark"] .saino-messages[data-wallpaper="dusk"] {
     min-width: 43px;
     border-radius: var(--saino-radius-md);
     background: var(--saino-primary);
-    color: #fff;
+    color: var(--saino-text-inverse);
     font-size: 18px;
   }
 
