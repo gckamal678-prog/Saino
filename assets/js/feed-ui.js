@@ -2,6 +2,7 @@
 /* =========================================================
    SAINO FEED UI
    Feed Coordinator | Loading | Navigation | Events
+   Offline-first feed cache
 ========================================================= */
 
 (function (global) {
@@ -85,6 +86,64 @@
     }
 
     return state.userId;
+  }
+
+  /* -------------------------------------------------------
+     OFFLINE FEED CACHE
+     Cache text and safe post metadata only.
+     Signed media URLs and private media paths are excluded.
+  ------------------------------------------------------- */
+
+  function prepareOfflinePosts(items) {
+    return (Array.isArray(items) ? items : [])
+      .filter(post => post && post.id)
+      .map(post => ({
+        id: String(post.id),
+        author: String(post.author || "सदस्य").slice(0, 120),
+        authorId: String(post.authorId || ""),
+        authorInitial: String(post.authorInitial || "स"),
+        text: String(post.text || ""),
+        mediaType: String(post.mediaType || ""),
+        visibility: String(post.visibility || "public"),
+        createdAt: post.createdAt || "",
+        updatedAt: post.updatedAt || "",
+        likes: Number(post.likes) || 0,
+        liked: Boolean(post.liked),
+        comments: [],
+        commentCount: Math.max(0, Number(post.commentCount) || 0),
+        reactionCounts: {}
+      }));
+  }
+
+  async function restoreOfflineFeed() {
+    const store = global.SainoOfflineStore;
+
+    if (!store?.get) return [];
+
+    try {
+      const cached = await store.get("feed", "timeline");
+      return prepareOfflinePosts(cached);
+    } catch (error) {
+      console.warn("Saino offline feed restore:", error);
+      return [];
+    }
+  }
+
+  async function saveOfflineFeed(items) {
+    const store = global.SainoOfflineStore;
+
+    if (!store?.put) return false;
+
+    try {
+      return await store.put(
+        "feed",
+        "timeline",
+        prepareOfflinePosts(items)
+      );
+    } catch (error) {
+      console.warn("Saino offline feed save:", error);
+      return false;
+    }
   }
 
   function mediaURL(value) {
@@ -610,6 +669,10 @@
     });
   }
 
+  /* -------------------------------------------------------
+     LOAD FEED — OFFLINE FIRST
+  ------------------------------------------------------- */
+
   async function loadFeed(append = false, preserveExisting = false) {
     const api = service();
 
@@ -619,9 +682,42 @@
     const token = ++state.requestId;
 
     if (!append && !preserveExisting) {
-      state.posts = [];
       state.cursor = "";
       state.hasMore = true;
+    }
+
+    /*
+     * Restore the previous feed before requesting fresh data.
+     * This makes the first offline view useful immediately.
+     */
+    if (!append && !state.posts.length) {
+      const cachedPosts = await restoreOfflineFeed();
+
+      if (token !== state.requestId) return;
+
+      if (cachedPosts.length) {
+        state.posts = cachedPosts;
+        state.cursor =
+          cachedPosts[cachedPosts.length - 1]?.createdAt || "";
+        state.hasMore = false;
+
+        if (state.view === "feed") renderFeed();
+      }
+    }
+
+    /*
+     * Offline mode: keep the cached feed visible.
+     */
+    if (global.navigator?.onLine === false) {
+      if (!state.posts.length) {
+        state.cursor = "";
+        state.hasMore = false;
+      }
+
+      state.loading = false;
+
+      if (state.view === "feed") renderFeed();
+      return;
     }
 
     if (state.view === "feed") renderFeed();
@@ -672,14 +768,28 @@
         batch.length === PAGE_SIZE &&
         Boolean(state.cursor);
 
+      /*
+       * Save the complete loaded feed, including older pages.
+       * Temporary signed URLs are stripped by prepareOfflinePosts.
+       */
+      await saveOfflineFeed(state.posts);
+
     } catch (error) {
+      if (token !== state.requestId) return;
+
       console.error("Saino Feed:", error);
 
-      toast(
-        error?.message ||
-        t("Feed loading failed.", "फिड लोड हुन सकेन।"),
-        true
-      );
+      /*
+       * If cached posts exist, leave them visible.
+       * Show an error only when there is nothing to display.
+       */
+      if (!state.posts.length) {
+        toast(
+          error?.message ||
+          t("Feed loading failed.", "फिड लोड हुन सकेन।"),
+          true
+        );
+      }
 
     } finally {
       if (token === state.requestId) {
@@ -898,6 +1008,27 @@
     }
 
     editor.openCrop(file);
+  });
+
+  /* -------------------------------------------------------
+     AUTH CHANGE
+     Prevent previous account's posts remaining in memory.
+  ------------------------------------------------------- */
+
+  global.addEventListener("ksk:auth-change", event => {
+    state.requestId++;
+
+    state.userId = String(event.detail?.user?.id || "");
+    state.posts = [];
+    state.cursor = "";
+    state.hasMore = true;
+    state.loading = false;
+
+    if (state.view === "feed" && state.userId) {
+      loadFeed();
+    } else if (!state.userId && state.view === "feed") {
+      renderFeed();
+    }
   });
 
   global.addEventListener("saino:app-ready", event => {
