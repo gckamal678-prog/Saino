@@ -1,5 +1,5 @@
 
-/* Saino Feed Interactions UI — reactions, comments and saved posts. */
+/* Saino Feed Interactions UI — comments, permissions, reactions and saved posts. */
 (function (global) {
   "use strict";
 
@@ -87,9 +87,19 @@
     }, 3000);
   }
 
+  function getCurrentUserId() {
+    return String(
+      currentUserId ||
+      global.KSKSupabaseAuth?.getUser?.()?.id ||
+      ""
+    );
+  }
+
   function getPostsMap() {
     const posts = global.SainoFeedUI?.getPosts?.() || [];
-    return new Map(posts.map(post => [String(post.id), post]));
+    return new Map(
+      posts.map(post => [String(post.id), post])
+    );
   }
 
   function closeReactionPicker(article) {
@@ -114,9 +124,17 @@
       saved: false
     };
 
-    const like = article.querySelector('[data-interaction="like"]');
-    const save = article.querySelector('[data-interaction="save"]');
-    const comment = article.querySelector('[data-interaction="comments"]');
+    const like = article.querySelector(
+      '[data-interaction="like"]'
+    );
+
+    const save = article.querySelector(
+      '[data-interaction="save"]'
+    );
+
+    const comment = article.querySelector(
+      '[data-interaction="comments"]'
+    );
 
     if (like) {
       const selected = state.myReaction || ROSE_EMOJI;
@@ -125,10 +143,20 @@
         `<span class="saino-like-emoji" aria-hidden="true">${selected}</span>` +
         `<span class="saino-like-count">${Number(state.likes || 0)}</span>`;
 
-      like.classList.toggle("has-reaction", Boolean(state.myReaction));
-      like.classList.toggle("is-active", Boolean(state.myReaction));
+      like.classList.toggle(
+        "has-reaction",
+        Boolean(state.myReaction)
+      );
 
-      like.setAttribute("aria-pressed", String(Boolean(state.myReaction)));
+      like.classList.toggle(
+        "is-active",
+        Boolean(state.myReaction)
+      );
+
+      like.setAttribute(
+        "aria-pressed",
+        String(Boolean(state.myReaction))
+      );
 
       like.setAttribute(
         "aria-label",
@@ -144,13 +172,19 @@
       );
     }
 
-    const picker = article.querySelector("[data-reaction-picker]");
+    const picker = article.querySelector(
+      "[data-reaction-picker]"
+    );
 
     if (picker) {
       picker.querySelectorAll("[data-reaction]").forEach(option => {
         const emoji = option.dataset.reaction;
 
-        option.classList.toggle("is-selected", emoji === state.myReaction);
+        option.classList.toggle(
+          "is-selected",
+          emoji === state.myReaction
+        );
+
         option.setAttribute(
           "aria-pressed",
           String(emoji === state.myReaction)
@@ -166,8 +200,15 @@
         ? `🔖 ${text("Saved", "सुरक्षित भयो")}`
         : `🔖 ${text("Save", "सुरक्षित गर्नुहोस्")}`;
 
-      save.classList.toggle("is-active", Boolean(state.saved));
-      save.setAttribute("aria-pressed", String(Boolean(state.saved)));
+      save.classList.toggle(
+        "is-active",
+        Boolean(state.saved)
+      );
+
+      save.setAttribute(
+        "aria-pressed",
+        String(Boolean(state.saved))
+      );
     }
 
     if (comment) {
@@ -178,11 +219,36 @@
   }
 
   /*
+   * COMMENT PERMISSIONS
+   *
+   * Actual permissions are enforced by Supabase RLS.
+   * These values only decide which controls are displayed.
+   */
+
+  function canEditComment(comment) {
+    return Boolean(
+      comment?.canEdit &&
+      String(comment.userId) === getCurrentUserId()
+    );
+  }
+
+  function canManageComment(comment) {
+    return Boolean(comment?.canHide);
+  }
+
+  function canDeleteComment(comment) {
+    return Boolean(comment?.canDelete);
+  }
+
+  /*
    * COMMENT RENDERING
    */
 
   function renderComments(article, postId, comments) {
-    const host = article.querySelector("[data-interaction-comments-list]");
+    const host = article.querySelector(
+      "[data-interaction-comments-list]"
+    );
+
     if (!host) return;
 
     if (!comments.length) {
@@ -195,82 +261,143 @@
     }
 
     host.innerHTML = comments.map(comment => {
-      const own = String(comment.userId) === currentUserId;
+      const commentId = String(comment.id);
+      const hidden = Boolean(comment.isHidden);
+      const canHide = canManageComment(comment);
+      const canDelete = canDeleteComment(comment);
+      const canEdit = canEditComment(comment);
 
-      const state = commentReactionStates.get(
-        String(comment.id)
-      ) || {
+      const state = commentReactionStates.get(commentId) || {
         count: 0,
         liked: false,
         myReaction: null
       };
 
-      return `
-        <article
-          class="saino-feed-comment"
-          data-comment-id="${escapeHTML(comment.id)}"
+      const hiddenContent = `
+        <div class="saino-feed-comment-hidden">
+          <span>
+            ${text(
+              "This comment is hidden.",
+              "यो टिप्पणी लुकाइएको छ।"
+            )}
+          </span>
+
+          ${
+            canHide
+              ? `
+                <button
+                  type="button"
+                  data-interaction="unhide-comment"
+                  data-comment-id="${escapeHTML(commentId)}"
+                  data-post-id="${escapeHTML(postId)}"
+                >
+                  ${text("Unhide", "देखाउनुहोस्")}
+                </button>
+              `
+              : ""
+          }
+        </div>
+      `;
+
+      const visibleContent = `
+        <button
+          type="button"
+          class="saino-feed-comment-author"
+          data-feed-profile="${escapeHTML(comment.userId)}"
+          ${comment.userId ? "" : "disabled"}
         >
-          <div class="saino-feed-comment-body">
+          ${escapeHTML(
+            comment.author ||
+            text("Saino member", "Saino सदस्य")
+          )}
+        </button>
 
-            <button
-              type="button"
-              class="saino-feed-comment-author"
-              data-feed-profile="${escapeHTML(comment.userId)}"
-              ${comment.userId ? "" : "disabled"}
-            >
-              ${escapeHTML(
-                comment.author ||
-                text("Saino member", "Saino सदस्य")
-              )}
-            </button>
+        <p>${escapeHTML(comment.text).replace(/\n/g, "<br>")}</p>
 
-            <p>${escapeHTML(comment.text).replace(/\n/g, "<br>")}</p>
+        <div class="saino-feed-comment-actions">
 
-            <div class="saino-feed-comment-actions">
+          <button
+            type="button"
+            data-interaction="reply-comment"
+            data-comment-id="${escapeHTML(commentId)}"
+            data-post-id="${escapeHTML(postId)}"
+          >
+            ↩ ${text("Reply", "जवाफ")}
+          </button>
 
-              <button
-                type="button"
-                data-interaction="comment-like"
-                data-comment-id="${escapeHTML(comment.id)}"
-                data-post-id="${escapeHTML(postId)}"
-                class="${state.liked ? "is-active" : ""}"
-                aria-pressed="${String(Boolean(state.liked))}"
-              >
-                ${state.myReaction || "♡"}
-                <span>${Number(state.count || 0)}</span>
-              </button>
+          <button
+            type="button"
+            data-interaction="comment-like"
+            data-comment-id="${escapeHTML(commentId)}"
+            data-post-id="${escapeHTML(postId)}"
+            class="${state.liked ? "is-active" : ""}"
+            aria-pressed="${String(Boolean(state.liked))}"
+          >
+            ${state.myReaction || "♡"}
+            <span>${Number(state.count || 0)}</span>
+          </button>
 
-              <button
-                type="button"
-                data-interaction="reply-comment"
-                data-comment-id="${escapeHTML(comment.id)}"
-                data-post-id="${escapeHTML(postId)}"
-              >
-                ↩ ${text("Reply", "जवाफ")}
-              </button>
-
-              ${own ? `
+          ${
+            canEdit
+              ? `
                 <button
                   type="button"
                   data-interaction="edit-comment"
-                  data-comment-id="${escapeHTML(comment.id)}"
+                  data-comment-id="${escapeHTML(commentId)}"
                   data-post-id="${escapeHTML(postId)}"
                 >
                   ✎ ${text("Edit", "सम्पादन")}
                 </button>
+              `
+              : ""
+          }
 
+          ${
+            canHide
+              ? `
+                <button
+                  type="button"
+                  data-interaction="hide-comment"
+                  data-comment-id="${escapeHTML(commentId)}"
+                  data-post-id="${escapeHTML(postId)}"
+                >
+                  ${text("Hide", "लुकाउनुहोस्")}
+                </button>
+              `
+              : ""
+          }
+
+          ${
+            canDelete
+              ? `
                 <button
                   type="button"
                   class="saino-feed-comment-delete"
                   data-interaction="delete-comment"
-                  data-comment-id="${escapeHTML(comment.id)}"
+                  data-comment-id="${escapeHTML(commentId)}"
                   data-post-id="${escapeHTML(postId)}"
                 >
                   × ${text("Delete", "मेटाउनुहोस्")}
                 </button>
-              ` : ""}
+              `
+              : ""
+          }
 
-            </div>
+        </div>
+      `;
+
+      return `
+        <article
+          class="saino-feed-comment ${hidden ? "is-hidden" : ""}"
+          data-comment-id="${escapeHTML(commentId)}"
+          data-comment-hidden="${String(hidden)}"
+        >
+          <div class="saino-feed-comment-body">
+            ${
+              hidden
+                ? hiddenContent
+                : visibleContent
+            }
           </div>
         </article>
       `;
@@ -284,7 +411,8 @@
   function confirmDeleteComment() {
     return new Promise(resolve => {
       const dialog = document.createElement("dialog");
-      dialog.className = "saino-feed-dialog saino-comment-confirm";
+      dialog.className =
+        "saino-feed-dialog saino-comment-confirm";
 
       dialog.setAttribute(
         "aria-labelledby",
@@ -348,11 +476,18 @@
         resolve(value);
       };
 
-      dialog.querySelectorAll("[data-confirm-cancel]").forEach(button => {
-        button.addEventListener("click", () => finish(false));
+      dialog.querySelectorAll(
+        "[data-confirm-cancel]"
+      ).forEach(button => {
+        button.addEventListener(
+          "click",
+          () => finish(false)
+        );
       });
 
-      dialog.querySelector("[data-confirm-delete]").addEventListener(
+      dialog.querySelector(
+        "[data-confirm-delete]"
+      ).addEventListener(
         "click",
         () => finish(true)
       );
@@ -380,29 +515,43 @@
 
   async function loadComments(article, postId, force = false) {
     if (!force && commentsCache.has(postId)) {
-      renderComments(article, postId, commentsCache.get(postId));
+      renderComments(
+        article,
+        postId,
+        commentsCache.get(postId)
+      );
       return;
     }
 
     const api = service();
+
     if (!api?.getComments) return;
 
-    const result = await api.getComments(postId, { limit: 20 });
+    const result = await api.getComments(
+      postId,
+      { limit: 20 }
+    );
 
     if (!result?.ok) {
       throw new Error(
         result?.message ||
-        text("Could not load comments.", "टिप्पणी लोड गर्न सकिएन।")
+        text(
+          "Could not load comments.",
+          "टिप्पणी लोड गर्न सकिएन।"
+        )
       );
     }
 
-    commentsCache.set(postId, result.data || []);
-    renderComments(article, postId, result.data || []);
+    const comments = result.data || [];
+
+    commentsCache.set(postId, comments);
+
+    renderComments(article, postId, comments);
 
     await loadCommentReactions(
       article,
       postId,
-      result.data || []
+      comments
     );
   }
 
@@ -410,7 +559,11 @@
    * LOAD COMMENT REACTIONS
    */
 
-  async function loadCommentReactions(article, postId, comments) {
+  async function loadCommentReactions(
+    article,
+    postId,
+    comments
+  ) {
     const api = service();
 
     if (!api?.getCommentReactionStates) return;
@@ -431,12 +584,18 @@
       return;
     }
 
-    Object.entries(result.data || {}).forEach(([id, state]) => {
-      commentReactionStates.set(id, state);
-    });
+    Object.entries(result.data || {}).forEach(
+      ([id, state]) => {
+        commentReactionStates.set(id, state);
+      }
+    );
 
     if (article?.isConnected) {
-      renderComments(article, postId, comments || []);
+      renderComments(
+        article,
+        postId,
+        comments || []
+      );
     }
   }
 
@@ -445,7 +604,9 @@
    */
 
   function decorate(article, post) {
-    if (article.dataset.interactionsReady === "true") {
+    if (
+      article.dataset.interactionsReady === "true"
+    ) {
       updateCard(article, post);
       return;
     }
@@ -495,7 +656,10 @@
 
     picker.setAttribute(
       "aria-label",
-      text("Choose a reaction", "प्रतिक्रिया छान्नुहोस्")
+      text(
+        "Choose a reaction",
+        "प्रतिक्रिया छान्नुहोस्"
+      )
     );
 
     picker.innerHTML = REACTION_EMOJIS.map(emoji => `
@@ -533,14 +697,20 @@
           hidden
         >
           <span>
-            ${text("Replying to comment", "टिप्पणीको जवाफ दिँदै")}
+            ${text(
+              "Replying to comment",
+              "टिप्पणीको जवाफ दिँदै"
+            )}
           </span>
 
           <button
             type="button"
             data-interaction="cancel-reply"
             data-post-id="${escapeHTML(post.id)}"
-            aria-label="${text("Cancel reply", "जवाफ रद्द गर्नुहोस्")}"
+            aria-label="${text(
+              "Cancel reply",
+              "जवाफ रद्द गर्नुहोस्"
+            )}"
           >×</button>
         </div>
 
@@ -562,6 +732,7 @@
     `;
 
     article.append(actions, picker, panel);
+
     article.dataset.interactionsReady = "true";
 
     updateCard(article, post);
@@ -574,17 +745,25 @@
   async function hydrate() {
     scheduled = false;
 
-    const list = document.querySelector(".saino-feed-list");
+    currentUserId = getCurrentUserId();
+
+    const list = document.querySelector(
+      ".saino-feed-list"
+    );
+
     if (!list || !service()?.getPostStates) return;
 
     const posts = getPostsMap();
 
     const articles = [
-      ...list.querySelectorAll(".saino-feed-post[data-post-id]")
+      ...list.querySelectorAll(
+        ".saino-feed-post[data-post-id]"
+      )
     ];
 
     const missing = articles.filter(
-      article => article.dataset.interactionsReady !== "true"
+      article =>
+        article.dataset.interactionsReady !== "true"
     );
 
     if (!missing.length) {
@@ -596,7 +775,10 @@
       return;
     }
 
-    const ids = missing.map(article => article.dataset.postId);
+    const ids = missing.map(
+      article => article.dataset.postId
+    );
+
     const result = await service().getPostStates(ids);
 
     if (!result?.ok) {
@@ -651,7 +833,10 @@
     } catch (error) {
       toast(
         error?.message ||
-        text("Action failed.", "काम पूरा हुन सकेन।"),
+        text(
+          "Action failed.",
+          "काम पूरा हुन सकेन।"
+        ),
         "error"
       );
 
@@ -681,7 +866,10 @@
     const article = button.closest(".saino-feed-post");
     if (!article) return;
 
-    const picker = article.querySelector("[data-reaction-picker]");
+    const picker = article.querySelector(
+      "[data-reaction-picker]"
+    );
+
     if (!picker) return;
 
     closeAllReactionPickers(picker);
@@ -701,7 +889,10 @@
 
     if (!button || button.disabled) return;
 
-    if (event.pointerType === "mouse" && event.button !== 0) {
+    if (
+      event.pointerType === "mouse" &&
+      event.button !== 0
+    ) {
       return;
     }
 
@@ -709,7 +900,10 @@
     longPressButton = button;
 
     longPressTimer = global.setTimeout(() => {
-      if (longPressButton === button && button.isConnected) {
+      if (
+        longPressButton === button &&
+        button.isConnected
+      ) {
         openLongPressPicker(button);
       }
 
@@ -722,13 +916,20 @@
   document.addEventListener("pointercancel", cancelLongPress);
 
   document.addEventListener("pointermove", event => {
-    if (longPressButton && event.pointerType === "touch") {
+    if (
+      longPressButton &&
+      event.pointerType === "touch"
+    ) {
       cancelLongPress();
     }
   });
 
   document.addEventListener("contextmenu", event => {
-    if (event.target.closest('[data-interaction="like"]')) {
+    if (
+      event.target.closest(
+        '[data-interaction="like"]'
+      )
+    ) {
       event.preventDefault();
     }
   });
@@ -738,7 +939,9 @@
    */
 
   document.addEventListener("click", event => {
-    const button = event.target.closest("[data-interaction]");
+    const button = event.target.closest(
+      "[data-interaction]"
+    );
 
     if (!button) {
       closeAllReactionPickers();
@@ -751,6 +954,10 @@
 
     if (!article || !postId) return;
 
+    /*
+     * POST REACTION OPTION
+     */
+
     if (type === "reaction-option") {
       event.preventDefault();
       event.stopPropagation();
@@ -761,86 +968,118 @@
 
       closeReactionPicker(article);
 
-      runAction(`reaction:${postId}`, button, async () => {
-        const result = await service().toggleReaction(postId, emoji);
+      runAction(
+        `reaction:${postId}`,
+        button,
+        async () => {
+          const result = await service().toggleReaction(
+            postId,
+            emoji
+          );
 
-        if (!result?.ok) {
-          throw new Error(result.message);
+          if (!result?.ok) {
+            throw new Error(result.message);
+          }
+
+          states.set(postId, result.data);
+
+          const post = getPostsMap().get(postId);
+          if (post) updateCard(article, post);
         }
-
-        states.set(postId, result.data);
-
-        const post = getPostsMap().get(postId);
-        if (post) updateCard(article, post);
-      });
+      );
 
       return;
     }
 
+    /*
+     * POST LIKE
+     */
+
     if (type === "like") {
       event.preventDefault();
 
-      if (button.dataset.longPressHandled === "true") {
+      if (
+        button.dataset.longPressHandled === "true"
+      ) {
         delete button.dataset.longPressHandled;
         return;
       }
 
       closeAllReactionPickers();
 
-      runAction(`reaction:${postId}`, button, async () => {
-        const result = await service().toggleLike(postId);
+      runAction(
+        `reaction:${postId}`,
+        button,
+        async () => {
+          const result = await service().toggleLike(postId);
 
-        if (!result?.ok) {
-          throw new Error(result.message);
+          if (!result?.ok) {
+            throw new Error(result.message);
+          }
+
+          states.set(postId, result.data);
+
+          const post = getPostsMap().get(postId);
+          if (post) updateCard(article, post);
         }
-
-        states.set(postId, result.data);
-
-        const post = getPostsMap().get(postId);
-        if (post) updateCard(article, post);
-      });
+      );
 
       return;
     }
+
+    /*
+     * SAVE POST
+     */
 
     if (type === "save") {
       event.preventDefault();
 
-      runAction(`save:${postId}`, button, async () => {
-        const result = await service().toggleSave(postId);
+      runAction(
+        `save:${postId}`,
+        button,
+        async () => {
+          const result = await service().toggleSave(postId);
 
-        if (!result?.ok) {
-          throw new Error(result.message);
+          if (!result?.ok) {
+            throw new Error(result.message);
+          }
+
+          const previous = states.get(postId) || {
+            likes: 0,
+            liked: false,
+            myReaction: null,
+            reactionCounts: {},
+            saved: false
+          };
+
+          states.set(postId, {
+            ...previous,
+            saved: Boolean(result.data.saved)
+          });
+
+          const post = getPostsMap().get(postId);
+          if (post) updateCard(article, post);
+
+          toast(
+            result.data.saved
+              ? text(
+                  "Post saved.",
+                  "पोस्ट सुरक्षित भयो।"
+                )
+              : text(
+                  "Post removed from saved.",
+                  "सुरक्षित सूचीबाट हटाइयो।"
+                )
+          );
         }
-
-        const previous = states.get(postId) || {
-          likes: 0,
-          liked: false,
-          myReaction: null,
-          reactionCounts: {},
-          saved: false
-        };
-
-        states.set(postId, {
-          ...previous,
-          saved: Boolean(result.data.saved)
-        });
-
-        const post = getPostsMap().get(postId);
-        if (post) updateCard(article, post);
-
-        toast(
-          result.data.saved
-            ? text("Post saved.", "पोस्ट सुरक्षित भयो।")
-            : text(
-                "Post removed from saved.",
-                "सुरक्षित सूचीबाट हटाइयो।"
-              )
-        );
-      });
+      );
 
       return;
     }
+
+    /*
+     * OPEN / CLOSE COMMENTS
+     */
 
     if (type === "comments") {
       event.preventDefault();
@@ -884,7 +1123,10 @@
       if (form) {
         form.dataset.parentId = "";
 
-        const notice = form.querySelector("[data-replying-to]");
+        const notice = form.querySelector(
+          "[data-replying-to]"
+        );
+
         if (notice) notice.hidden = true;
 
         const field = form.elements.comment;
@@ -907,27 +1149,37 @@
     if (type === "reply-comment") {
       event.preventDefault();
 
-      const commentId = String(button.dataset.commentId || "");
+      const commentId = String(
+        button.dataset.commentId || ""
+      );
 
-      const comment = (commentsCache.get(postId) || [])
-        .find(item => String(item.id) === commentId);
+      const comment = (
+        commentsCache.get(postId) || []
+      ).find(
+        item => String(item.id) === commentId
+      );
 
       const form = article.querySelector(
         "[data-interaction-comment-form]"
       );
 
-      if (!form || !comment) return;
+      if (!form || !comment || comment.isHidden) return;
 
       form.dataset.parentId = commentId;
 
-      const notice = form.querySelector("[data-replying-to]");
+      const notice = form.querySelector(
+        "[data-replying-to]"
+      );
 
       if (notice) {
         notice.hidden = false;
 
         notice.querySelector("span").textContent =
           text("Replying to ", "जवाफ दिँदै: ") +
-          (comment.author || text("Saino member", "Saino सदस्य"));
+          (
+            comment.author ||
+            text("Saino member", "Saino सदस्य")
+          );
       }
 
       const field = form.elements.comment;
@@ -951,22 +1203,28 @@
     if (type === "comment-like") {
       event.preventDefault();
 
-      const commentId = String(button.dataset.commentId || "");
+      const commentId = String(
+        button.dataset.commentId || ""
+      );
 
       runAction(
-        "comment-reaction:" + commentId,
+        `comment-reaction:${commentId}`,
         button,
         async () => {
-          const result = await service().toggleCommentReaction(
-            commentId,
-            ROSE_EMOJI
-          );
+          const result =
+            await service().toggleCommentReaction(
+              commentId,
+              ROSE_EMOJI
+            );
 
           if (!result?.ok) {
             throw new Error(result.message);
           }
 
-          commentReactionStates.set(commentId, result.data);
+          commentReactionStates.set(
+            commentId,
+            result.data
+          );
 
           renderComments(
             article,
@@ -980,18 +1238,27 @@
     }
 
     /*
-     * EDIT OWN COMMENT
+     * EDIT OWN COMMENT ONLY
      */
 
     if (type === "edit-comment") {
       event.preventDefault();
 
-      const commentId = String(button.dataset.commentId || "");
+      const commentId = String(
+        button.dataset.commentId || ""
+      );
 
-      const comment = (commentsCache.get(postId) || [])
-        .find(item => String(item.id) === commentId);
+      const comment = (
+        commentsCache.get(postId) || []
+      ).find(
+        item => String(item.id) === commentId
+      );
 
-      if (!comment || String(comment.userId) !== currentUserId) {
+      if (
+        !comment ||
+        !canEditComment(comment) ||
+        comment.isHidden
+      ) {
         return;
       }
 
@@ -1006,7 +1273,7 @@
       if (updated === null) return;
 
       runAction(
-        "edit-comment:" + commentId,
+        `edit-comment:${commentId}`,
         button,
         async () => {
           const result = await service().updateComment(
@@ -1018,22 +1285,33 @@
             throw new Error(result.message);
           }
 
-          const comments = commentsCache.get(postId) || [];
+          const comments =
+            commentsCache.get(postId) || [];
 
           const index = comments.findIndex(
             item => String(item.id) === commentId
           );
 
           if (index >= 0) {
-            comments[index] = result.data;
+            comments[index] = {
+              ...comments[index],
+              ...result.data
+            };
           }
 
           commentsCache.set(postId, comments);
 
-          renderComments(article, postId, comments);
+          renderComments(
+            article,
+            postId,
+            comments
+          );
 
           toast(
-            text("Comment updated.", "टिप्पणी सच्याइयो।")
+            text(
+              "Comment updated.",
+              "टिप्पणी सच्याइयो।"
+            )
           );
         }
       );
@@ -1042,13 +1320,186 @@
     }
 
     /*
-     * DELETE OWN COMMENT
+     * HIDE COMMENT
+     *
+     * Available only to comment author or post owner.
+     * Supabase RLS independently verifies permission.
+     */
+
+    if (type === "hide-comment") {
+      event.preventDefault();
+
+      const commentId = String(
+        button.dataset.commentId || ""
+      );
+
+      const comment = (
+        commentsCache.get(postId) || []
+      ).find(
+        item => String(item.id) === commentId
+      );
+
+      if (
+        !comment ||
+        !canManageComment(comment) ||
+        comment.isHidden
+      ) {
+        return;
+      }
+
+      runAction(
+        `hide-comment:${commentId}`,
+        button,
+        async () => {
+          const result =
+            await service().toggleCommentHidden(
+              commentId,
+              true
+            );
+
+          if (!result?.ok) {
+            throw new Error(result.message);
+          }
+
+          const comments =
+            commentsCache.get(postId) || [];
+
+          const index = comments.findIndex(
+            item => String(item.id) === commentId
+          );
+
+          if (index >= 0) {
+            comments[index] = {
+              ...comments[index],
+              isHidden: true,
+              hiddenBy: result.data?.hiddenBy || getCurrentUserId(),
+              hiddenAt: result.data?.hiddenAt || new Date().toISOString()
+            };
+          }
+
+          commentsCache.set(postId, comments);
+
+          renderComments(
+            article,
+            postId,
+            comments
+          );
+
+          toast(
+            text(
+              "Comment hidden.",
+              "टिप्पणी लुकाइयो।"
+            )
+          );
+        }
+      );
+
+      return;
+    }
+
+    /*
+     * UNHIDE COMMENT
+     *
+     * Available only to comment author or post owner.
+     */
+
+    if (type === "unhide-comment") {
+      event.preventDefault();
+
+      const commentId = String(
+        button.dataset.commentId || ""
+      );
+
+      const comment = (
+        commentsCache.get(postId) || []
+      ).find(
+        item => String(item.id) === commentId
+      );
+
+      if (
+        !comment ||
+        !canManageComment(comment) ||
+        !comment.isHidden
+      ) {
+        return;
+      }
+
+      runAction(
+        `unhide-comment:${commentId}`,
+        button,
+        async () => {
+          const result =
+            await service().toggleCommentHidden(
+              commentId,
+              false
+            );
+
+          if (!result?.ok) {
+            throw new Error(result.message);
+          }
+
+          const comments =
+            commentsCache.get(postId) || [];
+
+          const index = comments.findIndex(
+            item => String(item.id) === commentId
+          );
+
+          if (index >= 0) {
+            comments[index] = {
+              ...comments[index],
+              isHidden: false,
+              hiddenBy: null,
+              hiddenAt: null
+            };
+          }
+
+          commentsCache.set(postId, comments);
+
+          renderComments(
+            article,
+            postId,
+            comments
+          );
+
+          toast(
+            text(
+              "Comment is visible again.",
+              "टिप्पणी फेरि देखिने भयो।"
+            )
+          );
+        }
+      );
+
+      return;
+    }
+
+    /*
+     * DELETE COMMENT
+     *
+     * Comment author OR post owner.
+     * Actual authorization is enforced by Supabase RLS.
      */
 
     if (type === "delete-comment") {
       event.preventDefault();
 
-      const commentId = button.dataset.commentId;
+      const commentId = String(
+        button.dataset.commentId || ""
+      );
+
+      const comment = (
+        commentsCache.get(postId) || []
+      ).find(
+        item => String(item.id) === commentId
+      );
+
+      if (
+        !comment ||
+        !canDeleteComment(comment)
+      ) {
+        return;
+      }
 
       runAction(
         `delete-comment:${commentId}`,
@@ -1058,15 +1509,22 @@
 
           if (!confirmed) return;
 
-          const result = await service().deleteComment(commentId);
+          const result = await service().deleteComment(
+            commentId
+          );
 
           if (!result?.ok) {
             throw new Error(result.message);
           }
 
           commentsCache.delete(postId);
+          commentReactionStates.delete(commentId);
 
-          await loadComments(article, postId, true);
+          await loadComments(
+            article,
+            postId,
+            true
+          );
 
           const post = getPostsMap().get(postId);
 
@@ -1080,10 +1538,15 @@
           }
 
           toast(
-            text("Comment deleted.", "टिप्पणी मेटियो।")
+            text(
+              "Comment deleted.",
+              "टिप्पणी मेटियो।"
+            )
           );
         }
       );
+
+      return;
     }
   });
 
@@ -1100,71 +1563,98 @@
 
     event.preventDefault();
 
-    const postId = String(form.dataset.postId || "");
-    const article = form.closest(".saino-feed-post");
+    const postId = String(
+      form.dataset.postId || ""
+    );
+
+    const article = form.closest(
+      ".saino-feed-post"
+    );
+
     const field = form.elements.comment;
-    const content = String(field?.value || "").trim();
+    const content = String(
+      field?.value || ""
+    ).trim();
 
     if (!content || !article) return;
 
-    const submit = form.querySelector('button[type="submit"]');
+    const submit = form.querySelector(
+      'button[type="submit"]'
+    );
 
-    runAction(`comment:${postId}`, submit, async () => {
-      const parentId = String(form.dataset.parentId || "");
+    runAction(
+      `comment:${postId}`,
+      submit,
+      async () => {
+        const parentId = String(
+          form.dataset.parentId || ""
+        );
 
-      const result = await service().addComment(
-        postId,
-        content,
-        parentId || null
-      );
+        const result = await service().addComment(
+          postId,
+          content,
+          parentId || null
+        );
 
-      if (!result?.ok) {
-        throw new Error(result.message);
+        if (!result?.ok) {
+          throw new Error(result.message);
+        }
+
+        const list =
+          commentsCache.get(postId) || [];
+
+        list.push(result.data);
+
+        commentsCache.set(
+          postId,
+          list.slice(-20)
+        );
+
+        renderComments(
+          article,
+          postId,
+          commentsCache.get(postId)
+        );
+
+        await loadCommentReactions(
+          article,
+          postId,
+          commentsCache.get(postId) || []
+        );
+
+        field.value = "";
+        form.dataset.parentId = "";
+
+        const replyNotice = form.querySelector(
+          "[data-replying-to]"
+        );
+
+        if (replyNotice) {
+          replyNotice.hidden = true;
+        }
+
+        field.placeholder = text(
+          "Write a comment…",
+          "टिप्पणी लेख्नुहोस्…"
+        );
+
+        const post = getPostsMap().get(postId);
+
+        if (post) {
+          post.commentCount =
+            Number(post.commentCount || 0) + 1;
+
+          updateCard(article, post);
+        }
+
+        toast(
+          text(
+            "Comment added.",
+            "टिप्पणी थपियो।"
+          )
+        );
       }
-
-      const list = commentsCache.get(postId) || [];
-
-      list.push(result.data);
-
-      commentsCache.set(postId, list.slice(-20));
-
-      renderComments(
-        article,
-        postId,
-        commentsCache.get(postId)
-      );
-
-      await loadCommentReactions(
-        article,
-        postId,
-        commentsCache.get(postId) || []
-      );
-
-      field.value = "";
-      form.dataset.parentId = "";
-
-      const replyNotice = form.querySelector("[data-replying-to]");
-
-      if (replyNotice) {
-        replyNotice.hidden = true;
-      }
-
-      field.placeholder = text(
-        "Write a comment…",
-        "टिप्पणी लेख्नुहोस्…"
-      );
-
-      const post = getPostsMap().get(postId);
-
-      if (post) {
-        post.commentCount = Number(post.commentCount || 0) + 1;
-        updateCard(article, post);
-      }
-
-      toast(
-        text("Comment added.", "टिप्पणी थपियो।")
-      );
-    });
+    );
   });
 
   /*
@@ -1174,7 +1664,9 @@
   global.addEventListener(
     "ksk:post-interactions-change",
     event => {
-      const changedId = String(event.detail?.postId || "");
+      const changedId = String(
+        event.detail?.postId || ""
+      );
 
       const visibleIds = changedId
         ? [changedId]
@@ -1182,7 +1674,9 @@
             ...document.querySelectorAll(
               ".saino-feed-post[data-post-id]"
             )
-          ].map(article => article.dataset.postId);
+          ].map(
+            article => article.dataset.postId
+          );
 
       if (!visibleIds.length) return;
 
@@ -1191,19 +1685,21 @@
 
         const posts = getPostsMap();
 
-        Object.entries(result.data || {}).forEach(([id, state]) => {
-          states.set(id, state);
+        Object.entries(result.data || {}).forEach(
+          ([id, state]) => {
+            states.set(id, state);
 
-          const article = document.querySelector(
-            `.saino-feed-post[data-post-id="${CSS.escape(id)}"]`
-          );
+            const article = document.querySelector(
+              `.saino-feed-post[data-post-id="${CSS.escape(id)}"]`
+            );
 
-          const post = posts.get(id);
+            const post = posts.get(id);
 
-          if (article && post) {
-            updateCard(article, post);
+            if (article && post) {
+              updateCard(article, post);
+            }
           }
-        });
+        );
       });
     }
   );
@@ -1215,11 +1711,22 @@
   global.addEventListener(
     "ksk:posts-cloud-change",
     event => {
-      if (event.detail?.action !== "comment-realtime") return;
+      if (
+        event.detail?.action !== "comment-realtime"
+      ) {
+        return;
+      }
 
-      const postId = String(event.detail?.postId || "");
+      const postId = String(
+        event.detail?.postId || ""
+      );
 
-      if (!postId || !openComments.has(postId)) return;
+      if (
+        !postId ||
+        !openComments.has(postId)
+      ) {
+        return;
+      }
 
       const article = document.querySelector(
         `.saino-feed-post[data-post-id="${CSS.escape(postId)}"]`
@@ -1241,7 +1748,9 @@
   global.addEventListener(
     "ksk:comment-interactions-change",
     event => {
-      const commentId = String(event.detail?.commentId || "");
+      const commentId = String(
+        event.detail?.commentId || ""
+      );
 
       if (!commentId) return;
 
@@ -1253,10 +1762,20 @@
 
       if (!node) return;
 
-      const article = node.closest(".saino-feed-post");
-      const postId = String(article?.dataset.postId || "");
+      const article = node.closest(
+        ".saino-feed-post"
+      );
 
-      if (!article || !openComments.has(postId)) return;
+      const postId = String(
+        article?.dataset.postId || ""
+      );
+
+      if (
+        !article ||
+        !openComments.has(postId)
+      ) {
+        return;
+      }
 
       loadComments(article, postId, true)
         .catch(error => console.warn(error));
@@ -1267,20 +1786,42 @@
    * APP EVENTS
    */
 
-  global.addEventListener("saino:app-ready", event => {
-    currentUserId = String(
-      event.detail?.user?.id ||
-      global.KSKSupabaseAuth?.getUser?.()?.id ||
-      ""
-    );
+  global.addEventListener(
+    "saino:app-ready",
+    event => {
+      currentUserId = String(
+        event.detail?.user?.id ||
+        global.KSKSupabaseAuth?.getUser?.()?.id ||
+        ""
+      );
 
-    scheduleHydrate();
-  });
+      scheduleHydrate();
+    }
+  );
 
-  global.addEventListener("saino:language-change", () => {
-    commentsCache.clear();
-    scheduleHydrate();
-  });
+  global.addEventListener(
+    "ksk:auth-change",
+    event => {
+      currentUserId = String(
+        event.detail?.user?.id ||
+        global.KSKSupabaseAuth?.getUser?.()?.id ||
+        ""
+      );
+
+      commentsCache.clear();
+      commentReactionStates.clear();
+
+      scheduleHydrate();
+    }
+  );
+
+  global.addEventListener(
+    "saino:language-change",
+    () => {
+      commentsCache.clear();
+      scheduleHydrate();
+    }
+  );
 
   /*
    * WATCH FEED
@@ -1292,7 +1833,9 @@
     observer = new MutationObserver(records => {
       const relevant = records.some(record =>
         [...record.addedNodes].some(node => {
-          if (!(node instanceof Element)) return false;
+          if (!(node instanceof Element)) {
+            return false;
+          }
 
           return node.matches(
             ".saino-feed-list, .saino-feed-post"
