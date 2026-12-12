@@ -4,6 +4,7 @@
 /* =========================================================
    SAINO — SETTINGS STORE
    Defaults | State | Load/Save | Preferences | Theme
+   Shared Design System — No duplicate color palette
 ========================================================= */
 
 (function (global) {
@@ -132,7 +133,10 @@
     }
   }
 
-  
+  /* =========================================================
+     THEME — DESIGN SYSTEM IS THE SINGLE SOURCE OF COLORS
+  ========================================================= */
+
   function applyTheme(value, persist = true) {
     const theme = validTheme(value);
     const html = document.documentElement;
@@ -147,12 +151,9 @@
         .getPropertyValue("--saino-bg")
         .trim();
 
-      const fallback = theme === "dark" ? "#111923" : "#F6F7FA";
-
-      meta.setAttribute(
-        "content",
-        /^#[0-9a-f]{3,8}$/i.test(surface) ? surface : fallback
-      );
+      if (surface) {
+        meta.setAttribute("content", surface);
+      }
     }
 
     if (persist) {
@@ -171,7 +172,6 @@
 
     return theme;
   }
-
 
   if (!global.KSKTheme) {
     global.KSKTheme = Object.freeze({
