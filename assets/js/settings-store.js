@@ -132,6 +132,7 @@
     }
   }
 
+  
   function applyTheme(value, persist = true) {
     const theme = validTheme(value);
     const html = document.documentElement;
@@ -142,9 +143,15 @@
     const meta = document.querySelector('meta[name="theme-color"]');
 
     if (meta) {
+      const surface = global.getComputedStyle(html)
+        .getPropertyValue("--saino-bg")
+        .trim();
+
+      const fallback = theme === "dark" ? "#111923" : "#F6F7FA";
+
       meta.setAttribute(
         "content",
-        theme === "dark" ? "#111b21" : "#f4f6f3"
+        /^#[0-9a-f]{3,8}$/i.test(surface) ? surface : fallback
       );
     }
 
@@ -164,6 +171,7 @@
 
     return theme;
   }
+
 
   if (!global.KSKTheme) {
     global.KSKTheme = Object.freeze({
