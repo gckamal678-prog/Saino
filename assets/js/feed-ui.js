@@ -1,3 +1,4 @@
+
 /* =========================================================
    SAINO FEED UI
    Feed Coordinator | Loading | Navigation | Events
@@ -274,11 +275,11 @@
           margin:auto;
           padding:0;
           overflow:auto;
-          border:1px solid var(--saino-border,#dce5df);
-          border-radius:18px;
-          background:var(--saino-surface,#fff);
-          color:var(--saino-text,#24332e);
-          box-shadow:var(--saino-shadow,0 18px 55px #0003);
+          border:1px solid var(--saino-border);
+          border-radius:var(--saino-radius-lg);
+          background:var(--saino-surface);
+          color:var(--saino-text);
+          box-shadow:var(--saino-shadow-lg);
           font-family:inherit;
         }
 
@@ -300,7 +301,7 @@
           display:flex;
           align-items:center;
           justify-content:space-between;
-          gap:12px;
+          gap:var(--saino-space-3);
           padding:15px 17px;
           border-bottom:1px solid var(--saino-border);
           background:var(--saino-surface);
@@ -321,7 +322,7 @@
           place-items:center;
           padding:0;
           border:0;
-          border-radius:50%;
+          border-radius:var(--saino-radius-full);
           background:var(--saino-surface-muted);
           color:var(--saino-text);
           font-size:24px;
@@ -342,7 +343,7 @@
         .saino-dialog-content label {
           display:flex;
           flex-direction:column;
-          gap:8px;
+          gap:var(--saino-space-2);
           margin-bottom:15px;
           color:var(--saino-text);
           font-size:13px;
@@ -358,7 +359,7 @@
           min-height:42px;
           padding:10px 12px;
           border:1px solid var(--saino-border);
-          border-radius:10px;
+          border-radius:var(--saino-radius-sm);
           outline:none;
           background:var(--saino-surface-muted);
           color:var(--saino-text);
@@ -381,7 +382,7 @@
           display:flex;
           justify-content:flex-end;
           flex-wrap:wrap;
-          gap:9px;
+          gap:var(--saino-space-2);
           padding:13px 17px;
           border-top:1px solid var(--saino-border);
           background:var(--saino-surface);
@@ -390,10 +391,10 @@
         .saino-dialog-actions button {
           min-height:42px;
           padding:9px 16px;
-          border:0;
-          border-radius:10px;
+          border:1px solid var(--saino-primary);
+          border-radius:var(--saino-radius-sm);
           background:var(--saino-primary);
-          color:#fff;
+          color:var(--saino-text-inverse);
           font:inherit;
           font-size:13px;
           font-weight:700;
@@ -407,8 +408,9 @@
         }
 
         .saino-dialog-actions button.danger {
-          background:var(--saino-danger,#d94343);
-          color:#fff;
+          border-color:var(--saino-danger);
+          background:var(--saino-danger);
+          color:var(--saino-text-inverse);
         }
 
         .saino-dialog-actions button:disabled {
@@ -423,7 +425,7 @@
           align-items:center;
           justify-content:center;
           overflow:hidden;
-          border-radius:12px;
+          border-radius:var(--saino-radius-md);
           background:#171b19;
         }
 
@@ -456,7 +458,7 @@
         .saino-crop-controls {
           display:grid;
           grid-template-columns:1fr;
-          gap:12px;
+          gap:var(--saino-space-3);
           margin-top:16px;
         }
 
@@ -475,7 +477,7 @@
           .saino-feed-dialog {
             width:calc(100% - 16px);
             max-height:92dvh;
-            border-radius:15px;
+            border-radius:var(--saino-radius-md);
           }
 
           .saino-dialog-content {
