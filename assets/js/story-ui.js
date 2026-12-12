@@ -1,3 +1,4 @@
+
 /* =========================================================
    SAINO — STORY PAGE COORDINATOR
    Story List • Page • Data Loading • Shared Events
@@ -179,6 +180,88 @@
     return groups
       .map(normalizeGroup)
       .filter(group => group.stories.length);
+  }
+
+  /* -------------------------------------------------------
+     OFFLINE STORY CACHE
+     Store only privacy-approved metadata returned by the
+     existing Supabase/RLS service. Never persist signed URLs
+     or private Storage paths.
+  ------------------------------------------------------- */
+
+  function prepareOfflineGroups(items) {
+    const now = Date.now();
+
+    return (Array.isArray(items) ? items : [])
+      .map(group => {
+        const sourceUser = group.user || {};
+
+        const stories = (Array.isArray(group.stories) ? group.stories : [])
+          .filter(story => {
+            const expiry = new Date(story.expiresAt || "").getTime();
+            return story?.id && Number.isFinite(expiry) && expiry > now;
+          })
+          .map(story => ({
+            id: String(story.id),
+            userId: String(story.userId || sourceUser.id || ""),
+            mediaType: String(story.mediaType || ""),
+            caption: String(story.caption || ""),
+            createdAt: story.createdAt || "",
+            expiresAt: story.expiresAt || "",
+            viewCount: Math.max(0, Number(story.viewCount) || 0),
+            viewed: Boolean(story.viewed),
+            mediaUrl: "",
+            mediaPath: ""
+          }));
+
+        if (!sourceUser.id || !stories.length) return null;
+
+        return {
+          user: {
+            id: String(sourceUser.id),
+            name: String(sourceUser.name || tr("प्रयोगकर्ता", "User")).slice(0, 120),
+            avatar: ""
+          },
+          stories
+        };
+      })
+      .filter(Boolean);
+  }
+
+  async function restoreOfflineStories() {
+    const store = global.SainoOfflineStore;
+    const id = userId();
+
+    if (!store?.isAvailable?.() || !id) return false;
+
+    try {
+      const cached = await store.get("stories", "active");
+      const saved = Array.isArray(cached) ? cached : cached?.groups;
+
+      if (!Array.isArray(saved)) return false;
+
+      groups = prepareOfflineGroups(saved)
+        .map(normalizeGroup)
+        .filter(group => group.user.id && group.stories.length);
+
+      return groups.length > 0;
+    } catch (error) {
+      console.warn("[Saino Story] Offline cache restore failed:", error);
+      return false;
+    }
+  }
+
+  async function saveOfflineStories(items) {
+    const store = global.SainoOfflineStore;
+
+    if (!store?.isAvailable?.() || !userId()) return;
+
+    try {
+      const safeGroups = prepareOfflineGroups(items);
+      await store.put("stories", "active", safeGroups);
+    } catch (error) {
+      console.warn("[Saino Story] Offline cache save failed:", error);
+    }
   }
 
   function currentPage() {
@@ -531,13 +614,37 @@
     }
 
     loading = true;
-    renderLoading();
 
     try {
       await auth()?.initialize?.();
 
       if (!auth()?.isAuthenticated?.()) {
+        groups = [];
         if (token === requestToken) renderError(T.login());
+        return;
+      }
+
+      // Show previously saved, unexpired stories immediately.
+      const restored = await restoreOfflineStories();
+
+      if (token !== requestToken || !currentPage()) return;
+
+      if (restored) {
+        render();
+      } else {
+        renderLoading();
+      }
+
+      // Do not attempt a remote refresh when the device is offline.
+      if (global.navigator?.onLine === false) {
+        if (!restored) {
+          renderError(
+            tr(
+              "अफलाइन हुँदा देखाउन सुरक्षित गरिएको स्टोरी छैन।",
+              "No saved stories are available offline."
+            )
+          );
+        }
         return;
       }
 
@@ -547,12 +654,19 @@
       if (token !== requestToken || !currentPage()) return;
 
       groups = getGroups(data);
-      render();
+      await saveOfflineStories(groups);
+
+      if (token === requestToken && currentPage()) render();
     } catch (error) {
       console.error("Saino Story load:", error);
 
       if (token === requestToken && currentPage()) {
-        renderError(error.message || T.failed());
+        // Keep the cached stories visible if refresh fails.
+        if (groups.length) {
+          render();
+        } else {
+          renderError(error.message || T.failed());
+        }
       }
     } finally {
       if (token === requestToken) {
@@ -749,6 +863,16 @@
       loadStories();
     });
 
+    global.addEventListener("ksk:auth-change", () => {
+      requestToken++;
+      groups = [];
+      loading = false;
+
+      if (currentPage()) {
+        loadStories();
+      }
+    });
+
     global.addEventListener("saino:language-change", () => {
       if (!currentPage()) return;
 
@@ -812,3 +936,4 @@
   });
 
 })(window);
+a
