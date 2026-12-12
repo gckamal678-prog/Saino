@@ -1,3 +1,4 @@
+
 /* Saino Post Interactions — reactions, comments and saved posts. */
 (function (global) {
   "use strict";
@@ -6,13 +7,32 @@
 
   const REACTIONS = "post_reactions";
   const COMMENTS = "post_comments";
+  const COMMENT_REACTIONS = "comment_reactions";
   const SAVED = "saved_posts";
 
+  const ROSE_EMOJI = "🌹";
+  const KISS_EMOJI = "😘";
+  const SAD_EMOJI = "😢";
+  const ANGRY_EMOJI = "😠";
+  const NERD_EMOJI = "🤓";
+
   const REACTION_EMOJIS = Object.freeze([
-    "🌹", "😘", "😢", "😠", "🤓"
+    ROSE_EMOJI,
+    KISS_EMOJI,
+    SAD_EMOJI,
+    ANGRY_EMOJI,
+    NERD_EMOJI
   ]);
 
-  const LIKE_EMOJI = "🌹";
+  const REACTION_NAMES = Object.freeze({
+    rose: ROSE_EMOJI,
+    kiss: KISS_EMOJI,
+    sad: SAD_EMOJI,
+    angry: ANGRY_EMOJI,
+    nerd: NERD_EMOJI
+  });
+
+  const LIKE_EMOJI = ROSE_EMOJI;
   const MAX_COMMENT_LENGTH = 5000;
   const COMMENT_PAGE_SIZE = 20;
 
@@ -73,6 +93,20 @@
     return ids;
   }
 
+  function cleanCommentIds(values) {
+    const ids = [...new Set(
+      (Array.isArray(values) ? values : [values])
+        .map(v => String(v || "").trim())
+        .filter(Boolean)
+    )];
+
+    if (ids.length > 100) {
+      throw new Error("एक पटकमा बढीमा 100 टिप्पणी मात्र लोड गर्न सकिन्छ।");
+    }
+
+    return ids;
+  }
+
   function emptyReactionCounts() {
     return Object.fromEntries(
       REACTION_EMOJIS.map(emoji => [emoji, 0])
@@ -104,7 +138,8 @@
         "Saino सदस्य"
       ),
       avatar: String(authorProfile?.avatar_url || ""),
-      createdAt: row.created_at || ""
+      createdAt: row.created_at || "",
+      updatedAt: row.updated_at || row.created_at || ""
     };
   }
 
@@ -407,9 +442,6 @@
 
   /*
    * LOAD COMMENTS
-   *
-   * The avatar snapshot column is intentionally
-   * excluded from SELECT.
    */
 
   async function getComments(postId, options = {}) {
@@ -439,7 +471,7 @@
       const { data, error } = await client
         .from(COMMENTS)
         .select(
-          "id,post_id,user_id,parent_id,content,author_name,created_at"
+          "id,post_id,user_id,parent_id,content,author_name,created_at,updated_at"
         )
         .eq("post_id", id)
         .order("created_at", { ascending: false })
@@ -481,15 +513,14 @@
   }
 
   /*
-   * ADD COMMENT
-   *
-   * Never store avatar_url in a comment row.
+   * ADD COMMENT OR REPLY
    */
 
-  async function addComment(postId, value) {
+  async function addComment(postId, value, parentId = null) {
     try {
       const id = String(postId || "").trim();
       const content = String(value ?? "").trim();
+      const requestedParentId = String(parentId || "").trim();
 
       if (!id) {
         throw new Error("पोस्ट ID उपलब्ध छैन।");
@@ -506,6 +537,24 @@
       }
 
       const { client, user } = await getContext();
+      let validParentId = null;
+
+      if (requestedParentId) {
+        const { data: parent, error: parentError } = await client
+          .from(COMMENTS)
+          .select("id,post_id")
+          .eq("id", requestedParentId)
+          .eq("post_id", id)
+          .maybeSingle();
+
+        if (parentError) throw parentError;
+
+        if (!parent) {
+          throw new Error("मूल टिप्पणी भेटिएन वा यो पोस्टको होइन।");
+        }
+
+        validParentId = parent.id;
+      }
 
       const profile =
         await global.KSKSupabaseProfile?.getMyProfile?.();
@@ -525,12 +574,12 @@
         .insert({
           post_id: id,
           user_id: user.id,
-          parent_id: null,
+          parent_id: validParentId,
           content,
           author_name: authorName.slice(0, 120)
         })
         .select(
-          "id,post_id,user_id,parent_id,content,author_name,created_at"
+          "id,post_id,user_id,parent_id,content,author_name,created_at,updated_at"
         )
         .single();
 
@@ -543,7 +592,7 @@
 
       return result(
         true,
-        "COMMENT_CREATED",
+        validParentId ? "COMMENT_REPLY_CREATED" : "COMMENT_CREATED",
         normalizeComment(data, authorMap)
       );
 
@@ -556,6 +605,224 @@
       return result(
         false,
         "COMMENT_CREATE_FAILED",
+        null,
+        errorMessage(error)
+      );
+    }
+  }
+
+  /*
+   * EDIT OWN COMMENT
+   */
+
+  async function updateComment(commentId, value) {
+    try {
+      const id = String(commentId || "").trim();
+      const content = String(value ?? "").trim();
+
+      if (!id || !content) {
+        throw new Error("टिप्पणी ID र सामग्री आवश्यक छन्।");
+      }
+
+      if (content.length > MAX_COMMENT_LENGTH) {
+        throw new Error(
+          `टिप्पणी बढीमा ${MAX_COMMENT_LENGTH} अक्षरको हुनुपर्छ।`
+        );
+      }
+
+      const { client, user } = await getContext();
+
+      const { data, error } = await client
+        .from(COMMENTS)
+        .update({
+          content,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .select(
+          "id,post_id,user_id,parent_id,content,author_name,created_at,updated_at"
+        )
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!data) {
+        throw new Error("टिप्पणी भेटिएन वा सम्पादन गर्ने अनुमति छैन।");
+      }
+
+      return result(
+        true,
+        "COMMENT_UPDATED",
+        normalizeComment(
+          data,
+          await getCommentAuthorMap(client, [data])
+        )
+      );
+
+    } catch (error) {
+      console.error("Post comment update failed:", error);
+
+      return result(
+        false,
+        "COMMENT_UPDATE_FAILED",
+        null,
+        errorMessage(error)
+      );
+    }
+  }
+
+  /*
+   * COMMENT REACTION STATE
+   */
+
+  async function getCommentReactionStates(commentIds) {
+    try {
+      const ids = cleanCommentIds(commentIds);
+
+      if (!ids.length) {
+        return result(true, "COMMENT_REACTION_STATES_LOADED", {});
+      }
+
+      const { client, user } = await getContext();
+
+      const states = Object.fromEntries(
+        ids.map(id => [id, {
+          count: 0,
+          liked: false,
+          myReaction: null,
+          reactionCounts: emptyReactionCounts()
+        }])
+      );
+
+      let offset = 0;
+      let rows;
+
+      do {
+        const { data, error } = await client
+          .from(COMMENT_REACTIONS)
+          .select("comment_id,user_id,emoji")
+          .in("comment_id", ids)
+          .range(offset, offset + 999);
+
+        if (error) throw error;
+
+        rows = Array.isArray(data) ? data : [];
+
+        rows.forEach(row => {
+          const id = String(row.comment_id || "");
+          const emoji = String(row.emoji || "");
+
+          if (!states[id]) return;
+
+          states[id].count++;
+
+          if (REACTION_EMOJIS.includes(emoji)) {
+            states[id].reactionCounts[emoji]++;
+          }
+
+          if (String(row.user_id || "") === user.id) {
+            states[id].myReaction = emoji;
+            states[id].liked = true;
+          }
+        });
+
+        offset += 1000;
+      } while (rows.length === 1000);
+
+      return result(
+        true,
+        "COMMENT_REACTION_STATES_LOADED",
+        states
+      );
+
+    } catch (error) {
+      console.error("Comment reaction state load failed:", error);
+
+      return result(
+        false,
+        "COMMENT_REACTION_STATES_FAILED",
+        null,
+        errorMessage(error)
+      );
+    }
+  }
+
+  /*
+   * TOGGLE COMMENT REACTION
+   */
+
+  async function toggleCommentReaction(commentId, emoji = LIKE_EMOJI) {
+    try {
+      const id = String(commentId || "").trim();
+      const selected = String(emoji || "").trim();
+
+      if (!id || !REACTION_EMOJIS.includes(selected)) {
+        throw new Error("टिप्पणी वा Reaction मान्य छैन।");
+      }
+
+      const { client, user } = await getContext();
+
+      const { data: existing, error: readError } = await client
+        .from(COMMENT_REACTIONS)
+        .select("id,emoji")
+        .eq("comment_id", id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (readError) throw readError;
+
+      if (existing?.emoji === selected) {
+        const { error } = await client
+          .from(COMMENT_REACTIONS)
+          .delete()
+          .eq("comment_id", id)
+          .eq("user_id", user.id);
+
+        if (error) throw error;
+
+      } else if (existing) {
+        const { error } = await client
+          .from(COMMENT_REACTIONS)
+          .update({
+            emoji: selected,
+            updated_at: new Date().toISOString()
+          })
+          .eq("comment_id", id)
+          .eq("user_id", user.id);
+
+        if (error) throw error;
+
+      } else {
+        const { error } = await client
+          .from(COMMENT_REACTIONS)
+          .insert({
+            comment_id: id,
+            user_id: user.id,
+            emoji: selected
+          });
+
+        if (error) throw error;
+      }
+
+      const refreshed = await getCommentReactionStates([id]);
+
+      if (!refreshed.ok) {
+        throw new Error(refreshed.message);
+      }
+
+      return result(
+        true,
+        "COMMENT_REACTION_UPDATED",
+        refreshed.data[id]
+      );
+
+    } catch (error) {
+      console.error("Comment reaction update failed:", error);
+
+      return result(
+        false,
+        "COMMENT_REACTION_UPDATE_FAILED",
         null,
         errorMessage(error)
       );
@@ -783,9 +1050,7 @@
               table: REACTIONS
             },
             payload => {
-              if (generation !== realtimeGeneration) {
-                return;
-              }
+              if (generation !== realtimeGeneration) return;
 
               const postId =
                 payload?.new?.post_id ||
@@ -801,6 +1066,36 @@
                     detail: {
                       type: "reaction",
                       postId: String(postId)
+                    }
+                  }
+                )
+              );
+            }
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: COMMENT_REACTIONS
+            },
+            payload => {
+              if (generation !== realtimeGeneration) return;
+
+              const commentId =
+                payload?.new?.comment_id ||
+                payload?.old?.comment_id ||
+                "";
+
+              if (!commentId) return;
+
+              global.dispatchEvent(
+                new CustomEvent(
+                  "ksk:comment-interactions-change",
+                  {
+                    detail: {
+                      type: "reaction",
+                      commentId: String(commentId)
                     }
                   }
                 )
@@ -980,13 +1275,17 @@
     },
 
     reactionEmojis: REACTION_EMOJIS,
+    reactionNames: REACTION_NAMES,
     getPostStates,
     toggleLike,
     toggleReaction,
     toggleSave,
     getComments,
     addComment,
+    updateComment,
     deleteComment,
+    getCommentReactionStates,
+    toggleCommentReaction,
     startRealtime,
     stopRealtime
   });
