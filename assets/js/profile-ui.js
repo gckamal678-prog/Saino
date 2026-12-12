@@ -1,3 +1,4 @@
+
 /* Saino Profile UI — Profile data, actions, uploads and event handling. */
 (function (global) {
   "use strict";
@@ -37,6 +38,91 @@
   let editSection = "all";
   let editingExpId = "";
   let busy = false;
+
+  /* OFFLINE PROFILE CACHE */
+
+  function currentUserId() {
+    return (
+      global.SainoOfflineStore?.getActiveUserId?.() ||
+      auth()?.getUser?.()?.id ||
+      ""
+    );
+  }
+
+  function offlineStore() {
+    return global.SainoOfflineStore || null;
+  }
+
+  function hasCachedProfileData(data, userId) {
+    return Boolean(
+      data &&
+      typeof data === "object" &&
+      data.userId === userId &&
+      data.profile &&
+      typeof data.profile === "object" &&
+      Array.isArray(data.experiences)
+    );
+  }
+
+  async function saveOfflineData(expectedUserId = currentUserId()) {
+    const store = offlineStore();
+
+    if (
+      !store?.put ||
+      !expectedUserId ||
+      currentUserId() !== expectedUserId
+    ) {
+      return false;
+    }
+
+    const snapshot = {
+      userId: expectedUserId,
+      profile: profile ? { ...profile } : null,
+      birthday: birthday ? { ...birthday } : null,
+      experiences: Array.isArray(experiences)
+        ? experiences.map(item => ({ ...item }))
+        : [],
+      cachedAt: new Date().toISOString()
+    };
+
+    try {
+      return await store.put("profile", "my-profile", snapshot);
+    } catch (error) {
+      console.warn("Saino profile could not be cached:", error);
+      return false;
+    }
+  }
+
+  async function restoreOfflineData(expectedUserId = currentUserId()) {
+    const store = offlineStore();
+
+    if (!store?.get || !expectedUserId) return false;
+
+    try {
+      const cached = await store.get("profile", "my-profile");
+
+      if (!hasCachedProfileData(cached, expectedUserId)) {
+        return false;
+      }
+
+      if (currentUserId() !== expectedUserId) return false;
+
+      profile = cached.profile;
+
+      birthday = cached.birthday || {
+        dateOfBirth: "",
+        birthdayVisibility: "only_me",
+        showBirthYear: false
+      };
+
+      experiences = cached.experiences;
+
+      return true;
+    } catch (error) {
+      console.warn("Saino offline profile could not be restored:", error);
+      return false;
+    }
+  }
 
   /* NOTIFICATIONS */
 
@@ -221,8 +307,9 @@
 
   /* LOAD PROFILE DATA */
 
-  async function loadData() {
+  async function loadData(options = {}) {
     const api = service();
+    const expectedUserId = currentUserId();
 
     if (!api) {
       throw new Error(
@@ -233,34 +320,79 @@
       );
     }
 
-    const [p, b, e] = await Promise.all([
-      api.getMyProfile(),
+    if (!expectedUserId) {
+      throw new Error(
+        tr(
+          "Please sign in to view your profile.",
+          "प्रोफाइल हेर्न पहिले लगइन गर्नुहोस्।"
+        )
+      );
+    }
 
-      api.getMyBirthdaySettings().catch(error => {
-        console.warn("Birthday settings could not be loaded", error);
-        return null;
-      }),
+    const hasCache = await restoreOfflineData(expectedUserId);
 
-      api.getMyExperiences()
-    ]);
+    if (hasCache && options.renderCached !== false) {
+      render();
+    }
 
-    profile = p || {
-      name: "",
-      firstName: "",
-      lastName: "",
-      bio: "",
-      location: "",
-      avatar: "",
-      cover: ""
-    };
+    if (global.navigator?.onLine === false) {
+      if (hasCache) return true;
 
-    birthday = b || {
-      dateOfBirth: "",
-      birthdayVisibility: "only_me",
-      showBirthYear: false
-    };
+      throw new Error(
+        tr(
+          "No saved profile is available offline yet. Connect to the internet once to load it.",
+          "अफलाइन हेर्न प्रोफाइल सुरक्षित छैन। पहिले एकपटक इन्टरनेट जोडेर प्रोफाइल खोल्नुहोस्।"
+        )
+      );
+    }
 
-    experiences = Array.isArray(e) ? e : [];
+    try {
+      const [p, b, e] = await Promise.all([
+        api.getMyProfile(),
+
+        api.getMyBirthdaySettings().catch(error => {
+          console.warn("Birthday settings could not be loaded", error);
+          return null;
+        }),
+
+        api.getMyExperiences()
+      ]);
+
+      if (currentUserId() !== expectedUserId) {
+        return false;
+      }
+
+      profile = p || {
+        name: "",
+        firstName: "",
+        lastName: "",
+        bio: "",
+        location: "",
+        avatar: "",
+        cover: ""
+      };
+
+      birthday = b || {
+        dateOfBirth: "",
+        birthdayVisibility: "only_me",
+        showBirthYear: false
+      };
+
+      experiences = Array.isArray(e) ? e : [];
+
+      await saveOfflineData(expectedUserId);
+      return true;
+    } catch (error) {
+      if (hasCache) {
+        console.warn(
+          "Saino profile refresh failed; showing saved profile:",
+          error
+        );
+        return true;
+      }
+
+      throw error;
+    }
   }
 
   /* OPEN / CLOSE */
@@ -396,6 +528,7 @@
     );
 
     profile = { ...profile, [kind]: url };
+    await saveOfflineData();
 
     notify(
       kind === "avatar"
@@ -447,6 +580,8 @@
           location: data.get("location")
         });
 
+        await saveOfflineData();
+
         notify(tr("Profile saved.", "प्रोफाइल सुरक्षित भयो।"));
 
         mode = "view";
@@ -487,6 +622,8 @@
           birthdayVisibility: data.get("birthdayVisibility"),
           showBirthYear: data.get("showBirthYear") === "on"
         });
+
+        await saveOfflineData();
 
         notify(
           tr(
@@ -544,6 +681,8 @@
         }
 
         experiences = await service().getMyExperiences();
+        await saveOfflineData();
+
         editingExpId = "";
 
         notify(tr("Details saved.", "विवरण सुरक्षित भयो।"));
@@ -676,6 +815,7 @@
         await service().deleteMyExperience(id);
 
         experiences = experiences.filter(item => item.id !== id);
+        await saveOfflineData();
 
         notify(tr("Detail deleted.", "विवरण हटाइयो।"));
 
@@ -774,6 +914,41 @@
   document.addEventListener("submit", handleSubmit);
   document.addEventListener("change", handleChange);
   document.addEventListener("keydown", handleKeydown);
+
+  global.addEventListener("ksk:auth-change", event => {
+    const nextUserId =
+      event.detail?.user?.id ||
+      event.detail?.userId ||
+      "";
+
+    profile = null;
+
+    birthday = {
+      dateOfBirth: "",
+      birthdayVisibility: "only_me",
+      showBirthYear: false
+    };
+
+    experiences = [];
+
+    if (nextUserId && root() && !root().hidden) {
+      renderLoading();
+
+      loadData().then(render).catch(error => {
+        const node = content();
+
+        if (node) {
+          node.innerHTML = `
+            <div class="saino-profile-error">
+              ${esc(error.message || tr(
+                "Could not load profile.",
+                "प्रोफाइल लोड गर्न सकिएन।"
+              ))}
+            </div>`;
+        }
+      });
+    }
+  });
 
   /* PUBLIC API */
 
