@@ -25,6 +25,11 @@ body {
   margin: 0;
 }
 
+body {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
 #saino-app {
   width: 100%;
   min-height: 100dvh;
