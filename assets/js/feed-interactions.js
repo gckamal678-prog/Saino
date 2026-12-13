@@ -1,4 +1,3 @@
-
 /* Saino Feed Interactions UI — comments, permissions, reactions and saved posts. */
 (function (global) {
   "use strict";
@@ -109,7 +108,8 @@
 
   function closeAllReactionPickers(except = null) {
     document.querySelectorAll(
-      ".saino-feed-post [data-reaction-picker]"
+      ".saino-feed-post [data-reaction-picker], " +
+      ".saino-feed-post [data-comment-reaction-picker]"
     ).forEach(picker => {
       if (picker !== except) picker.hidden = true;
     });
@@ -270,7 +270,9 @@
       const state = commentReactionStates.get(commentId) || {
         count: 0,
         liked: false,
-        myReaction: null
+        myReaction: null,
+        dislikes: 0,
+        disliked: false
       };
 
       const hiddenContent = `
@@ -332,10 +334,47 @@
             data-post-id="${escapeHTML(postId)}"
             class="${state.liked ? "is-active" : ""}"
             aria-pressed="${String(Boolean(state.liked))}"
+            aria-label="${text(
+              "Like. Long press to choose emoji.",
+              "Like गर्न वा emoji छान्न लामो थिच्नुहोस्।"
+            )}"
           >
-            ${state.myReaction || "♡"}
+            ${state.myReaction && state.myReaction !== "👎"
+              ? state.myReaction
+              : "♡"}
             <span>${Number(state.count || 0)}</span>
           </button>
+
+          <button
+            type="button"
+            data-interaction="comment-dislike"
+            data-comment-id="${escapeHTML(commentId)}"
+            data-post-id="${escapeHTML(postId)}"
+            class="${state.disliked ? "is-active" : ""}"
+            aria-pressed="${String(Boolean(state.disliked))}"
+            aria-label="${text("Dislike", "मन परेन")}"
+          >
+            👎 <span>${Number(state.dislikes || 0)}</span>
+          </button>
+
+          <div
+            class="saino-reaction-picker"
+            data-comment-reaction-picker
+            hidden
+            role="group"
+            aria-label="${text("Choose a comment reaction", "टिप्पणीको प्रतिक्रिया छान्नुहोस्")}"
+          >
+            ${REACTION_EMOJIS.map(emoji => `
+              <button
+                type="button"
+                data-interaction="comment-reaction-option"
+                data-reaction="${emoji}"
+                data-comment-id="${escapeHTML(commentId)}"
+                data-post-id="${escapeHTML(postId)}"
+                aria-label="${REACTION_LABELS[emoji] || emoji}"
+              >${emoji}</button>
+            `).join("")}
+          </div>
 
           ${
             canEdit
@@ -863,12 +902,18 @@
   }
 
   function openLongPressPicker(button) {
-    const article = button.closest(".saino-feed-post");
-    if (!article) return;
+    const isCommentLike =
+      button.dataset.interaction === "comment-like";
 
-    const picker = article.querySelector(
-      "[data-reaction-picker]"
-    );
+    const container = isCommentLike
+      ? button.closest(".saino-feed-comment-actions")
+      : button.closest(".saino-feed-post");
+
+    if (!container) return;
+
+    const picker = isCommentLike
+      ? container.querySelector("[data-comment-reaction-picker]")
+      : container.querySelector("[data-reaction-picker]");
 
     if (!picker) return;
 
@@ -884,7 +929,7 @@
 
   document.addEventListener("pointerdown", event => {
     const button = event.target.closest(
-      '[data-interaction="like"]'
+      '[data-interaction="like"], [data-interaction="comment-like"]'
     );
 
     if (!button || button.disabled) return;
@@ -927,7 +972,7 @@
   document.addEventListener("contextmenu", event => {
     if (
       event.target.closest(
-        '[data-interaction="like"]'
+        '[data-interaction="like"], [data-interaction="comment-like"]'
       )
     ) {
       event.preventDefault();
@@ -1197,15 +1242,43 @@
     }
 
     /*
-     * LIKE COMMENT
+     * COMMENT LIKE, DISLIKE AND EMOJI REACTIONS
      */
 
-    if (type === "comment-like") {
+    if (
+      type === "comment-like" ||
+      type === "comment-dislike" ||
+      type === "comment-reaction-option"
+    ) {
       event.preventDefault();
+      event.stopPropagation();
+
+      if (
+        type === "comment-like" &&
+        button.dataset.longPressHandled === "true"
+      ) {
+        delete button.dataset.longPressHandled;
+        return;
+      }
 
       const commentId = String(
         button.dataset.commentId || ""
       );
+
+      const emoji = type === "comment-dislike"
+        ? "👎"
+        : type === "comment-reaction-option"
+          ? button.dataset.reaction
+          : ROSE_EMOJI;
+
+      if (
+        type === "comment-reaction-option" &&
+        !REACTION_EMOJIS.includes(emoji)
+      ) {
+        return;
+      }
+
+      closeAllReactionPickers();
 
       runAction(
         `comment-reaction:${commentId}`,
@@ -1214,7 +1287,7 @@
           const result =
             await service().toggleCommentReaction(
               commentId,
-              ROSE_EMOJI
+              emoji
             );
 
           if (!result?.ok) {
