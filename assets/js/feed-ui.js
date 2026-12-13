@@ -686,10 +686,6 @@
       state.hasMore = true;
     }
 
-    /*
-     * Restore the previous feed before requesting fresh data.
-     * This makes the first offline view useful immediately.
-     */
     if (!append && !state.posts.length) {
       const cachedPosts = await restoreOfflineFeed();
 
@@ -705,9 +701,6 @@
       }
     }
 
-    /*
-     * Offline mode: keep the cached feed visible.
-     */
     if (global.navigator?.onLine === false) {
       if (!state.posts.length) {
         state.cursor = "";
@@ -768,10 +761,6 @@
         batch.length === PAGE_SIZE &&
         Boolean(state.cursor);
 
-      /*
-       * Save the complete loaded feed, including older pages.
-       * Temporary signed URLs are stripped by prepareOfflinePosts.
-       */
       await saveOfflineFeed(state.posts);
 
     } catch (error) {
@@ -779,10 +768,6 @@
 
       console.error("Saino Feed:", error);
 
-      /*
-       * If cached posts exist, leave them visible.
-       * Show an error only when there is nothing to display.
-       */
       if (!state.posts.length) {
         toast(
           error?.message ||
@@ -842,6 +827,175 @@
     loadFeed,
     renderFeed
   });
+
+  /* =======================================================
+     POST HIDE + REPORT
+  ======================================================= */
+
+  async function hidePost(postId) {
+    const user = auth()?.getUser?.();
+    const client = auth()?.getClient?.();
+
+    if (!user?.id || !client || !postId) {
+      toast(t("Please sign in again.", "कृपया फेरि लगइन गर्नुहोस्।"), true);
+      return;
+    }
+
+    const post = state.posts.find(
+      item => String(item.id) === String(postId)
+    );
+
+    if (!post || String(post.authorId) === String(user.id)) {
+      toast(t("You cannot hide your own post.", "आफ्नो पोस्ट लुकाउन मिल्दैन।"), true);
+      return;
+    }
+
+    const confirmed = await confirmAction(
+      t(
+        "This post will be removed from your feed.",
+        "यो पोस्ट तपाईंको फिडबाट हट्नेछ।"
+      ),
+      t("Hide post?", "पोस्ट लुकाउने?")
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const { error } = await client
+        .from("post_hides")
+        .upsert(
+          {
+            post_id: String(postId),
+            user_id: String(user.id)
+          },
+          {
+            onConflict: "post_id,user_id",
+            ignoreDuplicates: true
+          }
+        );
+
+      if (error) throw error;
+
+      state.posts = state.posts.filter(
+        item => String(item.id) !== String(postId)
+      );
+
+      await saveOfflineFeed(state.posts);
+      renderFeed();
+
+      toast(t("Post hidden.", "पोस्ट लुकाइयो।"));
+    } catch (error) {
+      console.error("Hide post:", error);
+      toast(
+        error?.message || t("Could not hide post.", "पोस्ट लुकाउन सकिएन।"),
+        true
+      );
+    }
+  }
+
+  async function reportPost(postId) {
+    const user = auth()?.getUser?.();
+    const client = auth()?.getClient?.();
+
+    if (!user?.id || !client || !postId) {
+      toast(t("Please sign in again.", "कृपया फेरि लगइन गर्नुहोस्।"), true);
+      return;
+    }
+
+    const post = state.posts.find(
+      item => String(item.id) === String(postId)
+    );
+
+    if (!post || String(post.authorId) === String(user.id)) {
+      toast(t("You cannot report your own post.", "आफ्नो पोस्ट रिपोर्ट गर्न मिल्दैन।"), true);
+      return;
+    }
+
+    const dialog = openDialog(
+      t("Report post", "पोस्ट रिपोर्ट गर्नुहोस्"),
+      `
+        <label>
+          ${t("Reason", "रिपोर्टको कारण")}
+          <select name="report-reason" required>
+            <option value="">${t("Choose reason", "कारण छान्नुहोस्")}</option>
+            <option value="spam">Spam / स्पाम</option>
+            <option value="harassment">Harassment / दुर्व्यवहार</option>
+            <option value="hate">Hate / घृणा</option>
+            <option value="false_information">False information / गलत जानकारी</option>
+            <option value="other">Other / अन्य</option>
+          </select>
+        </label>
+
+        <label>
+          ${t("Additional details (optional)", "थप विवरण (वैकल्पिक)")}
+          <textarea
+            name="report-details"
+            maxlength="1000"
+          ></textarea>
+        </label>
+      `,
+      `
+        <button type="button" class="secondary" data-report-cancel>
+          ${t("Cancel", "रद्द गर्नुहोस्")}
+        </button>
+        <button type="button" data-report-submit>
+          ${t("Submit report", "रिपोर्ट पठाउनुहोस्")}
+        </button>
+      `
+    );
+
+    const reasonField = dialog.querySelector('[name="report-reason"]');
+    const detailsField = dialog.querySelector('[name="report-details"]');
+    const submit = dialog.querySelector("[data-report-submit]");
+
+    submit.addEventListener("click", async () => {
+      const reason = reasonField.value;
+      const details = String(detailsField.value || "").trim();
+
+      const allowed = [
+        "spam",
+        "harassment",
+        "hate",
+        "false_information",
+        "other"
+      ];
+
+      if (!allowed.includes(reason)) {
+        toast(t("Choose a reason.", "कारण छान्नुहोस्।"), true);
+        reasonField.focus();
+        return;
+      }
+
+      submit.disabled = true;
+
+      try {
+        const { error } = await client
+          .from("post_reports")
+          .insert({
+            post_id: String(postId),
+            reporter_id: String(user.id),
+            reason,
+            details
+          });
+
+        if (error) throw error;
+
+        closeDialog();
+        toast(t("Report submitted.", "रिपोर्ट पठाइयो।"));
+      } catch (error) {
+        console.error("Report post:", error);
+        submit.disabled = false;
+
+        toast(
+          error?.message || t("Report failed.", "रिपोर्ट पठाउन सकिएन।"),
+          true
+        );
+      }
+    });
+
+    dialog.querySelector("[data-report-cancel]")
+      .addEventListener("click", closeDialog);
+  }
 
   document.addEventListener("click", event => {
     const target = event.target;
@@ -952,6 +1106,26 @@
         });
 
         editor.deletePost(id);
+        break;
+
+      case "hide":
+        document.querySelectorAll(
+          ".saino-feed-post-menu"
+        ).forEach(item => {
+          item.hidden = true;
+        });
+
+        hidePost(id);
+        break;
+
+      case "report":
+        document.querySelectorAll(
+          ".saino-feed-post-menu"
+        ).forEach(item => {
+          item.hidden = true;
+        });
+
+        reportPost(id);
         break;
     }
   });
