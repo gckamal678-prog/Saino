@@ -735,7 +735,9 @@
       const states = Object.fromEntries(
         ids.map(id => [id, {
           count: 0,
+          dislikes: 0,
           liked: false,
+          disliked: false,
           myReaction: null,
           reactionCounts: emptyReactionCounts()
         }])
@@ -761,15 +763,26 @@
 
           if (!states[id]) return;
 
-          states[id].count++;
+          if (emoji === "👎") {
+            states[id].dislikes++;
 
-          if (REACTION_EMOJIS.includes(emoji)) {
-            states[id].reactionCounts[emoji]++;
+            if (String(row.user_id || "") === user.id) {
+              states[id].disliked = true;
+              states[id].myReaction = "👎";
+            }
+
+            return;
           }
 
+          if (!REACTION_EMOJIS.includes(emoji)) return;
+
+          states[id].count++;
+          states[id].reactionCounts[emoji]++;
+
           if (String(row.user_id || "") === user.id) {
-            states[id].myReaction = emoji;
             states[id].liked = true;
+            states[id].disliked = false;
+            states[id].myReaction = emoji;
           }
         });
 
@@ -803,7 +816,12 @@
       const id = String(commentId || "").trim();
       const selected = String(emoji || "").trim();
 
-      if (!id || !REACTION_EMOJIS.includes(selected)) {
+      const allowedReactions = [
+        ...REACTION_EMOJIS,
+        "👎"
+      ];
+
+      if (!id || !allowedReactions.includes(selected)) {
         throw new Error("टिप्पणी वा Reaction मान्य छैन।");
       }
 
