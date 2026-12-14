@@ -245,139 +245,50 @@
    */
 
   function renderComments(article, postId, comments) {
-    const host = article.querySelector(
-      "[data-interaction-comments-list]"
-    );
+  const host = article.querySelector(
+    "[data-interaction-comments-list]"
+  );
 
-    if (!host) return;
+  if (!host) return;
 
-    if (!comments.length) {
-      host.innerHTML = `
-        <p class="saino-feed-comments-empty">
-          ${text("No comments yet.", "अहिलेसम्म टिप्पणी छैन।")}
-        </p>
-      `;
-      return;
-    }
+  if (!comments.length) {
+    host.innerHTML = `
+      <p class="saino-feed-comments-empty">
+        ${text("No comments yet.", "अहिलेसम्म टिप्पणी छैन।")}
+      </p>
+    `;
+    return;
+  }
 
-    host.innerHTML = comments.map(comment => {
-      const commentId = String(comment.id);
-      const hidden = Boolean(comment.isHidden);
-      const canHide = canManageComment(comment);
-      const canDelete = canDeleteComment(comment);
-      const canEdit = canEditComment(comment);
+  host.innerHTML = comments.map(comment => {
+    const commentId = String(comment.id);
+    const hidden = Boolean(comment.isHidden);
 
-      const state = commentReactionStates.get(commentId) || {
-        count: 0,
-        liked: false,
-        myReaction: null,
-        dislikes: 0,
-        disliked: false
-      };
+    const canHide = canManageComment(comment);
+    const canDelete = canDeleteComment(comment);
+    const canEdit = canEditComment(comment);
 
-      const hiddenContent = `
-        <div class="saino-feed-comment-hidden">
-          <span>
-            ${text(
-              "This comment is hidden.",
-              "यो टिप्पणी लुकाइएको छ।"
-            )}
-          </span>
+    const state = commentReactionStates.get(commentId) || {
+      count: 0,
+      liked: false,
+      myReaction: null,
+      dislikes: 0,
+      disliked: false
+    };
 
+    const commentMenu = `
+      <details class="saino-feed-comment-menu">
+        <summary
+          aria-label="${text(
+            "Comment options",
+            "टिप्पणीका विकल्प"
+          )}"
+          title="${text("Options", "विकल्प")}"
+        >⋮</summary>
+
+        <div class="saino-feed-comment-menu-items">
           ${
-            canHide
-              ? `
-                <button
-                  type="button"
-                  data-interaction="unhide-comment"
-                  data-comment-id="${escapeHTML(commentId)}"
-                  data-post-id="${escapeHTML(postId)}"
-                >
-                  ${text("Unhide", "देखाउनुहोस्")}
-                </button>
-              `
-              : ""
-          }
-        </div>
-      `;
-
-      const visibleContent = `
-        <button
-          type="button"
-          class="saino-feed-comment-author"
-          data-feed-profile="${escapeHTML(comment.userId)}"
-          ${comment.userId ? "" : "disabled"}
-        >
-          ${escapeHTML(
-            comment.author ||
-            text("Saino member", "Saino सदस्य")
-          )}
-        </button>
-
-        <p>${escapeHTML(comment.text).replace(/\n/g, "<br>")}</p>
-
-        <div class="saino-feed-comment-actions">
-
-          <button
-            type="button"
-            data-interaction="reply-comment"
-            data-comment-id="${escapeHTML(commentId)}"
-            data-post-id="${escapeHTML(postId)}"
-          >
-            ↩ ${text("Reply", "जवाफ")}
-          </button>
-
-          <button
-            type="button"
-            data-interaction="comment-like"
-            data-comment-id="${escapeHTML(commentId)}"
-            data-post-id="${escapeHTML(postId)}"
-            class="${state.liked ? "is-active" : ""}"
-            aria-pressed="${String(Boolean(state.liked))}"
-            aria-label="${text(
-              "Like. Long press to choose emoji.",
-              "Like गर्न वा emoji छान्न लामो थिच्नुहोस्।"
-            )}"
-          >
-            ${state.myReaction && state.myReaction !== "👎"
-              ? state.myReaction
-              : "♡"}
-            <span>${Number(state.count || 0)}</span>
-          </button>
-
-          <button
-            type="button"
-            data-interaction="comment-dislike"
-            data-comment-id="${escapeHTML(commentId)}"
-            data-post-id="${escapeHTML(postId)}"
-            class="${state.disliked ? "is-active" : ""}"
-            aria-pressed="${String(Boolean(state.disliked))}"
-            aria-label="${text("Dislike", "मन परेन")}"
-          >
-            👎 <span>${Number(state.dislikes || 0)}</span>
-          </button>
-
-          <div
-            class="saino-reaction-picker"
-            data-comment-reaction-picker
-            hidden
-            role="group"
-            aria-label="${text("Choose a comment reaction", "टिप्पणीको प्रतिक्रिया छान्नुहोस्")}"
-          >
-            ${REACTION_EMOJIS.map(emoji => `
-              <button
-                type="button"
-                data-interaction="comment-reaction-option"
-                data-reaction="${emoji}"
-                data-comment-id="${escapeHTML(commentId)}"
-                data-post-id="${escapeHTML(postId)}"
-                aria-label="${REACTION_LABELS[emoji] || emoji}"
-              >${emoji}</button>
-            `).join("")}
-          </div>
-
-          ${
-            canEdit
+            canEdit && !hidden
               ? `
                 <button
                   type="button"
@@ -396,11 +307,13 @@
               ? `
                 <button
                   type="button"
-                  data-interaction="hide-comment"
+                  data-interaction="${hidden ? "unhide-comment" : "hide-comment"}"
                   data-comment-id="${escapeHTML(commentId)}"
                   data-post-id="${escapeHTML(postId)}"
                 >
-                  ${text("Hide", "लुकाउनुहोस्")}
+                  ${hidden
+                    ? text("Unhide", "देखाउनुहोस्")
+                    : text("Hide", "लुकाउनुहोस्")}
                 </button>
               `
               : ""
@@ -422,26 +335,137 @@
               : ""
           }
 
+          <button
+            type="button"
+            disabled
+            title="${text(
+              "Comment reporting will be enabled after its secure database support is added.",
+              "कमेन्ट रिपोर्ट सुविधा सुरक्षित database व्यवस्था बनेपछि उपलब्ध हुनेछ।"
+            )}"
+          >
+            ⚑ ${text("Report", "रिपोर्ट")}
+          </button>
         </div>
-      `;
+      </details>
+    `;
 
-      return `
-        <article
-          class="saino-feed-comment ${hidden ? "is-hidden" : ""}"
-          data-comment-id="${escapeHTML(commentId)}"
-          data-comment-hidden="${String(hidden)}"
+    const header = `
+      <div class="saino-feed-comment-header">
+        <button
+          type="button"
+          class="saino-feed-comment-author"
+          data-feed-profile="${escapeHTML(comment.userId || "")}"
+          ${comment.userId ? "" : "disabled"}
         >
-          <div class="saino-feed-comment-body">
-            ${
-              hidden
-                ? hiddenContent
-                : visibleContent
-            }
-          </div>
-        </article>
-      `;
-    }).join("");
-  }
+          ${escapeHTML(
+            comment.author ||
+            text("Saino member", "Saino सदस्य")
+          )}
+        </button>
+
+        ${commentMenu}
+      </div>
+    `;
+
+    const hiddenContent = `
+      <div class="saino-feed-comment-hidden">
+        ${text(
+          "This comment is hidden.",
+          "यो टिप्पणी लुकाइएको छ।"
+        )}
+      </div>
+    `;
+
+    const visibleContent = `
+      <p class="saino-feed-comment-text">
+        ${escapeHTML(comment.text || "").replace(/\n/g, "<br>")}
+      </p>
+
+      <div class="saino-feed-comment-actions">
+
+        <button
+          type="button"
+          data-interaction="reply-comment"
+          data-comment-id="${escapeHTML(commentId)}"
+          data-post-id="${escapeHTML(postId)}"
+        >
+          ↩ ${text("Reply", "जवाफ")}
+        </button>
+
+        <button
+          type="button"
+          data-interaction="comment-like"
+          data-comment-id="${escapeHTML(commentId)}"
+          data-post-id="${escapeHTML(postId)}"
+          class="${state.liked ? "is-active" : ""}"
+          aria-pressed="${String(Boolean(state.liked))}"
+          aria-label="${text(
+            "Like. Long press to choose emoji.",
+            "Like गर्न वा emoji छान्न लामो थिच्नुहोस्।"
+          )}"
+        >
+          ${
+            state.myReaction && state.myReaction !== "👎"
+              ? state.myReaction
+              : "👍"
+          }
+          <span>${Number(state.count || 0)}</span>
+        </button>
+
+        <button
+          type="button"
+          data-interaction="comment-dislike"
+          data-comment-id="${escapeHTML(commentId)}"
+          data-post-id="${escapeHTML(postId)}"
+          class="${state.disliked ? "is-active" : ""}"
+          aria-pressed="${String(Boolean(state.disliked))}"
+          aria-label="${text("Dislike", "मन परेन")}"
+        >
+          👎 <span>${Number(state.dislikes || 0)}</span>
+        </button>
+
+        <div
+          class="saino-reaction-picker"
+          data-comment-reaction-picker
+          hidden
+          role="group"
+          aria-label="${text(
+            "Choose a comment reaction",
+            "टिप्पणीको प्रतिक्रिया छान्नुहोस्"
+          )}"
+        >
+          ${REACTION_EMOJIS.map(emoji => `
+            <button
+              type="button"
+              data-interaction="comment-reaction-option"
+              data-reaction="${escapeHTML(emoji)}"
+              data-comment-id="${escapeHTML(commentId)}"
+              data-post-id="${escapeHTML(postId)}"
+              aria-label="${escapeHTML(
+                REACTION_LABELS[emoji] || emoji
+              )}"
+            >${emoji}</button>
+          `).join("")}
+        </div>
+
+      </div>
+    `;
+
+    return `
+      <article
+        class="saino-feed-comment ${hidden ? "is-hidden" : ""}"
+        data-comment-id="${escapeHTML(commentId)}"
+        data-comment-hidden="${String(hidden)}"
+      >
+        ${header}
+
+        <div class="saino-feed-comment-body">
+          ${hidden ? hiddenContent : visibleContent}
+        </div>
+      </article>
+    `;
+  }).join("");
+}
 
   /*
    * DELETE CONFIRMATION
