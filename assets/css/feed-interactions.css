@@ -1,8 +1,8 @@
 
 /* =========================================================
    SAINO — FEED INTERACTIONS
-   Reactions • Comments • Replies • Edit • Delete • Save
-   Clean Nepali Flag Identity
+   Comments • Reactions • Replies • Dialogs
+   Balanced Nepali Design System
 ========================================================= */
 
 /* POST INTERACTION BAR */
@@ -87,13 +87,13 @@
 
 .saino-reaction-picker {
   position: relative;
-  z-index: 20;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   width: fit-content;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 12px);
   margin: 9px 0 3px;
   padding: 8px 10px;
   border: 1px solid var(--saino-border);
@@ -109,6 +109,7 @@
 
 .saino-reaction-picker button {
   appearance: none;
+  -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -192,33 +193,51 @@
 /* COMMENT CARD */
 
 .saino-feed-comment {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0;
   min-width: 0;
   padding: 12px 13px;
   border: 1px solid var(--saino-border);
   border-radius: 15px;
   background: var(--saino-surface-muted);
-  transition: border-color .18s ease,
-    background .18s ease;
+  transition: border-color .18s ease, background .18s ease;
+}
+
+.saino-feed-comment.is-hidden {
+  opacity: .82;
 }
 
 .saino-feed-comment-body {
-  flex: 1;
   min-width: 0;
+  width: 100%;
 }
 
-/* COMMENT AUTHOR — PROFILE LINK */
+/* COMMENT HEADER */
+
+.saino-feed-comment-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 5px;
+}
 
 .saino-feed-comment-author {
   appearance: none;
   -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 100%;
-  min-height: 0;
-  margin: 0 0 5px;
+  min-height: 30px;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -252,8 +271,133 @@
   opacity: 1;
 }
 
+/* THREE-DOT COMMENT MENU */
+
+.saino-feed-comment-menu {
+  position: relative;
+  z-index: 15;
+  flex: 0 0 auto;
+}
+
+.saino-feed-comment-menu > summary {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--saino-text-muted);
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  list-style: none;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.saino-feed-comment-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.saino-feed-comment-menu > summary::marker {
+  content: "";
+}
+
+.saino-feed-comment-menu > summary:hover,
+.saino-feed-comment-menu[open] > summary {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+.saino-feed-comment-menu > summary:focus-visible {
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 2px;
+}
+
+.saino-feed-comment-menu-items {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 50;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  min-width: 150px;
+  max-width: min(220px, 75vw);
+  padding: 6px;
+  border: 1px solid var(--saino-border);
+  border-radius: 12px;
+  background: var(--saino-surface-raised);
+  box-shadow: var(--saino-shadow-lg);
+  animation: sainoCommentMenuIn .14s ease-out;
+}
+
+@keyframes sainoCommentMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.saino-feed-comment-menu-items button {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--saino-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+
+.saino-feed-comment-menu-items button:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+.saino-feed-comment-menu-items button:focus-visible {
+  outline: 2px solid var(--saino-primary);
+  outline-offset: 1px;
+}
+
+.saino-feed-comment-menu-items button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.saino-feed-comment-menu-items button.saino-feed-comment-delete {
+  color: var(--saino-danger);
+}
+
+.saino-feed-comment-menu-items button.saino-feed-comment-delete:hover {
+  background: color-mix(in srgb, var(--saino-danger) 10%, transparent);
+  color: var(--saino-danger);
+}
+
 /* COMMENT TEXT */
 
+.saino-feed-comment-text,
 .saino-feed-comment-body p {
   margin: 0;
   color: var(--saino-text);
@@ -263,15 +407,31 @@
   white-space: normal;
 }
 
+.saino-feed-comment-hidden {
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--saino-surface);
+  color: var(--saino-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 /* COMMENT ACTIONS */
 
 .saino-feed-comment-actions {
+  position: relative;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 7px;
-  margin-top: 9px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 10px;
+  padding-top: 7px;
+  border-top: 1px solid var(--saino-border);
 }
+
+/* Shared action button */
 
 .saino-feed-comment-actions > button {
   appearance: none;
@@ -279,14 +439,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   gap: 5px;
   min-width: 0;
   min-height: 32px;
   margin: 0;
-  padding: 5px 10px;
-  border: 1px solid var(--saino-border);
+  padding: 5px 9px;
+  border: 1px solid transparent;
   border-radius: 9px;
-  background: var(--saino-surface);
+  background: transparent;
   color: var(--saino-text-muted);
   font-family: inherit;
   font-size: 12px;
@@ -295,16 +456,14 @@
   white-space: nowrap;
   cursor: pointer;
   box-shadow: none;
-  transition: background .16s ease,
-    border-color .16s ease,
-    color .16s ease,
-    transform .15s ease;
+  transition: background .16s ease, border-color .16s ease,
+    color .16s ease, transform .15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .saino-feed-comment-actions > button:hover {
-  border-color: var(--saino-primary);
-  background: var(--saino-primary-soft);
+  border-color: var(--saino-border);
+  background: var(--saino-surface);
   color: var(--saino-primary);
 }
 
@@ -322,16 +481,35 @@
   cursor: wait;
 }
 
-/* COMMENT LIKE */
+/* REPLY — LEFT SIDE */
+
+.saino-feed-comment-actions > button[data-interaction="reply-comment"] {
+  margin-right: auto;
+  padding-left: 2px;
+  padding-right: 8px;
+  color: var(--saino-text-muted);
+}
+
+.saino-feed-comment-actions > button[data-interaction="reply-comment"]:hover {
+  border-color: transparent;
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+/* LIKE — RIGHT SIDE */
 
 .saino-feed-comment-actions > button[data-interaction="comment-like"] {
   min-width: 48px;
+  border-color: var(--saino-border);
+  background: var(--saino-surface);
   font-size: 14px;
   font-weight: 700;
 }
 
-.saino-feed-comment-actions > button[data-interaction="comment-like"] span {
+.saino-feed-comment-actions > button[data-interaction="comment-like"] span,
+.saino-feed-comment-actions > button[data-interaction="comment-dislike"] span {
   font-size: 12px;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
 
@@ -341,27 +519,87 @@
   color: var(--saino-primary);
 }
 
-/* REPLY AND EDIT */
+/* DISLIKE — NEXT TO LIKE */
 
-.saino-feed-comment-actions > button[data-interaction="reply-comment"],
-.saino-feed-comment-actions > button[data-interaction="edit-comment"] {
-  color: var(--saino-text-muted);
+.saino-feed-comment-actions > button[data-interaction="comment-dislike"] {
+  min-width: 48px;
+  border-color: var(--saino-border);
+  background: var(--saino-surface);
+  font-size: 14px;
+  font-weight: 700;
 }
 
-/* DELETE */
-
-.saino-feed-comment-actions > button.saino-feed-comment-delete {
-  min-width: 32px;
-  padding: 5px 8px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--saino-danger);
-}
-
-.saino-feed-comment-actions > button.saino-feed-comment-delete:hover {
-  border-color: color-mix(in srgb, var(--saino-danger) 25%, transparent);
+.saino-feed-comment-actions > button[data-interaction="comment-dislike"].is-active {
+  border-color: var(--saino-danger);
   background: color-mix(in srgb, var(--saino-danger) 10%, transparent);
   color: var(--saino-danger);
+}
+
+/* FLOATING EMOJI PICKER — ABOVE ACTIONS */
+
+.saino-feed-comment-actions > .saino-reaction-picker {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 9px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: max-content;
+  max-width: calc(100vw - 42px);
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--saino-border);
+  border-radius: 24px;
+  background: var(--saino-surface-raised);
+  box-shadow: var(--saino-shadow-lg);
+  transform-origin: bottom right;
+  animation: sainoFloatingPickerIn .18s ease-out;
+}
+
+.saino-feed-comment-actions > .saino-reaction-picker[hidden] {
+  display: none !important;
+}
+
+.saino-feed-comment-actions > .saino-reaction-picker button {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 24px;
+}
+
+.saino-feed-comment-actions > .saino-reaction-picker button:hover {
+  border: 0;
+  background: var(--saino-primary-soft);
+  transform: translateY(-3px) scale(1.12);
+}
+
+.saino-feed-comment-actions > .saino-reaction-picker button.is-selected {
+  background: var(--saino-primary-soft);
+  box-shadow: inset 0 0 0 2px var(--saino-primary);
+}
+
+@keyframes sainoFloatingPickerIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* REPLY AND EDIT */
+
+.saino-feed-comment-actions > button[data-interaction="edit-comment"] {
+  color: var(--saino-text-muted);
 }
 
 /* REPLY CONTEXT */
@@ -445,8 +683,7 @@
   font-family: var(--saino-font-nepali);
   font-size: 13px;
   line-height: 1.5;
-  transition: border-color .18s ease,
-    box-shadow .18s ease;
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
 
 .saino-feed-comment-form textarea::placeholder {
@@ -478,8 +715,7 @@
   font-weight: 750;
   cursor: pointer;
   box-shadow: none;
-  transition: background .18s ease,
-    transform .15s ease;
+  transition: background .18s ease, transform .15s ease;
 }
 
 .saino-feed-comment-form > button[type="submit"]:hover {
@@ -595,8 +831,7 @@
   font-size: 13px;
   font-weight: 750;
   cursor: pointer;
-  transition: background .18s ease,
-    transform .15s ease;
+  transition: background .18s ease, transform .15s ease;
 }
 
 .saino-comment-confirm .saino-dialog-actions button:hover {
@@ -670,18 +905,37 @@
   }
 
   .saino-feed-comment {
-    gap: 8px;
     padding: 10px 11px;
   }
 
   .saino-feed-comment-actions {
-    gap: 5px;
+    gap: 4px;
   }
 
   .saino-feed-comment-actions > button {
     min-height: 31px;
-    padding: 5px 8px;
+    padding: 5px 7px;
     font-size: 11px;
+  }
+
+  .saino-feed-comment-actions > button[data-interaction="comment-like"],
+  .saino-feed-comment-actions > button[data-interaction="comment-dislike"] {
+    min-width: 43px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .saino-feed-comment-actions > .saino-reaction-picker {
+    gap: 3px;
+    padding: 6px 7px;
+  }
+
+  .saino-feed-comment-actions > .saino-reaction-picker button {
+    flex-basis: 35px;
+    width: 35px;
+    height: 35px;
+    min-height: 35px;
+    font-size: 22px;
   }
 
   .saino-feed-comment-form {
@@ -712,7 +966,8 @@
   color: var(--saino-primary);
 }
 
-[data-theme="dark"] .saino-reaction-picker {
+[data-theme="dark"] .saino-reaction-picker,
+[data-theme="dark"] .saino-feed-comment-actions > .saino-reaction-picker {
   border-color: var(--saino-border);
   background: var(--saino-surface-raised);
   box-shadow: var(--saino-shadow-lg);
@@ -736,6 +991,20 @@
   color: var(--saino-text);
 }
 
+[data-theme="dark"] .saino-feed-comment-menu-items {
+  border-color: var(--saino-border);
+  background: var(--saino-surface-raised);
+}
+
+[data-theme="dark"] .saino-feed-comment-menu-items button {
+  color: var(--saino-text);
+}
+
+[data-theme="dark"] .saino-feed-comment-menu-items button:hover {
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
 [data-theme="dark"] .saino-feed-comment-actions > button {
   border-color: var(--saino-border);
   background: var(--saino-surface);
@@ -748,10 +1017,21 @@
   color: var(--saino-primary);
 }
 
-[data-theme="dark"] .saino-feed-comment-actions > button.saino-feed-comment-delete {
+[data-theme="dark"] .saino-feed-comment-actions > button[data-interaction="comment-like"].is-active {
+  border-color: var(--saino-primary);
+  background: var(--saino-primary-soft);
+  color: var(--saino-primary);
+}
+
+[data-theme="dark"] .saino-feed-comment-actions > button[data-interaction="comment-dislike"].is-active {
+  border-color: var(--saino-danger);
+  background: color-mix(in srgb, var(--saino-danger) 14%, transparent);
+  color: var(--saino-danger);
+}
+
+[data-theme="dark"] .saino-feed-comment-actions > button[data-interaction="reply-comment"] {
   border-color: transparent;
   background: transparent;
-  color: var(--saino-danger);
 }
 
 [data-theme="dark"] .saino-feed-comment-form textarea {
@@ -772,6 +1052,7 @@
   .saino-reaction-picker,
   .saino-feed-comments-panel,
   .saino-comment-confirm,
+  .saino-feed-comment-menu-items,
   .saino-feed-interactions button,
   .saino-reaction-picker button,
   .saino-feed-comment-actions > button,
