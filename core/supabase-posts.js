@@ -188,31 +188,51 @@
     return true;
   }
 
-  async function getAuthorProfile() {
+  async function getAuthorProfile(user = null) {
+  let profile = null;
+
+  try {
     const profileAPI = global.KSKSupabaseProfile;
 
-    if (!profileAPI?.getMyProfile) {
-      throw new Error("Supabase Profile सेवा उपलब्ध छैन।");
+    if (profileAPI?.getMyProfile) {
+      profile = await profileAPI.getMyProfile();
     }
-
-    const profile = await profileAPI.getMyProfile();
-
-    if (!profile) {
-      throw new Error("आफ्नो प्रोफाइल प्राप्त गर्न सकिएन।");
-    }
-
-    const name = String(profile.name || "").trim();
-
-    if (!name) {
-      throw new Error(
-        "पोस्ट गर्नुअघि आफ्नो प्रोफाइलमा नाम राख्नुहोस्।"
-      );
-    }
-
-    return {
-      name: name.slice(0, 120)
-    };
+  } catch (error) {
+    console.warn(
+      "Post author profile lookup failed; using account fallback:",
+      error
+    );
   }
+
+  const metadata =
+    user?.user_metadata ||
+    user?.app_metadata ||
+    {};
+
+  const metadataName = [
+    metadata.full_name,
+    metadata.name,
+    metadata.display_name,
+    [metadata.first_name, metadata.last_name]
+      .filter(Boolean)
+      .join(" ")
+  ].find(value => String(value || "").trim());
+
+  const emailName = String(user?.email || "")
+    .split("@")[0]
+    .trim();
+
+  const name = String(
+    profile?.name ||
+    metadataName ||
+    emailName ||
+    "Saino सदस्य"
+  ).trim();
+
+  return {
+    name: name.slice(0, 120) || "Saino सदस्य"
+  };
+}
 
   function createId() {
     return global.crypto?.randomUUID?.() ||
@@ -879,7 +899,7 @@
         throw new Error("केही लेख्नुहोस् वा फोटो थप्नुहोस्।");
       }
 
-      const profile = await getAuthorProfile();
+    const profile = await getAuthorProfile(user);
       const postId = createId();
 
       let media = null;
